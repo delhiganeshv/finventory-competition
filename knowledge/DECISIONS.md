@@ -129,3 +129,15 @@ Keywords: decision, monorepo, backend, layered, package, frontend, Vue, structur
 - **Selected approach** — use `com.personalfinance` with package-by-layer Spring Boot responsibilities and feature-specific Vue directories. Add centralized Bootstrap/SCSS theme files, small platform adapters when needed, and lightweight application tests. See ARCH.BACKEND, ARCH.FRONTEND, DESIGN.THEME and ARCH.TESTING.
 - **Reasoning and trade-offs** — flat technical layers are easy to navigate during initial development. Feature-specific subpackages can be introduced within a layer as it grows. The shared frontend groups feature responsibilities together and keeps shared components reusable. The earlier proposed backend package-by-feature layout is superseded by this decision.
 <!-- END_SECTION: DECISION.APPLICATION_STRUCTURE -->
+
+<!-- SECTION: DECISION.VERSION_CONTROL -->
+# GitHub Flow and independent repository
+
+Keywords: decision, GitHub, version control, repository, branch protection, CI, PR, private
+
+**Status:** approved GitHub workflow, separate repository choice and public visibility. Initial main protection is enabled and verified. Required status checks are configured after the initial CI run.
+
+- **Context** — the local scaffold had no Git metadata while the existing same-named private GitHub repository contained a different application history and implementation.
+- **Selected approach** — preserve the existing repository, initialize a baseline for the local scaffold in `delhiganeshv/finventory-competition`, and use short-lived task branches and owner-reviewed PRs to main. The owner initially selected private visibility and then explicitly approved public visibility to enable branch protection on the current plan. Establish lightweight CI checks and traceable issue, commit and PR references under WORKFLOW.GIT, WORKFLOW.PULL_REQUESTS and WORKFLOW.CI.
+- **Reasoning and trade-offs** — keeping histories independent prevents unintended overwrites. Public visibility permits protection under GitHub Free and makes the competition repository source, issue and PR contents public. The evidence pack remains external. Required checks depend on successful CI execution and verified GitHub configuration.
+<!-- END_SECTION: DECISION.VERSION_CONTROL -->

@@ -25,7 +25,14 @@ Standard Markdown documents in `knowledge/` hold the project scope, architecture
 | [DESIGN.md](knowledge/DESIGN.md) | Theme, navigation, screens and Google Stitch master prompt |
 | [DECISIONS.md](knowledge/DECISIONS.md) | Decision register, including outstanding approvals |
 | [PROGRESS.md](knowledge/PROGRESS.md) | Status, implementation order and acceptance gates |
+| [WORKFLOW.md](knowledge/WORKFLOW.md) | GitHub Flow, issues, PRs, CI and branch protection |
 | [features/](knowledge/features/) | Module-specific requirements and rules |
+
+## GitHub development workflow
+
+The central repository for this scaffold is [finventory-competition](https://github.com/delhiganeshv/finventory-competition). Fetch current `origin/main` and work on a task-specific branch. Verify the affected functionality, commit with Conventional Commits and prepare a pull request using the [PR template](.github/pull_request_template.md). The [CI workflow](.github/workflows/ci.yml) checks the backend, frontend and knowledge base on pull requests. Owner approval is required before merging, even after checks pass.
+
+The repository is public following explicit owner approval. Consult [WORKFLOW.PROTECTION](knowledge/WORKFLOW.md#main-branch-protection-and-repository-policy) for the required protection settings and verify enforcement in GitHub before merging. Competition evidence is maintained in the external evidence pack rather than in the application repository.
 
 ## Selective context retrieval
 
