@@ -1,4 +1,48 @@
-$primary: #12665c;
-$font-family-sans-serif: system-ui, -apple-system, "Segoe UI", sans-serif;
-$border-radius: 0.75rem;
+$primary: #005151;
+$secondary: #47626f;
+$success: #006d41;
+$danger: #b4271f;
+$warning: #9b4500;
+$info: #006781;
+$font-family-sans-serif: 'Instrument Sans Variable', system-ui, sans-serif;
+$font-family-heading: 'Red Hat Text Variable', system-ui, sans-serif;
+$border-radius-sm: 0.375rem;
+$border-radius: 0.5rem;
 $border-radius-lg: 1rem;
+$border-radius-xl: 1.5rem;
+$shadow-sm: 0 2px 8px rgb(0 0 0 / 12%);
+$transition: 100ms ease-out;
+
+@mixin bootstrap-theme {
+  --bs-body-bg: var(--app-background);
+  --bs-body-bg-rgb: var(--app-background-rgb);
+  --bs-body-color: var(--app-on-background);
+  --bs-body-color-rgb: var(--app-on-background-rgb);
+  --bs-emphasis-color: var(--app-on-surface);
+  --bs-emphasis-color-rgb: var(--app-on-surface-rgb);
+  --bs-secondary-color: var(--app-on-surface-variant);
+  --bs-secondary-bg: var(--app-surface-container);
+  --bs-tertiary-bg: var(--app-surface-container-low);
+  --bs-border-color: var(--app-outline-variant);
+  --bs-primary: var(--app-accent);
+  --bs-primary-rgb: var(--app-accent-rgb);
+  --bs-primary-text-emphasis: var(--app-accent);
+  --bs-primary-bg-subtle: var(--app-surface-container-high);
+  --bs-primary-border-subtle: var(--app-accent);
+  --bs-link-color: var(--app-accent);
+  --bs-link-color-rgb: var(--app-accent-rgb);
+  --bs-link-hover-color: var(--app-accent);
+  --bs-link-hover-color-rgb: var(--app-accent-rgb);
+  --bs-focus-ring-color: var(--app-accent);
+  --bs-form-valid-color: var(--app-success);
+  --bs-form-valid-border-color: var(--app-success);
+  --bs-form-invalid-color: var(--app-error);
+  --bs-form-invalid-border-color: var(--app-error);
+  @each $bootstrap, $app in (secondary: secondary, success: success, danger: error, warning: warning, info: info) {
+    --bs-#{$bootstrap}: var(--app-#{$app});
+    --bs-#{$bootstrap}-rgb: var(--app-#{$app}-rgb);
+    --bs-#{$bootstrap}-text-emphasis: var(--app-#{$app});
+    --bs-#{$bootstrap}-bg-subtle: var(--app-#{$app}-container);
+    --bs-#{$bootstrap}-border-subtle: var(--app-#{$app});
+  }
+}

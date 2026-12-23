@@ -1,11 +1,134 @@
-body {
-  min-width: 0;
-  min-height: 100vh;
-  background-color: var(--bs-body-bg);
-  color: var(--bs-body-color);
+@use 'abstracts/variables' as tokens;
+
+:root {
+  --app-space-xs: 0.25rem;
+  --app-space-sm: 0.5rem;
+  --app-space-md: 0.75rem;
+  --app-space-lg: 1rem;
+  --app-space-xl: 1.5rem;
+  --app-space-section: 2rem;
+  --app-radius-sm: #{tokens.$border-radius-sm};
+  --app-radius: #{tokens.$border-radius};
+  --app-radius-card: #{tokens.$border-radius-lg};
+  --app-radius-dialog: #{tokens.$border-radius-xl};
+  --app-radius-pill: 9999px;
+  --app-shadow-sm: #{tokens.$shadow-sm};
+  --app-transition: #{tokens.$transition};
+  --app-surface-enter: 220ms cubic-bezier(0.2, 0, 0, 1);
+  --app-surface-exit: 150ms cubic-bezier(0.3, 0, 1, 1);
+  --app-font-heading: #{tokens.$font-family-heading};
+  --app-touch-target: 44px;
+  --app-font-body: 0.9375rem;
+  --app-font-body-md: 0.875rem;
+  --app-font-body-sm: 0.8125rem;
+  --app-font-label: 0.75rem;
+}
+body { min-width: 0; min-height: 100vh; font-variant-numeric: tabular-nums; line-height: 1.4667; }
+h1, .h1 { font-size: 1.5rem; line-height: 2rem; letter-spacing: -0.25px; }
+h2, .h2 { font-size: 1.25rem; line-height: 1.75rem; }
+.financial-kpi {
+  font-family: var(--app-font-heading);
+  font-size: 1.75rem;
+  line-height: 2.125rem;
+  font-weight: 700;
+  letter-spacing: -0.25px;
+}
+@media (min-width: 768px) {
+  .financial-kpi { font-size: 2.25rem; line-height: 2.75rem; letter-spacing: -0.5px; }
+}
+.numeric { font-variant-numeric: tabular-nums; }
+.card { --bs-card-bg: var(--app-surface-container-lowest); --bs-card-border-color: var(--app-outline-variant); --bs-card-spacer-x: var(--app-space-lg); --bs-card-spacer-y: var(--app-space-lg); }
+.table { --bs-table-bg: var(--app-surface-container-lowest); }
+.modal-content, .dropdown-menu, .toast { background-color: var(--app-surface-container-low); }
+.modal-content { border-radius: var(--app-radius-dialog); }
+.nav-pills { --bs-nav-pills-link-active-bg: var(--app-accent); --bs-nav-pills-link-active-color: var(--app-on-accent); }
+.badge { border-radius: var(--app-radius-pill); }
+.btn:not(.btn-sm), .form-control:not(.form-control-sm), .form-select:not(.form-select-sm), .nav-link { min-height: var(--app-touch-target); }
+.btn-sm, .form-control-sm, .form-select-sm { border-radius: var(--app-radius-sm); }
+.btn-close { box-sizing: border-box; width: var(--app-touch-target); height: var(--app-touch-target); border-radius: var(--app-radius-sm); }
+@media (pointer: coarse) {
+  .btn-sm, .form-control-sm, .form-select-sm { min-height: var(--app-touch-target); }
+}
+.form-control, .form-select, .form-check-input { border-color: var(--app-outline); }
+.form-control:focus, .form-select:focus, .form-check-input:focus {
+  border-color: var(--app-accent);
+  box-shadow: 0 0 0 0.15rem var(--app-accent);
+}
+.form-check-input:checked, .form-check-input[type='checkbox']:indeterminate {
+  background-color: var(--app-control-accent);
+  border-color: var(--app-accent);
+}
+.btn { transition: color var(--app-transition), background-color var(--app-transition), border-color var(--app-transition); }
+.btn-primary {
+  --bs-btn-color: var(--app-on-accent);
+  --bs-btn-bg: var(--app-accent);
+  --bs-btn-border-color: var(--app-accent);
+  --bs-btn-hover-color: var(--app-on-accent);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--app-accent), var(--app-on-accent) 8%);
+  --bs-btn-hover-border-color: var(--bs-btn-hover-bg);
+  --bs-btn-active-color: var(--app-on-accent);
+  --bs-btn-active-bg: color-mix(in srgb, var(--app-accent), var(--app-on-accent) 12%);
+  --bs-btn-active-border-color: var(--bs-btn-active-bg);
+  --bs-btn-disabled-color: var(--app-on-accent);
+  --bs-btn-disabled-bg: var(--app-accent);
+  --bs-btn-disabled-border-color: var(--app-accent);
+  --bs-btn-focus-shadow-rgb: var(--app-accent-rgb);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--app-accent);
+  --bs-btn-border-color: var(--app-accent);
+  --bs-btn-hover-color: var(--app-on-accent);
+  --bs-btn-hover-bg: var(--app-accent);
+  --bs-btn-hover-border-color: var(--app-accent);
+  --bs-btn-active-color: var(--app-on-accent);
+  --bs-btn-active-bg: var(--app-accent);
+  --bs-btn-active-border-color: var(--app-accent);
+  --bs-btn-disabled-color: var(--app-accent);
+  --bs-btn-disabled-border-color: var(--app-accent);
+  --bs-btn-focus-shadow-rgb: var(--app-accent-rgb);
+}
+.text-bg-primary { color: var(--app-on-accent) !important; }
+.dropdown-item.active, .dropdown-item:active { background: var(--app-accent); color: var(--app-on-accent); }
+.progress { --bs-progress-bar-bg: var(--app-accent); --bs-progress-bar-color: var(--app-on-accent); }
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 3px;
+}
+::selection { background-color: var(--app-accent); color: var(--app-on-accent); }
+@media (prefers-reduced-motion: reduce) {
+  :root { --app-transition: 0ms; --app-surface-enter: 0ms; --app-surface-exit: 0ms; }
 }
 
-::selection {
-  background-color: var(--app-accent);
-  color: var(--app-surface);
+
+@each $bootstrap, $app in (secondary: secondary, success: success, danger: error, warning: warning, info: info) {
+  .btn-#{$bootstrap} {
+    --bs-btn-color: var(--app-on-#{$app});
+    --bs-btn-bg: var(--app-#{$app});
+    --bs-btn-border-color: var(--app-#{$app});
+    --bs-btn-hover-color: var(--app-on-#{$app});
+    --bs-btn-hover-bg: color-mix(in srgb, var(--app-#{$app}), var(--app-on-#{$app}) 4%);
+    --bs-btn-hover-border-color: var(--app-#{$app});
+    --bs-btn-active-color: var(--app-on-#{$app});
+    --bs-btn-active-bg: color-mix(in srgb, var(--app-#{$app}), var(--app-on-#{$app}) 7%);
+    --bs-btn-active-border-color: var(--app-#{$app});
+    --bs-btn-disabled-color: var(--app-on-#{$app});
+    --bs-btn-disabled-bg: var(--app-#{$app});
+    --bs-btn-disabled-border-color: var(--app-#{$app});
+    --bs-btn-focus-shadow-rgb: var(--app-#{$app}-rgb);
+  }
+  .btn-outline-#{$bootstrap} {
+    --bs-btn-color: var(--app-#{$app});
+    --bs-btn-border-color: var(--app-#{$app});
+    --bs-btn-hover-color: var(--app-on-#{$app});
+    --bs-btn-hover-bg: var(--app-#{$app});
+    --bs-btn-hover-border-color: var(--app-#{$app});
+    --bs-btn-active-color: var(--app-on-#{$app});
+    --bs-btn-active-bg: var(--app-#{$app});
+    --bs-btn-active-border-color: var(--app-#{$app});
+    --bs-btn-disabled-color: var(--app-#{$app});
+    --bs-btn-disabled-border-color: var(--app-#{$app});
+    --bs-btn-focus-shadow-rgb: var(--app-#{$app}-rgb);
+  }
+  .text-bg-#{$bootstrap} { color: var(--app-on-#{$app}) !important; }
+  .alert-#{$bootstrap} { --bs-alert-color: var(--app-on-#{$app}-container); }
 }

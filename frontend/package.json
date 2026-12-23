@@ -7,17 +7,23 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run --environment jsdom"
   },
   "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/red-hat-text": "^5.3.1",
+    "@lucide/vue": "^1.96.0",
     "bootstrap": "^5.3.8",
     "vue": "^3.5.26"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.3",
+    "jsdom": "^31.3.0",
     "sass": "^1.97.1",
     "typescript": "~5.9.3",
     "vite": "^7.3.1",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.2.1"
   }
 }
