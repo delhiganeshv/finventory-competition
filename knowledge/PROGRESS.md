@@ -10,6 +10,8 @@ The backend Maven Wrapper build and context-start test passed with Java 25 and r
 Structural conventions are approved. Business modules remain unimplemented. All feature files describe planned requirements and proposed behavior. Remaining planning decisions and design generation/review are pending. Upcoming priority is approval of the remaining decisions and review of initial Stitch designs, followed by the database, authentication and application navigation foundation.
 
 Open items include competition deadline, real Google credentials, hosting, supported currencies, localization and Android test device. See DECISIONS.md.
+
+Version control: the separate competition GitHub repository has the original scaffold baseline on `main`, and the owner explicitly approved public visibility to enable GitHub Free protection. Git workflow, PR template and CI are prepared on a maintenance branch for the owner's review. Branch protection configuration, actual CI outcomes and merge status are tracked by the associated pull request and competition evidence records.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->

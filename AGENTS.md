@@ -28,6 +28,16 @@
 - Preserve section identifiers and valid dependencies. Record meaningful decisions and implementation status, and remove obsolete information.
 - Run `python scripts/context.py validate` before completing changes to knowledge.
 
+## Git Workflow
+
+- Never develop or push directly to protected main.
+- Use focused feature, fix, refactor or maintenance branches.
+- Preserve unrelated user changes and existing commit history.
+- Use meaningful Conventional Commits.
+- Verify changes before preparing a pull request.
+- Do not merge pull requests without explicit owner approval.
+- Record relevant issue, branch, commit and PR references in the evidence pack.
+
 ## Competition Evidence
 
 - Maintain significant AI-assisted tasks in the separate evidence pack (`FINVENTORY_EVIDENCE_DIR` or `../personal-finance-evidence/`).

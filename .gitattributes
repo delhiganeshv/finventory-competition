@@ -1,0 +1,3 @@
+# Keep wrapper scripts usable on their target platforms.
+backend/mvnw text eol=lf
+backend/mvnw.cmd text eol=crlf
