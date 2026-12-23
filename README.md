@@ -99,6 +99,12 @@ docker compose ps
 
 Compose runs PostgreSQL 17 alone, listening on `127.0.0.1:5432`, with a named data volume. If the host port is unavailable, set `POSTGRES_PORT` to an available port (for example, 55432) and update the port in `SPRING_DATASOURCE_URL` accordingly. Reuse the same credentials for an existing volume. PostgreSQL applies its initialization environment variables only when creating a new database directory.
 
+Before starting the development backend for the first time, generate two distinct local passwords from the repository root. The file is ignored by Git and the command preserves an existing file.
+
+```bash
+python -c "from pathlib import Path; import secrets; p=Path('backend/.env.dev-auth.properties'); p.exists() or p.write_text('FINVENTORY_DEV_DEMO_ONE_PASSWORD='+secrets.token_urlsafe(32)+'\nFINVENTORY_DEV_DEMO_TWO_PASSWORD='+secrets.token_urlsafe(32)+'\n', encoding='utf-8')"
+```
+
 Backend (PowerShell)
 
 ```powershell
@@ -132,12 +138,13 @@ The development backend runs at `http://127.0.0.1:8080`. Vite serves the fronten
 
 ### Local authentication
 
-Use the explicitly activated `dev` profile and the two synthetic accounts `demo-one` and `demo-two`. Each uses its username as its development-only password. The backend is loopback-bound. For example, in PowerShell against the running backend:
+Use the explicitly activated `dev` profile and the two synthetic accounts `demo-one` and `demo-two`. The development profile loads their separate passwords from the ignored `backend/.env.dev-auth.properties` file or the corresponding environment variables. Missing or identical passwords prevent startup, and the backend stores only in-memory password hashes. The backend is loopback-bound. For example, in PowerShell from the repository root against the running backend:
 
 ```powershell
+$localAuth = Get-Content backend/.env.dev-auth.properties -Raw | ConvertFrom-StringData
 $base = 'http://127.0.0.1:8080/api/v1'
 $csrf = Invoke-RestMethod "$base/auth/csrf" -SessionVariable session
-Invoke-RestMethod "$base/auth/dev-login" -Method Post -WebSession $session -Headers @{$csrf.headerName=$csrf.token} -Body @{username='demo-one';password='demo-one'}
+Invoke-RestMethod "$base/auth/dev-login" -Method Post -WebSession $session -Headers @{$csrf.headerName=$csrf.token} -Body @{username='demo-one';password=$localAuth.FINVENTORY_DEV_DEMO_ONE_PASSWORD}
 Invoke-RestMethod "$base/users/me" -WebSession $session
 $csrf = Invoke-RestMethod "$base/auth/csrf" -WebSession $session
 Invoke-RestMethod "$base/auth/logout" -Method Post -WebSession $session -Headers @{$csrf.headerName=$csrf.token}
@@ -145,4 +152,4 @@ Invoke-RestMethod "$base/auth/logout" -Method Post -WebSession $session -Headers
 
 Fetch a new CSRF token after login and logout. Each account has a separate persistent user ID. Google credentials are unnecessary in `dev`. Outside `dev`, configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` externally, use HTTPS, and initiate login at `/oauth2/authorization/google`. The configured OAuth redirect URI is `{baseUrl}/login/oauth2/code/google`. Production uses secure session cookies and rejects local authentication. Actual Google credential creation and Sign-In/deployment checks are scheduled for M07.
 
-Root `.env.example` documents configuration environment variables. Docker Compose can read an ignored root `.env` file, but Spring Boot needs the variables exported to its process environment. Keep actual credentials local.
+Root `.env.example` documents configuration environment variables. Docker Compose can read an ignored root `.env` file. Spring Boot reads the separate ignored development authentication properties file in `dev`; export database and production Google variables to its process environment. Keep credentials local.

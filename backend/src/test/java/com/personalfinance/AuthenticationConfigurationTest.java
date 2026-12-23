@@ -7,6 +7,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 
+import java.util.UUID;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class AuthenticationConfigurationTest {
@@ -24,7 +26,8 @@ class AuthenticationConfigurationTest {
 
     @Test
     void productionWithCredentialsHasOnlyGoogleRegistration() {
-        context.withPropertyValues("GOOGLE_CLIENT_ID=synthetic-client", "GOOGLE_CLIENT_SECRET=synthetic-value")
+        context.withPropertyValues("GOOGLE_CLIENT_ID=" + UUID.randomUUID(),
+                        "GOOGLE_CLIENT_SECRET=" + UUID.randomUUID())
                 .run(result -> {
                     assertThat(result).hasSingleBean(ClientRegistrationRepository.class);
                     assertThat(result).doesNotHaveBean(InMemoryUserDetailsManager.class);
@@ -36,8 +39,21 @@ class AuthenticationConfigurationTest {
     }
 
     @Test
+    void developmentFailsClosedWithoutBothLocalCredentials() {
+        context.withPropertyValues("spring.profiles.active=dev", "FINVENTORY_DEV_DEMO_ONE_PASSWORD=",
+                        "FINVENTORY_DEV_DEMO_TWO_PASSWORD=" + UUID.randomUUID())
+                .run(result -> {
+                    assertThat(result).hasFailed();
+                    assertThat(result.getStartupFailure())
+                            .hasRootCauseMessage("Two distinct local development passwords are required.");
+                });
+    }
+
+    @Test
     void developmentDoesNotRequireGoogleCredentials() {
-        context.withPropertyValues("spring.profiles.active=dev", "GOOGLE_CLIENT_ID=", "GOOGLE_CLIENT_SECRET=")
+        context.withPropertyValues("spring.profiles.active=dev", "GOOGLE_CLIENT_ID=", "GOOGLE_CLIENT_SECRET=",
+                        "FINVENTORY_DEV_DEMO_ONE_PASSWORD=" + UUID.randomUUID(),
+                        "FINVENTORY_DEV_DEMO_TWO_PASSWORD=" + UUID.randomUUID())
                 .run(result -> {
                     assertThat(result).hasSingleBean(InMemoryUserDetailsManager.class);
                     assertThat(result).doesNotHaveBean(ClientRegistrationRepository.class);

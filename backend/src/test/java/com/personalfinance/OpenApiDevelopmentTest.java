@@ -6,6 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import java.net.CookieManager;
 import java.net.URI;
+import java.util.UUID;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -38,11 +39,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(ApiTestController.class)
 class OpenApiDevelopmentTest {
 
+    private static final String FIRST_PASSWORD = UUID.randomUUID().toString();
+    private static final String SECOND_PASSWORD = UUID.randomUUID().toString();
+
     @Container
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17");
 
     @DynamicPropertySource
-    static void databaseProperties(DynamicPropertyRegistry registry) {
+    static void applicationProperties(DynamicPropertyRegistry registry) {
+        registry.add("FINVENTORY_DEV_DEMO_ONE_PASSWORD", () -> FIRST_PASSWORD);
+        registry.add("FINVENTORY_DEV_DEMO_TWO_PASSWORD", () -> SECOND_PASSWORD);
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
@@ -69,7 +75,7 @@ class OpenApiDevelopmentTest {
             var login = client.send(HttpRequest.newBuilder(base.resolve("/api/v1/auth/dev-login"))
                             .header("Content-Type", "application/x-www-form-urlencoded")
                             .header("X-CSRF-TOKEN", token)
-                            .POST(HttpRequest.BodyPublishers.ofString("username=demo-one&password=demo-one")).build(),
+                            .POST(HttpRequest.BodyPublishers.ofString("username=demo-one&password=" + FIRST_PASSWORD)).build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(login.statusCode()).isEqualTo(204);
             assertThat(cookies.getCookieStore().getCookies().getFirst().getValue()).isNotEqualTo(before);
@@ -104,13 +110,16 @@ class OpenApiDevelopmentTest {
         String token = JsonPath.read(initial.getResponse().getContentAsString(), "$.token");
 
         mvc.perform(post("/api/v1/auth/dev-login").session(session)
-                        .param("username", "demo-one").param("password", "demo-one"))
+                        .param("username", "demo-one").param("password", FIRST_PASSWORD))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         mvc.perform(post("/api/v1/auth/dev-login").session(session).header("X-CSRF-TOKEN", "invalid")
-                        .param("username", "demo-one").param("password", "demo-one"))
+                        .param("username", "demo-one").param("password", FIRST_PASSWORD))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/auth/dev-login").session(session).header("X-CSRF-TOKEN", token)
-                        .param("username", "arbitrary").param("password", "arbitrary"))
+                        .param("username", "arbitrary").param("password", FIRST_PASSWORD))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/dev-login").session(session).header("X-CSRF-TOKEN", token)
+                        .param("username", "demo-one").param("password", SECOND_PASSWORD))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/auth/dev-login").session(session).header("X-CSRF-TOKEN", token)
                         .with(request -> {
@@ -118,7 +127,7 @@ class OpenApiDevelopmentTest {
                             request.setRequestedSessionIdValid(true);
                             return request;
                         })
-                        .param("username", "demo-one").param("password", "demo-one"))
+                        .param("username", "demo-one").param("password", FIRST_PASSWORD))
                 .andExpect(status().isNoContent());
         assertThat(session.getId()).isNotEqualTo(initialId);
         Number firstId = JsonPath.read(mvc.perform(get("/api/v1/users/me").session(session)
@@ -126,12 +135,12 @@ class OpenApiDevelopmentTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.displayName").value("Demo One"))
                 .andReturn().getResponse().getContentAsString(), "$.id");
 
-        MockHttpSession second = login("demo-two");
+        MockHttpSession second = login("demo-two", SECOND_PASSWORD);
         Number secondId = JsonPath.read(mvc.perform(get("/api/v1/users/me").session(second))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.displayName").value("Demo Two"))
                 .andReturn().getResponse().getContentAsString(), "$.id");
         assertThat(secondId).isNotEqualTo(firstId);
-        mvc.perform(get("/api/v1/users/me").session(login("demo-one")))
+        mvc.perform(get("/api/v1/users/me").session(login("demo-one", FIRST_PASSWORD)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(firstId));
 
         mvc.perform(post("/api/v1/auth/logout").session(session)).andExpect(status().isForbidden());
@@ -146,11 +155,11 @@ class OpenApiDevelopmentTest {
         mvc.perform(get("/api/v1/users/me").session(second)).andExpect(status().isOk());
     }
 
-    private MockHttpSession login(String name) throws Exception {
+    private MockHttpSession login(String name, String password) throws Exception {
         MockHttpSession session = new MockHttpSession();
         String token = csrfToken(session);
         mvc.perform(post("/api/v1/auth/dev-login").session(session).header("X-CSRF-TOKEN", token)
-                        .param("username", name).param("password", name))
+                        .param("username", name).param("password", password))
                 .andExpect(status().isNoContent());
         return session;
     }

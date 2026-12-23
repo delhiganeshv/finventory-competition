@@ -8,6 +8,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.flywaydb.core.Flyway;
@@ -43,8 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(useMainMethod = SpringBootTest.UseMainMethod.ALWAYS,
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"GOOGLE_CLIENT_ID=synthetic-client", "GOOGLE_CLIENT_SECRET=synthetic-value"})
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @Testcontainers
 class PersonalFinanceApplicationTest {
@@ -53,7 +53,9 @@ class PersonalFinanceApplicationTest {
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17");
 
     @DynamicPropertySource
-    static void databaseProperties(DynamicPropertyRegistry registry) {
+    static void applicationProperties(DynamicPropertyRegistry registry) {
+        registry.add("GOOGLE_CLIENT_ID", () -> UUID.randomUUID().toString());
+        registry.add("GOOGLE_CLIENT_SECRET", () -> UUID.randomUUID().toString());
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
@@ -107,7 +109,7 @@ class PersonalFinanceApplicationTest {
                 .andExpect(jsonPath("$.instance").value("/api/v1/users/me"))
                 .andExpect(header().doesNotExist("Location"));
         mvc.perform(post("/api/v1/auth/dev-login").with(csrf())
-                        .param("username", "demo-one").param("password", "demo-one"))
+                        .param("username", "demo-one").param("password", UUID.randomUUID().toString()))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/users/me").with(user("no-role").roles("OTHER")))
                 .andExpect(status().isForbidden())

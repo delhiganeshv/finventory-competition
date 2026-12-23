@@ -1,3 +1,8 @@
+spring:
+  config:
+    import:
+      - optional:file:./.env.dev-auth.properties
+      - optional:file:./backend/.env.dev-auth.properties
 springdoc:
   api-docs:
     enabled: true
