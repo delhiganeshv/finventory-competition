@@ -1,3 +1,6 @@
 # Keep wrapper scripts usable on their target platforms.
 backend/mvnw text eol=lf
 backend/mvnw.cmd text eol=crlf
+
+# Preserve the reviewed Stitch export exactly as supplied.
+design-references/stitch/** -text -whitespace

@@ -3,20 +3,20 @@
 
 Keywords: theme, accent, light, dark, typography, SCSS, Bootstrap, tokens, color, styling
 
-Status: design direction approved in Stage 3. Google Stitch generation/review and final design tokens remain pending. Requested design is original, Material You-inspired, mobile-first and adaptive, with light, dark and system themes, custom accent colors, reusable components, accessible navigation and forms, interactive charts, meaningful states, lightweight animation and consistent spacing.
+Status: Stage 3 direction approved; M01-T04 implements the reviewed Stitch foundation on feature/m01-t04-design-system. Subsequent modules implement the shell, settings and feature screens. The design is Material You-inspired, mobile-first and adaptive.
 
-| Element | Proposed treatment |
+| Element | Treatment |
 | --- | --- |
-| Typography | Inter or a comparable legible sans-serif, with tabular numerals for balances, prices and reports |
-| Brand and accent | Deep teal as the initial accent, coordinated tonal surfaces and selectable accessible alternatives |
-| Light surfaces | Warm off-white background, white cards, dark charcoal text, subtle dividers |
-| Dark surfaces | Deep slate background, gently elevated charcoal surfaces, high-contrast text and softer accent tone |
+| Typography | Red Hat Text for headings and KPIs, Instrument Sans for body, tables and forms. Both are locally bundled variable fonts via Fontsource (SIL OFL 1.1). Apply tabular numerals. Source Code Pro is reserved for a justified future use. |
+| Brand and accent | Deep teal (#005151 light / #87D4D3 dark), coordinated tonal surfaces and custom hex accents with contrast-adjusted variants |
+| Light surfaces | Canvas #F4FBFA, white cards, text #161D1D, outline variant #BEC9C8 |
+| Dark surfaces | Canvas #0E1515, cards #090F10, text #DDE4E3, outline variant #3F4948 |
 | Semantics | Income and positive returns in green, expenses and losses in red, upcoming/warning in amber. Include signs, labels and accessible chart patterns where needed. |
 | Components | Bootstrap-based forms, buttons, cards, drawers, modals, dropdowns, nav, tables and toasts styled with shared SCSS variables |
 | Spacing and shapes | 4/8 px spacing scale, 16–24 px card padding, 12–18 px card radii and consistent 44–48 px tap targets |
-| Iconography | Lucide outline icons and an account/category icon picker |
+| Iconography | Lucide outline icons via @lucide/vue; account/category picker follows its module |
 | Charts | ECharts with restrained colors, clear labels, interactive legends, tooltips and equivalent textual or tabular summaries |
-| Motion | Brief purposeful transitions for navigation, filtering, sheets and feedback, respecting reduced-motion settings |
+| Motion | 100 ms interaction, 220 ms surface enter and 150 ms exit tokens; respect reduced-motion settings |
 | Layout | Desktop left sidebar and top context actions. Mobile bottom navigation, scrollable content, contextual app bar and add-transaction floating action button. |
 
 Approved styling conventions centralize typography, color, spacing, border radius and theme tokens in `frontend/src/styles/`:
@@ -36,7 +36,9 @@ styles/
 
 Customize Bootstrap using supported SCSS variables and CSS custom properties. Use CSS variables for runtime accent changes, maintain light/dark/system theme support and keep feature-specific styles in their components where practical. Translate reviewed Stitch designs into reusable Vue components using Bootstrap and SCSS.
 
-The foundation includes `main.scss`, variables, light/dark token files, Bootstrap integration and global styles. The initial shell follows the system color scheme. User theme preferences and runtime accent controls will be integrated with settings. Exact colors and token values remain provisional until Stitch design review. Add `_mixins.scss` only when reusable mixins are needed.
+The foundation includes `main.scss`, variables, light/dark token files, Bootstrap integration and global styles. The 48 color roles in each theme are extracted from the reviewed Markdown. Bootstrap compile-time configuration lives in `_bootstrap.scss`; runtime CSS custom properties map to Bootstrap colors, surfaces, states and focus. Apply `data-bs-theme` to the document root through `useAppearance()`. The controller supports light, dark and system media changes, and persists only appearance mode and validated hex accent in `finventory.appearance` localStorage. Custom accents are adjusted towards black or white to target a 7:1 contrast ratio on representative tonal surfaces and retain readable interaction states. Resetting the accent restores the exact Stitch tokens. Settings UI and backend preference synchronization follow M01-T06.
+
+Use standard Bootstrap primitives and shared components in `frontend/src/components/ui/` for icons, native modal dialogs, conditional empty/loading/error feedback, toast messages and currency presentation. `frontend/src/utils/formatters.ts` provides en-IN Intl presentation, INR defaults, foreign currency codes, timezone-independent business dates and timezone-aware timestamps (Asia/Kolkata default). Financial calculations remain authoritative on the backend. The test-only fixture `frontend/tests/visual.html` is available through Vite's development server for responsive verification. Add `_mixins.scss` when reusable mixins are needed.
 <!-- END_SECTION: DESIGN.THEME -->
 
 <!-- SECTION: DESIGN.NAVIGATION -->
@@ -132,5 +134,7 @@ Dependencies: DESIGN.THEME
 - Map reference components to Bootstrap and SCSS, Vue form controls and ECharts options. Derive a shared token set from the accepted designs before building screens.
 - Verify real populated, loading, empty, error, invalid form and long-data states, mobile safe areas, keyboard access and contrast as each screen is implemented.
 
-Approved Stitch reference links and screenshots are pending generation. The master prompt remains unchanged; apply the approved P0/P1 priorities, web-first platform scope, voiding semantics and privacy rules when reviewing or refining generated references. Use only synthetic data in design references.
+The owner supplied the reviewed Stitch export in M01-T04. Its unchanged Markdown, 20 screenshots (ten desktop/mobile pairs) and 20 generated HTML files live under `design-references/stitch/stitch_finventory_personal_finance_system/`, outside the frontend build. The source Markdown is `finventory_design_system.md`; use approved project requirements/decisions first, then reviewed Markdown, screenshots, and generated HTML for supplementary reference. The generated HTML has inconsistent rounding corrected in actual Bootstrap styles. The reference Markdown mentions component HTML sticker sheets absent from this export; use the available references.
+
+The master prompt remains unchanged. Apply approved P0/P1 priorities, web-first scope, voiding semantics, localization, privacy and backup policies. Sensitive account/card/folio identifiers and deferred Google Drive/biometric locking are excluded from implementation. Reference values are synthetic; implement real conditional states and feature rules in the corresponding modules.
 <!-- END_SECTION: DESIGN.REVIEW -->

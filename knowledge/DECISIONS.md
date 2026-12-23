@@ -108,8 +108,8 @@ Keywords: decision, design, Stitch, navigation, UI, theme
 - Use Material You-inspired, mobile-first adaptive design.
 - Vue 3, TypeScript, Bootstrap 5, SCSS, Lucide and ECharts.
 - Light, dark and system appearances with customizable accent colors.
-- Deep teal and Inter as initial design proposals.
-- Finalize design tokens after reviewing generated Stitch references.
+- Deep teal and the owner-reviewed Stitch typography (Red Hat Text for headings/KPIs, Instrument Sans for body/forms/tables).
+- M01-T04 implements the reviewed Stitch tokens and the approved component radii; see DESIGN.THEME and DESIGN.REVIEW.
 - Use desktop sidebar navigation and mobile bottom navigation.
 - Treat generated Stitch code as a visual reference.
 - Include accessible loading, empty, validation and error states.

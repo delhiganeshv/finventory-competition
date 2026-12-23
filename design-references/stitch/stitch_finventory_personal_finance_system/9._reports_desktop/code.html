@@ -1,0 +1,304 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports — Finventory</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#005151',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F6B6B',
+        'light-on-primary-container': '#9BE9E8',
+        'light-secondary': '#47626F',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#C7E4F3',
+        'light-on-secondary-container': '#4B6673',
+        'light-tertiary': '#4F3F77',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#675791',
+        'light-on-tertiary-container': '#E2D5FF',
+        'light-error': '#B4271F',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD5',
+        'light-on-error-container': '#910809',
+        'light-background': '#F4FBFA',
+        'light-on-background': '#161D1D',
+        'light-surface': '#F4FBFA',
+        'light-surface-dim': '#D5DBDB',
+        'light-surface-bright': '#F4FBFA',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EEF5F5',
+        'light-surface-container': '#E8EFEF',
+        'light-surface-container-high': '#E3E9E9',
+        'light-surface-container-highest': '#DDE4E3',
+        'light-on-surface': '#161D1D',
+        'light-surface-variant': '#DAE5E4',
+        'light-on-surface-variant': '#3F4948',
+        'light-outline': '#6F7979',
+        'light-outline-variant': '#BEC9C8',
+        'light-inverse-surface': '#2B3232',
+        'light-inverse-on-surface': '#EBF2F2',
+        'light-inverse-primary': '#87D4D3',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'light-success': '#006D41',
+        'light-on-success': '#FFFFFF',
+        'light-success-container': '#93F7BB',
+        'light-on-success-container': '#002110',
+        'light-warning': '#9B4500',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-container': '#FFDBCA',
+        'light-on-warning-container': '#331200',
+        'light-info': '#006781',
+        'light-on-info': '#FFFFFF',
+        'light-info-container': '#B9EAFF',
+        'light-on-info-container': '#001F29',
+        'dark-primary': '#87D4D3',
+        'dark-on-primary': '#003737',
+        'dark-primary-container': '#0F6B6B',
+        'dark-on-primary-container': '#9BE9E8',
+        'dark-secondary': '#AECBDA',
+        'dark-on-secondary': '#18343F',
+        'dark-secondary-container': '#2F4A57',
+        'dark-on-secondary-container': '#9DB9C8',
+        'dark-tertiary': '#CFBDFE',
+        'dark-on-tertiary': '#36275D',
+        'dark-tertiary-container': '#675791',
+        'dark-on-tertiary-container': '#E2D5FF',
+        'dark-error': '#FFB4AA',
+        'dark-on-error': '#690003',
+        'dark-error-container': '#910809',
+        'dark-on-error-container': '#FFDAD5',
+        'dark-background': '#0E1515',
+        'dark-on-background': '#DDE4E3',
+        'dark-surface': '#0E1515',
+        'dark-surface-dim': '#0E1515',
+        'dark-surface-bright': '#343A3B',
+        'dark-surface-container-lowest': '#090F10',
+        'dark-surface-container-low': '#161D1D',
+        'dark-surface-container': '#1A2121',
+        'dark-surface-container-high': '#242B2B',
+        'dark-surface-container-highest': '#2F3636',
+        'dark-on-surface': '#DDE4E3',
+        'dark-surface-variant': '#3F4948',
+        'dark-on-surface-variant': '#BEC9C8',
+        'dark-outline': '#889392',
+        'dark-outline-variant': '#3F4948',
+        'dark-inverse-surface': '#DDE4E3',
+        'dark-inverse-on-surface': '#2B3232',
+        'dark-inverse-primary': '#0B6969',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+        'dark-success': '#77DAA0',
+        'dark-on-success': '#00391F',
+        'dark-success-container': '#005230',
+        'dark-on-success-container': '#93F7BB',
+        'dark-warning': '#FFB68E',
+        'dark-on-warning': '#532200',
+        'dark-warning-container': '#763300',
+        'dark-on-warning-container': '#FFDBCA',
+        'dark-info': '#5FD4FD',
+        'dark-on-info': '#003544',
+        'dark-info-container': '#004D62',
+        'dark-on-info-container': '#B9EAFF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+        'page-margin-mobile': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <aside class="w-[240px] shrink-0 min-h-[1024px] bg-light-surface-container-low border-r border-light-outline-variant flex flex-col justify-between p-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-xl">
+        <div class="flex items-center gap-gutter-sm px-gutter-sm pt-gutter-xs">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-primary text-light-on-primary"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_balance_wallet</span></span>
+          <span data-design-text-token="title-lg" class="font-headline text-title-lg">Finventory</span>
+        </div>
+        <nav aria-label="Primary navigation" class="flex flex-col gap-gutter-xs">
+          <a href="#dashboard" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-DEFAULT text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">dashboard</span><span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span></a>
+          <a href="#transactions" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-DEFAULT text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">receipt_long</span><span data-design-text-token="label-lg" class="font-label text-label-lg">Transactions</span></a>
+          <a href="#accounts" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-DEFAULT text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_balance</span><span data-design-text-token="label-lg" class="font-label text-label-lg">Accounts</span></a>
+          <a href="#budgets" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-DEFAULT text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">pie_chart</span><span data-design-text-token="label-lg" class="font-label text-label-lg">Budgets</span></a>
+          <a href="#goals" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-DEFAULT text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">flag</span><span data-design-text-token="label-lg" class="font-label text-label-lg">Goals</span></a>
+          <a href="#investments" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-DEFAULT text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">trending_up</span><span data-design-text-token="label-lg" class="font-label text-label-lg">Investments</span></a>
+          <a href="#debts" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-DEFAULT text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">request_quote</span><span data-design-text-token="label-lg" class="font-label text-label-lg">Debts</span></a>
+          <a href="#reports" aria-current="page" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-DEFAULT bg-light-primary-container text-light-on-primary-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">bar_chart</span><span data-design-text-token="label-lg" class="font-label text-label-lg">Reports</span></a>
+          <a href="#settings" class="flex items-center gap-gutter-md min-h-[44px] px-gutter-md rounded-DEFAULT text-light-on-surface-variant hover:bg-light-surface-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span><span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span></a>
+        </nav>
+      </div>
+      <div class="pt-gutter-md border-t border-light-outline-variant flex items-center gap-gutter-sm">
+        <span class="w-8 h-8 rounded-full bg-light-primary text-light-on-primary inline-flex items-center justify-center font-label text-label-md" data-design-text-token="label-md">AD</span>
+        <div class="flex flex-col min-w-0">
+          <span data-design-text-token="label-md" class="font-label text-label-md truncate">Ananya Deshmukh</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant truncate">INR · IST</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 px-gutter-xl bg-light-surface-container-lowest border-b border-light-outline-variant flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-lg">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md">Reports</h1>
+          <div class="flex items-center gap-gutter-sm">
+            <button type="button" class="min-h-[36px] px-gutter-md rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md"><span data-design-text-token="label-md">All accounts</span></button>
+            <button type="button" class="min-h-[36px] px-gutter-md rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-label-md"><span data-design-text-token="label-md">Jul – Dec 2026</span></button>
+            <button type="button" class="min-h-[36px] px-gutter-md rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-label-md"><span data-design-text-token="label-md">Monthly</span></button>
+          </div>
+        </div>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Posted entries only · INR</span>
+      </header>
+
+      <main class="p-gutter-xl flex flex-col gap-gutter-xl max-w-[1200px]">
+        <!-- Summary Metrics -->
+        <section class="grid grid-cols-1 md:grid-cols-4 gap-gutter-md">
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">6M Total Income</span>
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-success tabular-nums">+₹10,18,500</span>
+          </article>
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">6M Total Expenses</span>
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-error tabular-nums">-₹4,38,900</span>
+          </article>
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Savings Rate</span>
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-primary tabular-nums">56.9%</span>
+          </article>
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Total Debts</span>
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-light-error tabular-nums">-₹2,08,420</span>
+          </article>
+        </section>
+
+        <!-- Net Worth Trend + Category Drilldown -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+          <article class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-md">
+            <header class="flex items-center justify-between">
+              <div>
+                <h2 data-design-text-token="title-md" class="font-title text-title-md">Net Worth Trajectory</h2>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Assets minus liabilities (Jul – Dec 2026)</span>
+              </div>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-success tabular-nums">+₹3,42,100 (+15.9%)</span>
+            </header>
+            <svg viewBox="0 0 560 170" class="w-full h-44 overflow-visible" role="img" aria-label="Net worth trajectory line chart">
+              <line x1="45" y1="20" x2="540" y2="20" stroke="#BEC9C8" stroke-dasharray="3 3" stroke-width="1"></line>
+              <line x1="45" y1="75" x2="540" y2="75" stroke="#BEC9C8" stroke-dasharray="3 3" stroke-width="1"></line>
+              <line x1="45" y1="130" x2="540" y2="130" stroke="#BEC9C8" stroke-width="1"></line>
+              <text x="0" y="24" fill="#3F4948" font-size="11">₹25L</text>
+              <text x="0" y="79" fill="#3F4948" font-size="11">₹23L</text>
+              <text x="0" y="134" fill="#3F4948" font-size="11">₹21L</text>
+              <polyline fill="none" stroke="#005151" stroke-width="2.5" points="65,118 155,102 245,88 335,72 425,50 515,24"></polyline>
+              <circle cx="65" cy="118" r="4" fill="#005151"></circle>
+              <circle cx="155" cy="102" r="4" fill="#005151"></circle>
+              <circle cx="245" cy="88" r="4" fill="#005151"></circle>
+              <circle cx="335" cy="72" r="4" fill="#005151"></circle>
+              <circle cx="425" cy="50" r="4" fill="#005151"></circle>
+              <circle cx="515" cy="24" r="5" fill="#006D41"></circle>
+              <text x="65" y="152" fill="#3F4948" font-size="11" text-anchor="middle">Jul</text>
+              <text x="155" y="152" fill="#3F4948" font-size="11" text-anchor="middle">Aug</text>
+              <text x="245" y="152" fill="#3F4948" font-size="11" text-anchor="middle">Sep</text>
+              <text x="335" y="152" fill="#3F4948" font-size="11" text-anchor="middle">Oct</text>
+              <text x="425" y="152" fill="#3F4948" font-size="11" text-anchor="middle">Nov</text>
+              <text x="515" y="152" fill="#161D1D" font-weight="600" font-size="11" text-anchor="middle">Dec</text>
+            </svg>
+          </article>
+
+          <!-- Subscriptions & Debts Breakdown -->
+          <div class="lg:col-span-5 flex flex-col gap-gutter-lg">
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <h2 data-design-text-token="title-md" class="font-title text-title-md">Recurring Subscriptions</h2>
+                <span data-design-text-token="title-md" class="font-title text-title-md tabular-nums">₹2,499/mo</span>
+              </div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Airtel Fiber ₹1,179 · Netflix ₹649 · iCloud+ ₹671</span>
+            </article>
+
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <h2 data-design-text-token="title-md" class="font-title text-title-md">Debt Liabilities</h2>
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-error tabular-nums">-₹2,08,420</span>
+              </div>
+              <div class="flex justify-between text-body-sm">
+                <span data-design-text-token="body-sm">SBI Education Loan</span>
+                <span data-design-text-token="body-sm" class="tabular-nums">-₹1,80,000.00</span>
+              </div>
+              <div class="flex justify-between text-body-sm">
+                <span data-design-text-token="body-sm">HDFC Millennia CC</span>
+                <span data-design-text-token="body-sm" class="tabular-nums">-₹28,420.00</span>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

@@ -1,0 +1,280 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login (Mobile) — Finventory</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#005151',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F6B6B',
+        'light-on-primary-container': '#9BE9E8',
+        'light-secondary': '#47626F',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#C7E4F3',
+        'light-on-secondary-container': '#4B6673',
+        'light-tertiary': '#4F3F77',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#675791',
+        'light-on-tertiary-container': '#E2D5FF',
+        'light-error': '#B4271F',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD5',
+        'light-on-error-container': '#910809',
+        'light-background': '#F4FBFA',
+        'light-on-background': '#161D1D',
+        'light-surface': '#F4FBFA',
+        'light-surface-dim': '#D5DBDB',
+        'light-surface-bright': '#F4FBFA',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EEF5F5',
+        'light-surface-container': '#E8EFEF',
+        'light-surface-container-high': '#E3E9E9',
+        'light-surface-container-highest': '#DDE4E3',
+        'light-on-surface': '#161D1D',
+        'light-surface-variant': '#DAE5E4',
+        'light-on-surface-variant': '#3F4948',
+        'light-outline': '#6F7979',
+        'light-outline-variant': '#BEC9C8',
+        'light-inverse-surface': '#2B3232',
+        'light-inverse-on-surface': '#EBF2F2',
+        'light-inverse-primary': '#87D4D3',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'light-success': '#006D41',
+        'light-on-success': '#FFFFFF',
+        'light-success-container': '#93F7BB',
+        'light-on-success-container': '#002110',
+        'light-warning': '#9B4500',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-container': '#FFDBCA',
+        'light-on-warning-container': '#331200',
+        'light-info': '#006781',
+        'light-on-info': '#FFFFFF',
+        'light-info-container': '#B9EAFF',
+        'light-on-info-container': '#001F29',
+        'dark-primary': '#87D4D3',
+        'dark-on-primary': '#003737',
+        'dark-primary-container': '#0F6B6B',
+        'dark-on-primary-container': '#9BE9E8',
+        'dark-secondary': '#AECBDA',
+        'dark-on-secondary': '#18343F',
+        'dark-secondary-container': '#2F4A57',
+        'dark-on-secondary-container': '#9DB9C8',
+        'dark-tertiary': '#CFBDFE',
+        'dark-on-tertiary': '#36275D',
+        'dark-tertiary-container': '#675791',
+        'dark-on-tertiary-container': '#E2D5FF',
+        'dark-error': '#FFB4AA',
+        'dark-on-error': '#690003',
+        'dark-error-container': '#910809',
+        'dark-on-error-container': '#FFDAD5',
+        'dark-background': '#0E1515',
+        'dark-on-background': '#DDE4E3',
+        'dark-surface': '#0E1515',
+        'dark-surface-dim': '#0E1515',
+        'dark-surface-bright': '#343A3B',
+        'dark-surface-container-lowest': '#090F10',
+        'dark-surface-container-low': '#161D1D',
+        'dark-surface-container': '#1A2121',
+        'dark-surface-container-high': '#242B2B',
+        'dark-surface-container-highest': '#2F3636',
+        'dark-on-surface': '#DDE4E3',
+        'dark-surface-variant': '#3F4948',
+        'dark-on-surface-variant': '#BEC9C8',
+        'dark-outline': '#889392',
+        'dark-outline-variant': '#3F4948',
+        'dark-inverse-surface': '#DDE4E3',
+        'dark-inverse-on-surface': '#2B3232',
+        'dark-inverse-primary': '#0B6969',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+        'dark-success': '#77DAA0',
+        'dark-on-success': '#00391F',
+        'dark-success-container': '#005230',
+        'dark-on-success-container': '#93F7BB',
+        'dark-warning': '#FFB68E',
+        'dark-on-warning': '#532200',
+        'dark-warning-container': '#763300',
+        'dark-on-warning-container': '#FFDBCA',
+        'dark-info': '#5FD4FD',
+        'dark-on-info': '#003544',
+        'dark-info-container': '#004D62',
+        'dark-on-info-container': '#B9EAFF',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+        'page-margin-mobile': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-body">
+  <div class="min-h-[884px] flex flex-col justify-between p-page-margin-mobile gap-gutter-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <header class="flex items-center justify-between pt-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_balance_wallet</span>
+        </span>
+        <span data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">Finventory</span>
+      </div>
+      <button type="button" onclick="document.documentElement.classList.toggle(&#39;dark&#39;)" aria-label="Toggle theme" class="inline-flex items-center justify-center w-[44px] h-[44px] rounded-DEFAULT leading-normal transition-[color,background-color,border-color,box-shadow] duration-150 ease-in-out active:shadow-[inset_0_3px_5px_rgba(0,0,0,0.125)] disabled:opacity-[0.38] disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/25 border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">contrast</span>
+      </button>
+    </header>
+
+    <main class="flex-1 flex flex-col justify-center gap-gutter-xl">
+      <section class="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-sm">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-primary dark:text-dark-primary">Personal Finance</span>
+          <h1 data-design-text-token="display-lg-mobile" class="font-headline text-display-lg-mobile text-light-on-surface dark:text-dark-on-surface text-balance">Calm clarity for every rupee.</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Track bank accounts, UPI wallets, cards, budgets, goals, and investments in one private ledger.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-gutter-xs">
+          <button type="button" onclick="setMobAuth(&#39;ready&#39;)" class="min-h-[36px] px-gutter-md rounded-DEFAULT leading-normal transition-[color,background-color,border-color,box-shadow] duration-150 ease-in-out active:shadow-[inset_0_3px_5px_rgba(0,0,0,0.125)] disabled:opacity-[0.38] disabled:pointer-events-none border border-transparent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/25 bg-light-primary-container text-light-on-primary-container font-label text-label-md">
+            <span data-design-text-token="label-md">Ready</span>
+          </button>
+          <button type="button" onclick="setMobAuth(&#39;progress&#39;)" class="min-h-[36px] px-gutter-md rounded-DEFAULT leading-normal transition-[color,background-color,border-color,box-shadow] duration-150 ease-in-out active:shadow-[inset_0_3px_5px_rgba(0,0,0,0.125)] disabled:opacity-[0.38] disabled:pointer-events-none border border-transparent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/25 bg-light-surface-container text-light-on-surface-variant font-label text-label-md">
+            <span data-design-text-token="label-md">Loading</span>
+          </button>
+          <button type="button" onclick="setMobAuth(&#39;error&#39;)" class="min-h-[36px] px-gutter-md rounded-DEFAULT leading-normal transition-[color,background-color,border-color,box-shadow] duration-150 ease-in-out active:shadow-[inset_0_3px_5px_rgba(0,0,0,0.125)] disabled:opacity-[0.38] disabled:pointer-events-none border border-transparent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/25 bg-light-surface-container text-light-on-surface-variant font-label text-label-md">
+            <span data-design-text-token="label-md">Error</span>
+          </button>
+        </div>
+
+        <div id="mob-ready" class="flex flex-col gap-gutter-md">
+          <button type="button" class="w-full min-h-[48px] px-gutter-lg rounded-DEFAULT leading-normal transition-[color,background-color,border-color,box-shadow] duration-150 ease-in-out active:shadow-[inset_0_3px_5px_rgba(0,0,0,0.125)] disabled:opacity-[0.38] disabled:pointer-events-none border border-transparent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/25 bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary flex items-center justify-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">passkey</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Continue with Google</span>
+          </button>
+        </div>
+
+        <div id="mob-progress" hidden class="w-full min-h-[48px] px-gutter-lg rounded-DEFAULT bg-light-surface-container text-light-on-surface flex items-center justify-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-[20px] animate-spin text-light-primary" aria-hidden="true">progress_activity</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Signing in…</span>
+        </div>
+
+        <div id="mob-error" hidden class="flex flex-col gap-gutter-sm">
+          <div role="alert" class="p-gutter-md rounded-DEFAULT bg-light-error-container text-light-on-error-container flex items-start gap-gutter-sm">
+            <span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">error</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm">Sign-in timed out. Check your connection and try again.</span>
+          </div>
+          <button type="button" onclick="setMobAuth(&#39;ready&#39;)" class="w-full min-h-[48px] rounded-DEFAULT leading-normal transition-[color,background-color,border-color,box-shadow] duration-150 ease-in-out active:shadow-[inset_0_3px_5px_rgba(0,0,0,0.125)] disabled:opacity-[0.38] disabled:pointer-events-none border border-transparent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/25 bg-light-primary text-light-on-primary font-label text-label-lg">
+            <span data-design-text-token="label-lg">Retry Google sign-in</span>
+          </button>
+        </div>
+
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Private by design. Encrypted sync &amp; optional Google Drive backup.
+        </p>
+      </section>
+
+      <section class="bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md">New user onboarding</h2>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Step 1 of 1</span>
+        </div>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Currency</span>
+            <select class="min-h-[44px] px-gutter-sm rounded-DEFAULT bg-light-surface-container-lowest border border-light-outline-variant text-body-sm">
+              <option>INR (₹)</option>
+              <option>USD ($)</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md">Timezone</span>
+            <select class="min-h-[44px] px-gutter-sm rounded-DEFAULT bg-light-surface-container-lowest border border-light-outline-variant text-body-sm">
+              <option>Asia/Kolkata</option>
+            </select>
+          </label>
+        </div>
+        <label class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-md" class="font-label text-label-md">First account</span>
+          <input type="text" value="HDFC Savings · ₹2,84,510.40" class="min-h-[44px] px-gutter-md rounded-DEFAULT bg-light-surface-container-lowest border border-light-outline-variant text-body-md tabular-nums">
+        </label>
+      </section>
+    </main>
+
+    <footer class="text-center pb-gutter-sm">
+      <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Privacy policy · Security overview</span>
+    </footer>
+  </div>
+  <script>
+    function setMobAuth(s) {
+      ['ready', 'progress', 'error'].forEach(function (k) {
+        document.getElementById('mob-' + k).hidden = k !== s;
+      });
+    }
+  </script>
+
+
+</body></html>

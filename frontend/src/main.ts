@@ -1,14 +1,9 @@
 import { createApp } from 'vue'
 import App from './App.vue'
+import { useAppearance } from './composables/useAppearance'
+import '@fontsource-variable/red-hat-text'
+import '@fontsource-variable/instrument-sans'
 import './styles/main.scss'
 
-const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
-
-function applySystemTheme(): void {
-  document.documentElement.dataset.bsTheme = systemTheme.matches ? 'dark' : 'light'
-}
-
-applySystemTheme()
-systemTheme.addEventListener('change', applySystemTheme)
-
+useAppearance()
 createApp(App).mount('#app')
