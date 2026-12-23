@@ -99,19 +99,25 @@ docker compose ps
 
 Compose runs PostgreSQL 17 alone, listening on `127.0.0.1:5432`, with a named data volume. If the host port is unavailable, set `POSTGRES_PORT` to an available port (for example, 55432) and update the port in `SPRING_DATASOURCE_URL` accordingly. Reuse the same credentials for an existing volume. PostgreSQL applies its initialization environment variables only when creating a new database directory.
 
+Before starting the development backend for the first time, generate two distinct local passwords from the repository root. The file is ignored by Git and the command preserves an existing file.
+
+```bash
+python -c "from pathlib import Path; import secrets; p=Path('backend/.env.dev-auth.properties'); p.exists() or p.write_text('FINVENTORY_DEV_DEMO_ONE_PASSWORD='+secrets.token_urlsafe(32)+'\nFINVENTORY_DEV_DEMO_TWO_PASSWORD='+secrets.token_urlsafe(32)+'\n', encoding='utf-8')"
+```
+
 Backend (PowerShell)
 
 ```powershell
 Set-Location backend
 .\mvnw.cmd clean verify
-.\mvnw.cmd spring-boot:run
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'
 ```
 
-On Unix-like systems, use `sh ./mvnw clean verify` and `sh ./mvnw spring-boot:run` from `backend/`. The verification build uses Testcontainers to start a separate disposable PostgreSQL 17 instance and requires a running Docker daemon. It runs independently of the Compose database and uses its own credentials and random host port, including in GitHub CI.
+On Unix-like systems, use `sh ./mvnw clean verify` and `sh ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` from `backend/`. The verification build uses Testcontainers to start a separate disposable PostgreSQL 17 instance and requires a running Docker daemon. It runs independently of the Compose database and uses its own credentials and random host port, including in GitHub CI.
 
-For local API documentation, activate the `dev` Spring profile with `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` on Unix-like systems or `.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'` on Windows. Open [Swagger UI](http://localhost:8080/swagger-ui.html), [OpenAPI JSON](http://localhost:8080/v3/api-docs) or [OpenAPI YAML](http://localhost:8080/v3/api-docs.yaml). The default configuration disables documentation and Swagger UI. The generated API definition will populate as business controllers are implemented.
+For local API documentation, activate the `dev` Spring profile with `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` on Unix-like systems or `.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'` on Windows. Open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html), [OpenAPI JSON](http://127.0.0.1:8080/v3/api-docs) or [OpenAPI YAML](http://127.0.0.1:8080/v3/api-docs.yaml). The default configuration disables documentation and Swagger UI. The generated API definition will populate as business controllers are implemented.
 
-Spring Boot connects to PostgreSQL on startup, Flyway initializes its schema history and Hibernate validates the schema. Versioned SQL migrations will be added to `backend/src/main/resources/db/migration/` alongside business modules. Until the first business migration is added, Flyway reports that no migrations were found.
+Spring Boot connects to PostgreSQL on startup, Flyway initializes its schema history and Hibernate validates the schema. Flyway applies `V1__create_users.sql` to create the identity table. Additional versioned migrations will accompany financial modules.
 
 To stop development, stop Spring Boot and Vite with Ctrl+C, then run `docker compose down` from the repository root with the same local environment variables. The volume survives shutdown and is reused by `docker compose up -d --wait`.
 
@@ -128,6 +134,22 @@ npm run build
 npm run dev
 ```
 
-The backend defaults to `http://localhost:8080`. Vite serves the frontend on `http://localhost:5173` and forwards `/api` requests to the backend. The scaffold contains no business API routes yet. Authentication and native-platform integration follow as their modules are implemented.
+The development backend runs at `http://127.0.0.1:8080`. Vite serves the frontend at `http://127.0.0.1:5173` and forwards `/api` requests to the backend. Financial API routes and native-platform integration follow in their respective modules.
 
-Root `.env.example` documents configuration environment variables. Docker Compose can read an ignored root `.env` file, but Spring Boot needs the variables exported to its process environment. Keep actual credentials local.
+### Local authentication
+
+Use the explicitly activated `dev` profile and the two synthetic accounts `demo-one` and `demo-two`. The development profile loads their separate passwords from the ignored `backend/.env.dev-auth.properties` file or the corresponding environment variables. Missing or identical passwords prevent startup, and the backend stores only in-memory password hashes. The backend is loopback-bound. For example, in PowerShell from the repository root against the running backend:
+
+```powershell
+$localAuth = Get-Content backend/.env.dev-auth.properties -Raw | ConvertFrom-StringData
+$base = 'http://127.0.0.1:8080/api/v1'
+$csrf = Invoke-RestMethod "$base/auth/csrf" -SessionVariable session
+Invoke-RestMethod "$base/auth/dev-login" -Method Post -WebSession $session -Headers @{$csrf.headerName=$csrf.token} -Body @{username='demo-one';password=$localAuth.FINVENTORY_DEV_DEMO_ONE_PASSWORD}
+Invoke-RestMethod "$base/users/me" -WebSession $session
+$csrf = Invoke-RestMethod "$base/auth/csrf" -WebSession $session
+Invoke-RestMethod "$base/auth/logout" -Method Post -WebSession $session -Headers @{$csrf.headerName=$csrf.token}
+```
+
+Fetch a new CSRF token after login and logout. Each account has a separate persistent user ID. Google credentials are unnecessary in `dev`. Outside `dev`, configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` externally, use HTTPS, and initiate login at `/oauth2/authorization/google`. The configured OAuth redirect URI is `{baseUrl}/login/oauth2/code/google`. Production uses secure session cookies and rejects local authentication. Actual Google credential creation and Sign-In/deployment checks are scheduled for M07.
+
+Root `.env.example` documents configuration environment variables. Docker Compose can read an ignored root `.env` file. Spring Boot reads the separate ignored development authentication properties file in `dev`; export database and production Google variables to its process environment. Keep credentials local.

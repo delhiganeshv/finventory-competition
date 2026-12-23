@@ -9,6 +9,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -37,6 +39,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(exception, null, HttpHeaders.EMPTY, HttpStatus.CONFLICT, request);
     }
 
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<Object> authenticationFailed(AuthenticationException exception, WebRequest request) {
+        return handleExceptionInternal(exception, null, HttpHeaders.EMPTY, HttpStatus.UNAUTHORIZED, request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Object> accessDenied(AccessDeniedException exception, WebRequest request) {
+        return handleExceptionInternal(exception, null, HttpHeaders.EMPTY, HttpStatus.FORBIDDEN, request);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> unexpectedException(Exception exception, WebRequest request) {
         return handleExceptionInternal(exception, null, HttpHeaders.EMPTY, HttpStatus.INTERNAL_SERVER_ERROR, request);
@@ -47,6 +59,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         ProblemDetail problem = switch (status.value()) {
             case 400 -> problem(status, "INVALID_REQUEST", "The request is malformed or contains invalid parameters.");
+            case 401 -> problem(status, "AUTHENTICATION_REQUIRED", "Authentication is required or failed.");
+            case 403 -> problem(status, "ACCESS_DENIED", "The request is not authorized or its CSRF token is invalid.");
             case 404 -> problem(status, "RESOURCE_NOT_FOUND", "The requested resource was not found.");
             case 405 -> problem(status, "METHOD_NOT_ALLOWED", "The HTTP method is not supported for this resource.");
             case 406 -> problem(status, "NOT_ACCEPTABLE", "The requested response format is not supported.");

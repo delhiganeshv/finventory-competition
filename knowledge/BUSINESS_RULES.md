@@ -25,7 +25,7 @@ Integrity examples: a ₹2,000 INR transfer leaves net worth and cash flow uncha
 Keywords: security, validation, ownership, retries, concurrency, integrity, synchronization, privacy
 Dependencies: DECISION.PRIVACY
 
-Validate input and ownership server-side, including each linked resource. Restrict financial data to its authenticated owner. Keep credentials and secrets out of frontend code and version control. Validate currency codes and applicable amounts and relationships.
+Validate input and ownership server-side, including each linked resource. Restrict financial data to its authenticated owner. M01-T03 provides `AuthenticatedUser.id()` for the trusted internal user ID; business services must derive owner scope from it and validate every linked resource. Keep credentials and secrets out of frontend code and version control. Validate currency codes and applicable amounts and relationships.
 
 Approved consistency approach (exact retry and concurrency mechanisms to be finalized with each module): treat the backend as authoritative, group related financial writes in one database transaction, use optimistic version checks for edits and operation identifiers for safely retried writes, and refresh clients after writes. Reject operations that violate debt or holdings constraints and resolve dependent links within the same transaction. Provide a standard error format for invalid input, authorization and conflicting edits.
 

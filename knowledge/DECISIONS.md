@@ -39,7 +39,7 @@ Related knowledge: CORE.FINANCE, FEATURE.TRANSACTIONS.LOGIC.
 
 Keywords: decision, Google identity, deployment, sessions, hosting, monolith
 
-**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
+**Status:** Accepted by the owner in Stage 3. M01-T03 implements the backend identity, session and profile-gated development authentication; actual Google Sign-In and hosting verification remain planned.
 
 - Google-only authentication using Spring Security OAuth2/OIDC.
 - Request only basic identity scopes.
@@ -176,7 +176,7 @@ Keywords: decision, privacy, sensitive identifiers, minimization, synthetic data
 - This is a mandatory cross-cutting requirement.
 - Do not collect government IDs, bank account numbers, card numbers, PINs, CVVs, OTPs, banking credentials, payment identifiers, demat identifiers or similar sensitive identifiers.
 - Financial accounts are logical tracking records, not connected bank accounts.
-- Use only necessary display names, account types, currencies, balances and financial records.
+- Use only necessary display names, account types, currencies, balances and financial records. M01-T03 stores the identity provider and validated subject, internal ID, display name, optional verified email, and creation/update timestamps. Provider tokens are session-only; API responses omit provider subjects and tokens. Development login passwords are externally supplied through an ignored local properties file or environment variables and stored as in-memory hashes; test credentials are generated.
 - Exclude unsupported sensitive fields from data imports.
 - Warn users against entering sensitive identifiers into free-text fields.
 - Protect financial records, exports, logs and evidence.
