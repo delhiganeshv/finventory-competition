@@ -109,6 +109,8 @@ Set-Location backend
 
 On Unix-like systems, use `sh ./mvnw clean verify` and `sh ./mvnw spring-boot:run` from `backend/`. The verification build uses Testcontainers to start a separate disposable PostgreSQL 17 instance and requires a running Docker daemon. It runs independently of the Compose database and uses its own credentials and random host port, including in GitHub CI.
 
+For local API documentation, activate the `dev` Spring profile with `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` on Unix-like systems or `.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'` on Windows. Open [Swagger UI](http://localhost:8080/swagger-ui.html), [OpenAPI JSON](http://localhost:8080/v3/api-docs) or [OpenAPI YAML](http://localhost:8080/v3/api-docs.yaml). The default configuration disables documentation and Swagger UI. The generated API definition will populate as business controllers are implemented.
+
 Spring Boot connects to PostgreSQL on startup, Flyway initializes its schema history and Hibernate validates the schema. Versioned SQL migrations will be added to `backend/src/main/resources/db/migration/` alongside business modules. Until the first business migration is added, Flyway reports that no migrations were found.
 
 To stop development, stop Spring Boot and Vite with Ctrl+C, then run `docker compose down` from the repository root with the same local environment variables. The volume survives shutdown and is reused by `docker compose up -d --wait`.

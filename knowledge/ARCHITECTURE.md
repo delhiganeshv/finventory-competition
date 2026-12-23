@@ -68,7 +68,7 @@ Use constructor-based dependency injection. Keep controllers focused on HTTP han
 
 Avoid unnecessary service interfaces/implementation pairs, generic base controllers/services/repositories, mapper layers without repetitive or complex mapping, business logic in utilities/controllers, and circular service dependencies. Introduce feature-specific subpackages inside a technical layer only when it grows enough to benefit. For example, keep `service/TransactionService.java` and `service/BudgetService.java` alongside a later `service/investment/` containing investment, portfolio and return services.
 
-The foundation contains `backend/pom.xml`, `PersonalFinanceApplication.java`, `backend/src/main/resources/application.yml` and a context-start test under `backend/src/test/java/com/personalfinance/`. Add remaining technical packages only with actual implementation. Feature-specific rules and implementation references belong in `knowledge/features/`.
+The foundation contains `backend/pom.xml`, `PersonalFinanceApplication.java`, environment and profile configuration, Flyway setup, REST exception handling in `exception/`, the shared field validation error record in `pojo/common/`, and OpenAPI metadata in `config/`. Add remaining technical packages only with actual implementation. Feature-specific rules and implementation references belong in `knowledge/features/`.
 <!-- END_SECTION: ARCH.BACKEND -->
 
 <!-- SECTION: ARCH.DATABASE -->
@@ -90,7 +90,26 @@ M01-T01 introduces Spring Data JPA, PostgreSQL JDBC, Flyway with PostgreSQL supp
 Keywords: REST, endpoints, API, resources, pagination, filtering, errors
 Dependencies: CORE.VALIDATION
 
-Proposed API namespace is `/api/v1`. Resource routes cover accounts, categories, transactions, budgets, goals, investments, debts, currencies, reports, preferences and data management. Use explicit actions for posting, debt settlement, trade execution, import preview/confirmation and restore. Resource list endpoints support pagination and filtering. Dashboard and report endpoints return server-calculated aggregates in the reporting currency, with conversion coverage and as-of times. Authenticate using Spring Security OAuth2/OIDC and secure server-side sessions with CSRF protection. Enforce owner scope on every financial resource and linked identifier. Confirm exact API contracts with each module before implementation.
+M01-T02 establishes `/api/v1` as the business API namespace. Use plural resource names, kebab-case paths and camelCase JSON properties. Use standard HTTP methods and meaningful status codes: 200 for successful reads or operations returning a resource, 201 (with Location) for creation, 204 for operations returning no body, and the appropriate error status. Return resource POJOs directly, without a generic success wrapper. Use explicit domain action endpoints such as `POST /api/v1/transactions/{id}/post` and `POST /api/v1/accounts/{id}/archive`. Use ISO 8601 dates (`YYYY-MM-DD`) and date-times with an offset (UTC for system timestamps). Represent monetary amounts as JSON decimal strings, validate their syntax and permitted precision, and convert to BigDecimal for calculations. Keep JPA entities internal.
+
+Resource list endpoints use zero-based `page` (default 0) and `size` (default 20, maximum 100). Each module defines its allowed sort fields and filters, rejects unsupported fields and values with 400, and defines a deterministic default order. Add a unique identifier as the final sorting tie-breaker. Document the list response shape and supported parameters alongside each module. Dashboard and report endpoints return server-calculated aggregates in the reporting currency, with conversion coverage and as-of times.
+
+The shared MVC infrastructure integrates Bean Validation and `GlobalExceptionHandler` (`@RestControllerAdvice`) using Spring `ProblemDetail` (RFC 9457, `application/problem+json`). The response includes `title`, `status`, `detail`, `instance` and stable `code`. The problem `type` defaults to `about:blank` when omitted. Validation responses also include `errors`, an array of field/code objects (such as `{"field":"displayName","code":"INVALID_VALUE"}`). Responses use fixed safe details and omit rejected values and internal exception information. Object-level failures may use an empty errors array. The shared exceptions `ResourceNotFoundException` and `BusinessConflictException` represent the following conditions. Use the not-found exception for missing and inaccessible owner-scoped resources alike. Validate ownership in each business module.
+
+| Status | Code | Condition |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | Malformed JSON, missing or invalid request parameters |
+| 400 | `VALIDATION_FAILED` | Bean Validation failure |
+| 404 | `RESOURCE_NOT_FOUND` | Missing resource or resource inaccessible to current owner |
+| 405 | `METHOD_NOT_ALLOWED` | Unsupported HTTP method |
+| 406 | `NOT_ACCEPTABLE` | Unsupported requested response format |
+| 409 | `BUSINESS_CONFLICT` | Operation conflicts with current business state |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | Unsupported request body type |
+| 5xx | `INTERNAL_ERROR` | Unexpected server failure |
+
+Other framework client errors use `REQUEST_FAILED` with their HTTP status. Invalid or missing request parameters also receive field entries with `INVALID_VALUE` or `REQUIRED` as applicable. Spring Security authentication and authorization handlers will adopt this problem contract in M01-T03. Authenticate using Spring Security OAuth2/OIDC and secure server-side sessions with CSRF protection. Enforce owner scope on every financial resource and linked identifier.
+
+Code-first OpenAPI uses springdoc-openapi-starter-webmvc-ui 3.2.1 with Spring Boot 4.1.3. The [springdoc compatibility matrix](https://springdoc.org/#what-is-the-compatibility-matrix-of-springdoc-openapi-with-spring-boot) confirms 3.2.1 runs on Spring Boot 4.1. API metadata identifies Finventory API version `v1`. The `dev` profile enables `/swagger-ui.html`, `/v3/api-docs` and `/v3/api-docs.yaml`; documentation and UI are disabled by default. The API-only backend disables automatic static resource mappings to prevent direct Swagger WebJar access outside development; springdoc registers its own UI resources in `dev`. The generated definition includes only `/api/v1/**` endpoints. Keep the schema aligned with actual JSON serialization and document non-obvious operations, constraints and applicable problem responses alongside each implemented feature. No production business routes exist yet.
 <!-- END_SECTION: ARCH.API -->
 
 <!-- SECTION: ARCH.FRONTEND -->
@@ -192,5 +211,5 @@ Keywords: testing, unit test, integration test, frontend, component, end-to-end,
 
 Maintain Spring Boot unit tests for financial calculations and business rules and integration tests for important API/database operations under `backend/src/test/`. Maintain frontend component tests for important interactions, tests for complex composables/utilities and practical end-to-end tests for critical financial workflows, with `frontend/tests/` used as needed.
 
-Prioritize transactions, account balances, transfers, budgets and investment calculations. Introduce tests when the corresponding code exists and keep the test setup lightweight. The M01-T01 backend context-start test uses a disposable PostgreSQL 17 Testcontainers instance, overrides only test datasource settings, checks JDBC connectivity and verifies Flyway initialization and validation. Frontend feature tests will be added alongside actual feature implementation.
+Prioritize transactions, account balances, transfers, budgets and investment calculations. Introduce tests when the corresponding code exists and keep the test setup lightweight. The M01-T01 backend context-start test uses a disposable PostgreSQL 17 Testcontainers instance, overrides only test datasource settings, checks JDBC connectivity and verifies Flyway initialization and validation. M01-T02 uses a test-only controller in focused Spring MVC tests for valid POJO serialization, request validation, malformed input and sanitized exception responses. Full application tests check Swagger UI and generated JSON/YAML in the `dev` profile and disabled documentation by default. Frontend feature tests will be added alongside actual feature implementation.
 <!-- END_SECTION: ARCH.TESTING -->
