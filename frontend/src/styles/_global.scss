@@ -1,0 +1,11 @@
+body {
+  min-width: 0;
+  min-height: 100vh;
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
+}
+
+::selection {
+  background-color: var(--app-accent);
+  color: var(--app-surface);
+}

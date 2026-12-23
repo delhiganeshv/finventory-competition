@@ -1,0 +1,25 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+
+# Build products and dependencies
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/*.tsbuildinfo
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/android/**/build/
+frontend/electron/dist/
+*.log
+
+# Local tooling
+.idea/
+.vscode/
+*.iml
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db

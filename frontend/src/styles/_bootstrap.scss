@@ -1,0 +1,7 @@
+@use 'abstracts/variables' as tokens;
+@use 'bootstrap/scss/bootstrap' with (
+  $primary: tokens.$primary,
+  $font-family-sans-serif: tokens.$font-family-sans-serif,
+  $border-radius: tokens.$border-radius,
+  $border-radius-lg: tokens.$border-radius-lg
+);

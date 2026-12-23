@@ -1,0 +1,194 @@
+<!-- SECTION: ARCH.OVERVIEW -->
+# Application architecture
+
+Keywords: architecture, monolith, API, database, integration
+Dependencies: CORE.STACK
+
+The approved structure is a simple layered Spring Boot monolith and PostgreSQL database plus one feature-based Vue frontend. The server owns validation and authoritative financial calculations. Client applications use the shared REST API. Web can use same-origin deployment, with Android and Electron using the same HTTPS API and explicitly permitted origins. Isolate native behavior through focused platform utilities when needed.
+
+The project is a monorepo with independently buildable backend and frontend. Its root structure is:
+
+```text
+Finventory/
+├── backend/
+├── frontend/
+├── knowledge/
+├── scripts/
+├── AGENTS.md
+├── README.md
+├── .gitignore
+└── .env.example
+```
+
+The detailed trees below are incremental conventions. Create directories and classes when needed by an actual responsibility. Avoid empty packages, placeholder classes, unnecessary frameworks, microservices, hexagonal architecture and CQRS. The structural setup is approved. Business feature implementation awaits the remaining planning and design decisions.
+<!-- END_SECTION: ARCH.OVERVIEW -->
+
+<!-- SECTION: ARCH.BACKEND -->
+# Backend conventions and project layout
+
+Keywords: backend, Java, Spring, service, controller, repository, DTO, configuration
+Dependencies: ARCH.OVERVIEW
+
+Use a package-by-layer structure under `backend/src/main/java/com/personalfinance/`. Technical layers start flat, with meaningful business-specific class names. The target package layout is:
+
+```text
+com/personalfinance/
+├── PersonalFinanceApplication.java
+├── config/
+├── controller/
+├── service/
+├── repository/
+├── model/
+├── pojo/
+│   ├── request/
+│   ├── response/
+│   └── common/
+├── enums/
+├── security/
+├── exception/
+├── util/
+└── scheduler/
+```
+
+| Package | Responsibility |
+| --- | --- |
+| controller | REST endpoints, HTTP handling and request validation |
+| service | Business rules, financial calculations, workflow coordination and transaction management |
+| repository | Spring Data JPA persistence |
+| model | Persistent domain entities and relationships |
+| pojo | Request, response and other non-persistent objects |
+| enums | Shared enumeration types |
+| config | Application and framework configuration |
+| security | Authentication, authorization and security components |
+| exception | Custom exceptions and centralized exception handling |
+| util | Stateless genuinely reusable helpers |
+| scheduler | Scheduled jobs, reminders and recurring transactions |
+
+Use constructor-based dependency injection. Keep controllers focused on HTTP handling and Bean Validation, business logic in services or appropriate domain models, and repositories focused on persistence. Define API contracts with request/response POJOs, using Java records for immutable objects where appropriate. Keep JPA entities internal to the backend. Use centralized exception handling, Spring transactions for related writes, BigDecimal for money and Flyway for schema changes.
+
+Avoid unnecessary service interfaces/implementation pairs, generic base controllers/services/repositories, mapper layers without repetitive or complex mapping, business logic in utilities/controllers, and circular service dependencies. Introduce feature-specific subpackages inside a technical layer only when it grows enough to benefit. For example, keep `service/TransactionService.java` and `service/BudgetService.java` alongside a later `service/investment/` containing investment, portfolio and return services.
+
+The foundation contains `backend/pom.xml`, `PersonalFinanceApplication.java`, `backend/src/main/resources/application.yml` and a context-start test under `backend/src/test/java/com/personalfinance/`. Add remaining technical packages only with actual implementation. Feature-specific rules and implementation references belong in `knowledge/features/`.
+<!-- END_SECTION: ARCH.BACKEND -->
+
+<!-- SECTION: ARCH.DATABASE -->
+# Database and persistence
+
+Keywords: PostgreSQL, Flyway, migrations, JPA, data model, persistence
+Dependencies: CORE.FINANCE, CORE.VALIDATION
+
+PostgreSQL is the shared persistent store. Use Flyway exclusively for schema changes, with migrations in `backend/src/main/resources/db/migration/`. Persistent entities belong in `com.personalfinance.model`, database interaction in `com.personalfinance.repository`, and related transactional business operations in `com.personalfinance.service`. Use Spring Data JPA and BigDecimal/NUMERIC as specified in CORE.FINANCE. Keep JPA entities out of API responses.
+
+Proposed model includes owner-scoped users, preferences, accounts and categories, transaction events and account effects, budget rules, goal contributions, investments/trades/prices, debts/settlements, recurrence schedules/occurrences, FX observations and import/sync metadata. Feature sections contain domain details. Introduce entities, constraints, indexes and migrations incrementally with the modules. Database dependencies and live configuration will be added during the foundation/database integration step.
+<!-- END_SECTION: ARCH.DATABASE -->
+
+<!-- SECTION: ARCH.API -->
+# REST API conventions
+
+Keywords: REST, endpoints, API, resources, pagination, filtering, errors
+Dependencies: CORE.VALIDATION
+
+Proposed API namespace is `/api/v1`. Resource routes cover accounts, categories, transactions, budgets, goals, investments, debts, currencies, reports, preferences and data management. Use explicit actions for posting, debt settlement, trade execution, import preview/confirmation and restore. Resource list endpoints support pagination and filtering. Dashboard and report endpoints return server-calculated aggregates in the reporting currency, with conversion coverage and as-of times. Confirm exact API contracts with each module before implementation.
+<!-- END_SECTION: ARCH.API -->
+
+<!-- SECTION: ARCH.FRONTEND -->
+# Shared frontend conventions and project layout
+
+Keywords: frontend, Vue, Pinia, Vite, SCSS, Bootstrap, views, router, components
+Dependencies: ARCH.OVERVIEW
+
+Use the following feature-based conventions for the shared Vue application:
+
+```text
+frontend/
+├── public/
+├── src/
+│   ├── main.ts
+│   ├── App.vue
+│   ├── api/client.ts
+│   ├── assets/
+│   ├── components/{ui,charts,shared}/
+│   ├── composables/
+│   ├── layouts/{AuthLayout.vue,AppLayout.vue}
+│   ├── features/
+│   │   ├── auth/
+│   │   ├── dashboard/
+│   │   ├── accounts/
+│   │   ├── transactions/
+│   │   ├── categories/
+│   │   ├── budgets/
+│   │   ├── goals/
+│   │   ├── investments/
+│   │   ├── liabilities/
+│   │   ├── reports/
+│   │   └── settings/
+│   ├── router/
+│   ├── stores/
+│   ├── styles/
+│   ├── platform/
+│   ├── types/
+│   └── utils/
+├── electron/
+├── android/
+├── tests/
+├── capacitor.config.ts
+├── vite.config.ts
+├── tsconfig.json
+└── package.json
+```
+
+`liabilities/` is the frontend feature directory for the debts module. Grow additional feature directories as required. For example, `features/transactions/` can contain `views/TransactionsView.vue`, `views/TransactionDetailsView.vue`, `components/TransactionForm.vue`, `components/TransactionList.vue`, `components/TransactionFilters.vue`, `transaction.api.ts`, `transaction.store.ts`, `transaction.types.ts` and `transaction.utils.ts`. Create only files used by the feature.
+
+Use Vue Composition API with TypeScript and `script setup` when components have script logic. Keep feature views, components, API calls, types and state local to their features. Promote genuinely reused components or utilities to shared directories. Use Pinia for shared/persistent state and local state for temporary UI interactions. Use Vue Router for navigation and a centralized HTTP client in `src/api/client.ts` for shared request configuration and error handling. Use Bootstrap/SCSS, Lucide and ECharts, avoid unnecessary `any` and wrappers, and keep complex financial calculations authoritative on the backend.
+
+Keep the shared UI responsive across platforms. Follow reviewed Stitch references and verify accessibility, loading, empty, error and validation states. The current scaffold contains Vue entry files, Vite/TypeScript configuration and centralized SCSS. Router, stores, HTTP client, feature directories and native integration are introduced as actual workflows require them.
+<!-- END_SECTION: ARCH.FRONTEND -->
+
+<!-- SECTION: PLATFORM.WEB -->
+# Web and PWA
+
+Keywords: web, PWA, install, responsive, app shell, offline
+Dependencies: ARCH.FRONTEND
+
+Provide responsive web navigation and maintain PWA configuration for installation. Proposed first release caches the app shell, with online financial writes and explicit connectivity/sync feedback. Full offline financial synchronization is optional. Use the same frontend and backend as installed platforms. Keep platform-specific behavior behind capability checks and provide appropriate web fallbacks. PWA installation and caching will be configured during platform integration.
+<!-- END_SECTION: PLATFORM.WEB -->
+
+<!-- SECTION: PLATFORM.ANDROID -->
+# Android integration
+
+Keywords: Android, Capacitor, app links, biometric, native, device
+Dependencies: ARCH.FRONTEND
+
+Capacitor wraps the shared frontend in `frontend/android/`, configured through `frontend/capacitor.config.ts`. Isolate native functionality in `frontend/src/platform/` with files such as `platform.ts`, `biometric.ts`, `storage.ts` and `notifications.ts` introduced only when used. Detect platform capabilities before calling native APIs and provide suitable fallbacks. Integrate platform sign-in, secure credential storage, safe areas, connectivity feedback, biometric locking and Android App Links with required confirmation. Web and Android are the initial platform priority. Android scaffolding, target/testing device and native sign-in details remain pending.
+<!-- END_SECTION: PLATFORM.ANDROID -->
+
+<!-- SECTION: PLATFORM.DESKTOP -->
+# Electron desktop integration
+
+Keywords: Electron, desktop, renderer, native, packaging
+Dependencies: ARCH.FRONTEND
+
+Electron wraps the shared frontend in `frontend/electron/` with `main.ts` and `preload.ts`. Keep renderer access restricted. Use context isolation, narrowly scoped preload APIs and platform capability checks. Frontend components must have no unrestricted Node.js access. Reuse platform utilities only as required. Desktop packaging and polish are requested follow-on work. Electron scaffolding is deferred until platform integration. Confirm whether desktop is required for competition judging.
+<!-- END_SECTION: PLATFORM.DESKTOP -->
+
+<!-- SECTION: ARCH.LOCAL_DEVELOPMENT -->
+# Local development and demonstration setup
+
+Keywords: setup, Maven Wrapper, npm, Docker Compose, development, configuration, demo
+
+The backend uses Maven Wrapper with Maven 3.10.3, Spring Boot 4.1.3 and Java release target 21. The frontend uses npm with a generated lockfile for reproducible installs. The root `.env.example` lists safe configuration names to set in the shell or deployment environment. It does not load itself. Vite proxies `/api` to the backend on port 8080 in development.
+
+Build the backend independently with `mvnw.cmd clean verify` on Windows or `sh ./mvnw clean verify` on Unix-like systems from `backend/`. Build the frontend with `npm ci` and `npm run build` from `frontend/`. See README.md for local run commands. The initial backend build requires no database. PostgreSQL through `compose.yaml` or a local installation, Flyway configuration and Google credentials will be introduced during database/authentication integration.
+
+Use reproducible isolated demo data with realistic INR values. Verify a second user cannot access the demo user's data.
+<!-- END_SECTION: ARCH.LOCAL_DEVELOPMENT -->
+
+<!-- SECTION: ARCH.TESTING -->
+# Application testing conventions
+
+Keywords: testing, unit test, integration test, frontend, component, end-to-end, finance, workflow
+
+Maintain Spring Boot unit tests for financial calculations and business rules and integration tests for important API/database operations under `backend/src/test/`. Maintain frontend component tests for important interactions, tests for complex composables/utilities and practical end-to-end tests for critical financial workflows, with `frontend/tests/` used as needed.
+
+Prioritize transactions, account balances, transfers, budgets and investment calculations. Introduce tests when the corresponding code exists and keep the test setup lightweight. The initial backend has a context-start smoke test. Frontend feature tests will be added alongside actual feature implementation.
+<!-- END_SECTION: ARCH.TESTING -->

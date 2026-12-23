@@ -1,0 +1,9 @@
+@use '../abstracts/variables' as tokens;
+
+:root,
+[data-bs-theme='light'] {
+  --app-accent: #{tokens.$primary};
+  --app-surface: #fff;
+  --bs-body-bg: #faf9f6;
+  --bs-body-color: #202624;
+}
