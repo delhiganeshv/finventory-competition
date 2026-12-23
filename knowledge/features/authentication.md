@@ -4,7 +4,5 @@
 Keywords: authentication, Google Sign-In, Spring Security, user, ownership, token, biometric, credential
 Dependencies: CORE.VALIDATION
 
-Status: planned. Google Sign-In and Spring Security authentication, per-user financial data isolation, backend validation and secure credential storage are requested core. Platform biometric lock, where supported, is follow-on. Never expose secrets or API keys in frontend code.
-
-Proposed identity ties a local user record to the validated Google subject. Proposed browser authentication uses secure HttpOnly cookies. Installed clients use short-lived access credentials with protected refresh credentials. Exact native sign-in and credential lifecycle must be confirmed in the identity module. Platform locking gates local access to an existing authenticated session. Confirm Google Cloud project and demo hosting availability under DECISION.AUTHENTICATION. No authentication implementation exists yet.
+Status: planned, P0. Google-only authentication uses Spring Security OAuth2/OIDC with basic identity scopes. Tie the local user record to the validated Google subject. Use secure server-side sessions, HttpOnly cookies and CSRF protection. Validate ownership and every linked resource on the server. Never expose secrets or API keys in frontend code. An explicitly isolated development-only test identity may support local work; production disables it and fails closed if credentials are missing. Actual Google OAuth and deployment verification remain pending for M07. Native sign-in, secure native storage and biometric locking remain deferred with Android/Electron; define credential lifecycle at that time. No authentication implementation exists yet.
 <!-- END_SECTION: FEATURE.AUTHENTICATION.OVERVIEW -->

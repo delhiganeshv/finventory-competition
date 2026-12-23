@@ -3,7 +3,7 @@
 
 Keywords: theme, accent, light, dark, typography, SCSS, Bootstrap, tokens, color, styling
 
-Status: proposed, pending approval and Google Stitch generation. Requested design is original, Material You-inspired, mobile-first and adaptive, with light, dark and system themes, custom accent colors, reusable components, accessible navigation and forms, interactive charts, meaningful states, lightweight animation and consistent spacing.
+Status: design direction approved in Stage 3. Google Stitch generation/review and final design tokens remain pending. Requested design is original, Material You-inspired, mobile-first and adaptive, with light, dark and system themes, custom accent colors, reusable components, accessible navigation and forms, interactive charts, meaningful states, lightweight animation and consistent spacing.
 
 | Element | Proposed treatment |
 | --- | --- |
@@ -45,7 +45,7 @@ The foundation includes `main.scss`, variables, light/dark token files, Bootstra
 Keywords: navigation, sidebar, mobile, bottom tabs, FAB, safe areas
 Dependencies: DESIGN.THEME
 
-Proposed desktop navigation groups are Dashboard, Transactions, Accounts, Budgets, Goals, Investments, Debts, Reports and Settings. Mobile primary tabs are Home, Activity, Accounts, Plan and More. Plan groups Budgets and Goals. More contains Investments, Debts, Reports, Categories, Data Management and Settings. A global add-transaction FAB is present on appropriate overview screens and remains clear of bottom navigation and safe areas.
+Approved navigation uses a desktop sidebar and mobile bottom navigation. Proposed desktop navigation groups are Dashboard, Transactions, Accounts, Budgets, Goals, Investments, Debts, Reports and Settings. Mobile primary tabs are Home, Activity, Accounts, Plan and More. Plan groups Budgets and Goals. More contains Investments, Debts, Reports, Categories, Data Management and Settings. A global add-transaction FAB is present on appropriate overview screens and remains clear of bottom navigation and safe areas.
 <!-- END_SECTION: DESIGN.NAVIGATION -->
 
 <!-- SECTION: DESIGN.SCREENS -->
@@ -70,7 +70,7 @@ Dependencies: DESIGN.NAVIGATION
 | Data management | CSV and Sheets import source, mapping, preview and duplicate review, import result, export, backup and restore confirmation/results |
 | Navigation and system states | Mobile plan/more navigation, install prompt where applicable, external-link transaction preview/confirmation, app lock, loading, empty, error, retry, offline and stale-price/rate indicators |
 
-The first design review focuses on the ten screens in the initial requirements. Supporting screens and responsive variants follow using the reviewed design system.
+The screen inventory includes P0, P1 and deferred requirements (CORE.RELEASE_SCOPE). The first design review focuses on the ten screens in the initial requirements. Supporting screens and responsive variants follow using the reviewed design system.
 <!-- END_SECTION: DESIGN.SCREENS -->
 
 <!-- SECTION: DESIGN.STITCH -->
@@ -132,5 +132,5 @@ Dependencies: DESIGN.THEME
 - Map reference components to Bootstrap and SCSS, Vue form controls and ECharts options. Derive a shared token set from the accepted designs before building screens.
 - Verify real populated, loading, empty, error, invalid form and long-data states, mobile safe areas, keyboard access and contrast as each screen is implemented.
 
-Approved Stitch reference links and screenshots are pending generation.
+Approved Stitch reference links and screenshots are pending generation. The master prompt remains unchanged; apply the approved P0/P1 priorities, web-first platform scope, voiding semantics and privacy rules when reviewing or refining generated references. Use only synthetic data in design references.
 <!-- END_SECTION: DESIGN.REVIEW -->

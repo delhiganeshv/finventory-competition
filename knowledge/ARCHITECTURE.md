@@ -4,7 +4,7 @@
 Keywords: architecture, monolith, API, database, integration
 Dependencies: CORE.STACK
 
-The approved structure is a simple layered Spring Boot monolith and PostgreSQL database plus one feature-based Vue frontend. The server owns validation and authoritative financial calculations. Client applications use the shared REST API. Web can use same-origin deployment, with Android and Electron using the same HTTPS API and explicitly permitted origins. Isolate native behavior through focused platform utilities when needed.
+The approved structure is a simple layered Spring Boot monolith and PostgreSQL database plus one feature-based Vue frontend. The server owns validation and authoritative financial calculations. Client applications use the shared REST API. Production uses same-origin web deployment, serving the Vue production build and Spring Boot application in one Docker application container. Use hosting-independent configuration, maintain ARM64 compatibility, and target Oracle Cloud Always Free with Neon PostgreSQL; Render with Neon is the fallback. Cloud provisioning and actual deployment/OAuth verification occur in M07. Deferred Android and Electron clients will use the same HTTPS API with explicitly permitted origins and focused platform utilities.
 
 The project is a monorepo with independently buildable backend and frontend. Its root structure is:
 
@@ -20,7 +20,7 @@ Finventory/
 └── .env.example
 ```
 
-The detailed trees below are incremental conventions. Create directories and classes when needed by an actual responsibility. Avoid empty packages, placeholder classes, unnecessary frameworks, microservices, hexagonal architecture and CQRS. The structural setup is approved. Business feature implementation awaits the remaining planning and design decisions.
+The detailed trees below are incremental conventions. Create directories and classes when needed by an actual responsibility. Avoid empty packages, placeholder classes, unnecessary frameworks, microservices, hexagonal architecture and CQRS. The structural setup is approved. Stage 3 decisions are accepted. Implement modules incrementally after the documentation review and applicable Stitch design review.
 <!-- END_SECTION: ARCH.OVERVIEW -->
 
 <!-- SECTION: ARCH.BACKEND -->
@@ -79,7 +79,7 @@ Dependencies: CORE.FINANCE, CORE.VALIDATION
 
 PostgreSQL is the shared persistent store. Use Flyway exclusively for schema changes, with migrations in `backend/src/main/resources/db/migration/`. Persistent entities belong in `com.personalfinance.model`, database interaction in `com.personalfinance.repository`, and related transactional business operations in `com.personalfinance.service`. Use Spring Data JPA and BigDecimal/NUMERIC as specified in CORE.FINANCE. Keep JPA entities out of API responses.
 
-Proposed model includes owner-scoped users, preferences, accounts and categories, transaction events and account effects, budget rules, goal contributions, investments/trades/prices, debts/settlements, recurrence schedules/occurrences, FX observations and import/sync metadata. Feature sections contain domain details. Introduce entities, constraints, indexes and migrations incrementally with the modules. Database dependencies and live configuration will be added during the foundation/database integration step.
+The approved incremental financial model includes owner-scoped users, preferences, accounts and categories, transaction events and account effects, budget rules, goal contributions, investments/trades/prices, debts/settlements, recurrence schedules/occurrences, FX observations and import/sync metadata. Feature sections contain domain details. Introduce entities, constraints, indexes and migrations incrementally with the modules. Build transaction events and signed account effects as the financial foundation. Apply only posted effects, prevent duplicate posting and perform edits/voids atomically. Introduce database dependencies and local PostgreSQL configuration in M01.
 <!-- END_SECTION: ARCH.DATABASE -->
 
 <!-- SECTION: ARCH.API -->
@@ -88,7 +88,7 @@ Proposed model includes owner-scoped users, preferences, accounts and categories
 Keywords: REST, endpoints, API, resources, pagination, filtering, errors
 Dependencies: CORE.VALIDATION
 
-Proposed API namespace is `/api/v1`. Resource routes cover accounts, categories, transactions, budgets, goals, investments, debts, currencies, reports, preferences and data management. Use explicit actions for posting, debt settlement, trade execution, import preview/confirmation and restore. Resource list endpoints support pagination and filtering. Dashboard and report endpoints return server-calculated aggregates in the reporting currency, with conversion coverage and as-of times. Confirm exact API contracts with each module before implementation.
+Proposed API namespace is `/api/v1`. Resource routes cover accounts, categories, transactions, budgets, goals, investments, debts, currencies, reports, preferences and data management. Use explicit actions for posting, debt settlement, trade execution, import preview/confirmation and restore. Resource list endpoints support pagination and filtering. Dashboard and report endpoints return server-calculated aggregates in the reporting currency, with conversion coverage and as-of times. Authenticate using Spring Security OAuth2/OIDC and secure server-side sessions with CSRF protection. Enforce owner scope on every financial resource and linked identifier. Confirm exact API contracts with each module before implementation.
 <!-- END_SECTION: ARCH.API -->
 
 <!-- SECTION: ARCH.FRONTEND -->
@@ -150,7 +150,7 @@ Keep the shared UI responsive across platforms. Follow reviewed Stitch reference
 Keywords: web, PWA, install, responsive, app shell, offline
 Dependencies: ARCH.FRONTEND
 
-Provide responsive web navigation and maintain PWA configuration for installation. Proposed first release caches the app shell, with online financial writes and explicit connectivity/sync feedback. Full offline financial synchronization is optional. Use the same frontend and backend as installed platforms. Keep platform-specific behavior behind capability checks and provide appropriate web fallbacks. PWA installation and caching will be configured during platform integration.
+Provide responsive web navigation as the competition priority. PWA installation and app-shell caching are conditional on available time, with online financial writes and explicit connectivity/sync feedback. Full offline financial synchronization is deferred. Use the same frontend and backend as installed platforms. Keep platform-specific behavior behind capability checks and provide appropriate web fallbacks. PWA installation and caching remain planned.
 <!-- END_SECTION: PLATFORM.WEB -->
 
 <!-- SECTION: PLATFORM.ANDROID -->
@@ -159,7 +159,7 @@ Provide responsive web navigation and maintain PWA configuration for installatio
 Keywords: Android, Capacitor, app links, biometric, native, device
 Dependencies: ARCH.FRONTEND
 
-Capacitor wraps the shared frontend in `frontend/android/`, configured through `frontend/capacitor.config.ts`. Isolate native functionality in `frontend/src/platform/` with files such as `platform.ts`, `biometric.ts`, `storage.ts` and `notifications.ts` introduced only when used. Detect platform capabilities before calling native APIs and provide suitable fallbacks. Integrate platform sign-in, secure credential storage, safe areas, connectivity feedback, biometric locking and Android App Links with required confirmation. Web and Android are the initial platform priority. Android scaffolding, target/testing device and native sign-in details remain pending.
+Capacitor wraps the shared frontend in `frontend/android/`, configured through `frontend/capacitor.config.ts`. Isolate native functionality in `frontend/src/platform/` with files such as `platform.ts`, `biometric.ts`, `storage.ts` and `notifications.ts` introduced only when used. Detect platform capabilities before calling native APIs and provide suitable fallbacks. Integrate platform sign-in, secure credential storage, safe areas, connectivity feedback, biometric locking and Android App Links with required confirmation. Android is deferred until after the competition. Android scaffolding, target/testing device and native sign-in details remain pending.
 <!-- END_SECTION: PLATFORM.ANDROID -->
 
 <!-- SECTION: PLATFORM.DESKTOP -->
@@ -168,7 +168,7 @@ Capacitor wraps the shared frontend in `frontend/android/`, configured through `
 Keywords: Electron, desktop, renderer, native, packaging
 Dependencies: ARCH.FRONTEND
 
-Electron wraps the shared frontend in `frontend/electron/` with `main.ts` and `preload.ts`. Keep renderer access restricted. Use context isolation, narrowly scoped preload APIs and platform capability checks. Frontend components must have no unrestricted Node.js access. Reuse platform utilities only as required. Desktop packaging and polish are requested follow-on work. Electron scaffolding is deferred until platform integration. Confirm whether desktop is required for competition judging.
+Electron wraps the shared frontend in `frontend/electron/` with `main.ts` and `preload.ts`. Keep renderer access restricted. Use context isolation, narrowly scoped preload APIs and platform capability checks. Frontend components must have no unrestricted Node.js access. Reuse platform utilities only as required. Desktop packaging and polish are requested follow-on work. Electron scaffolding is deferred until after the competition.
 <!-- END_SECTION: PLATFORM.DESKTOP -->
 
 <!-- SECTION: ARCH.LOCAL_DEVELOPMENT -->
@@ -178,9 +178,9 @@ Keywords: setup, Maven Wrapper, npm, Docker Compose, development, configuration,
 
 The backend uses Maven Wrapper with Maven 3.10.3, Spring Boot 4.1.3 and Java release target 21. The frontend uses npm with a generated lockfile for reproducible installs. The root `.env.example` lists safe configuration names to set in the shell or deployment environment. It does not load itself. Vite proxies `/api` to the backend on port 8080 in development.
 
-Build the backend independently with `mvnw.cmd clean verify` on Windows or `sh ./mvnw clean verify` on Unix-like systems from `backend/`. Build the frontend with `npm ci` and `npm run build` from `frontend/`. See README.md for local run commands. The initial backend build requires no database. PostgreSQL through `compose.yaml` or a local installation, Flyway configuration and Google credentials will be introduced during database/authentication integration.
+Build the backend independently with `mvnw.cmd clean verify` on Windows or `sh ./mvnw clean verify` on Unix-like systems from `backend/`. Build the frontend with `npm ci` and `npm run build` from `frontend/`. See README.md for local run commands. The initial backend build requires no database. Use local PostgreSQL through Docker Compose and Flyway during M01. An explicitly isolated development-only test identity may support local development. Production must disable development authentication and fail closed when required credentials are missing. Actual Google credentials, cloud provisioning and OAuth/deployment verification are scheduled for M07.
 
-Use reproducible isolated demo data with realistic INR values. Verify a second user cannot access the demo user's data.
+Use reproducible isolated synthetic demo data with realistic INR values and no sensitive identifiers. Verify a second user cannot access the demo user's data.
 <!-- END_SECTION: ARCH.LOCAL_DEVELOPMENT -->
 
 <!-- SECTION: ARCH.TESTING -->

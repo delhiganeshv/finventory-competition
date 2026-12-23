@@ -4,7 +4,7 @@
 
 - Keep solutions simple and maintainable, follow established conventions and avoid unnecessary dependencies.
 - Clarify significant requirement, architectural and financial-policy changes.
-- Structural conventions are approved. Business feature implementation awaits the remaining initial plan decisions. Develop and verify one module at a time, using reviewed Google Stitch designs for UI work.
+- Structural conventions are approved. Stage 3 decisions and roadmap are approved. Begin business feature implementation following owner review of the documentation PR. Develop and verify one module at a time, using reviewed Google Stitch designs for UI work.
 
 ## Context
 

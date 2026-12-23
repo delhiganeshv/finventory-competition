@@ -3,11 +3,14 @@
 
 Keywords: decision, competition, deadline, scope, priority
 
-**Status:** Proposed, awaiting approval. Competition deadline and mandatory demonstration flows are unknown.
+**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
 
-- **Context** — The modules differ in effort and depend on the transaction foundation.
-- **Proposed approach** — Deliver the competition core first and schedule remaining requested work (CORE.RELEASE_SCOPE).
-- **Reasoning and trade-offs** — Prioritizes complete demo workflows and accuracy, with advanced functionality arriving later. Confirm schedule and mandatory demo features.
+- Target a working competition MVP within seven days.
+- P0: Authentication, preferences, accounts, categories, transactions, transfers, upcoming transactions, dashboard, basic analytics, budgets, goals and responsive themes.
+- P1: Investments, debts, multi-currency reporting, recurrence, reminders, CSV import/export and manual backup/restore.
+- Preserve all remaining requirements as deferred functionality rather than removing them.
+
+Related knowledge: CORE.RELEASE_SCOPE, PROGRESS.ORDER.
 <!-- END_SECTION: DECISION.RELEASE_SCOPE -->
 
 <!-- SECTION: DECISION.FINANCIAL_MODEL -->
@@ -15,11 +18,20 @@ Keywords: decision, competition, deadline, scope, priority
 
 Keywords: decision, financial model, account effects, transaction ledger, balance
 
-**Status:** Proposed, awaiting approval.
+**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
 
-- **Context** — Transfers, card repayments, goals, investments and debts can create duplicate cash-flow effects.
-- **Proposed approach** — Event-based transactions with signed account effects, derived balances and explicit classifications (CORE.FINANCE, FEATURE.TRANSACTIONS.LOGIC).
-- **Reasoning and trade-offs** — Supports consistent cross-module reporting with coordinated writes and reconciliations for edits and settlements.
+- Use transaction events with signed account effects and derived balances.
+- Store opening balances as special transactions.
+- Apply only posted account effects to balances.
+- Allow negative balances.
+- Support editing posted transactions through atomic updates.
+- Void posted transactions rather than physically deleting them.
+- Archive accounts and categories while preserving history.
+- Prevent duplicate posting and financial effects.
+- Use BigDecimal, PostgreSQL NUMERIC and transactional writes.
+- Introduce schema and models incrementally.
+
+Related knowledge: CORE.FINANCE, FEATURE.TRANSACTIONS.LOGIC.
 <!-- END_SECTION: DECISION.FINANCIAL_MODEL -->
 
 <!-- SECTION: DECISION.AUTHENTICATION -->
@@ -27,11 +39,24 @@ Keywords: decision, financial model, account effects, transaction ledger, balanc
 
 Keywords: decision, Google identity, deployment, sessions, hosting, monolith
 
-**Status:** Proposed, awaiting approval. Google Sign-In and Spring Security are requested. Google Cloud project and hosting availability are unresolved.
+**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
 
-- **Context** — Web, Android and eventual Electron share owner-scoped financial data.
-- **Proposed approach** — Google-only identity, one Spring API and PostgreSQL database, browser sessions, native secure credentials and isolated demo data (FEATURE.AUTHENTICATION.OVERVIEW, ARCH.OVERVIEW).
-- **Reasoning and trade-offs** — One identity and server simplify cross-device behavior. Native credential lifecycle and provider configuration require integration effort.
+- Google-only authentication using Spring Security OAuth2/OIDC.
+- Request only basic identity scopes.
+- Identify users using the Google subject identifier.
+- Use secure server-side web sessions and CSRF protection.
+- Enforce authenticated owner-level data isolation.
+- Local development may use an explicitly isolated development-only test identity.
+- Production must disable development authentication and fail closed when required credentials are missing.
+- Use local PostgreSQL through Docker Compose during development.
+- Primary production hosting: Oracle Cloud Always Free with Neon PostgreSQL.
+- Fallback hosting: Render with Neon.
+- Package the Vue production build and Spring Boot application into one Docker application container.
+- Maintain ARM64 compatibility and hosting-independent configuration.
+- Postpone cloud account creation and provisioning until the MVP is ready.
+- Actual Google authentication and deployment verification remain pending.
+
+Related knowledge: ARCH.OVERVIEW, ARCH.LOCAL_DEVELOPMENT, FEATURE.AUTHENTICATION.OVERVIEW.
 <!-- END_SECTION: DECISION.AUTHENTICATION -->
 
 <!-- SECTION: DECISION.CURRENCY -->
@@ -39,11 +64,18 @@ Keywords: decision, Google identity, deployment, sessions, hosting, monolith
 
 Keywords: decision, INR, FX, historical, reporting, timezone, rate provider
 
-**Status:** Proposed, awaiting approval. INR is the requested default. Other priority currencies and desired rate provider are unresolved.
+**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
 
-- **Context** — Converted summaries must reconcile while preserving original amounts and dates.
-- **Proposed approach** — User timezone, manual historical FX first, source/as-of dates and missing-rate coverage (FEATURE.CURRENCY.LOGIC, CORE.DATES).
-- **Reasoning and trade-offs** — Reproducible manual values are suitable for the initial release and require user-maintained rates until provider integration.
+- INR as the default reporting currency.
+- Support currency-aware accounts, transactions and account effects.
+- Manual historical exchange rates for the initial release.
+- Preserve original amounts, currencies and applied rates.
+- Surface unavailable conversion data rather than inventing values.
+- Prevent changing an account's currency after financial history exists.
+- Use LocalDate for business dates, Instant for system timestamps and ZoneId for user timezone.
+- Store timestamps in UTC and use the user's timezone for financial period boundaries.
+
+Related knowledge: CORE.DATES, FEATURE.CURRENCY.LOGIC.
 <!-- END_SECTION: DECISION.CURRENCY -->
 
 <!-- SECTION: DECISION.INVESTMENT_DEBT -->
@@ -51,11 +83,18 @@ Keywords: decision, INR, FX, historical, reporting, timezone, rate provider
 
 Keywords: decision, cost basis, FIFO, weighted average, investment, debt, principal
 
-**Status:** Proposed, awaiting approval. Confirm if FIFO or another method is required.
+**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
 
-- **Context** — Holdings, cash and liabilities must reconcile, and cost method affects realized gain.
-- **Proposed approach** — Weighted-average acquisition cost, investment cash separate from holdings and principal separate from interest/fees (FEATURE.INVESTMENTS.CALCULATIONS, FEATURE.DEBTS.LOGIC).
-- **Reasoning and trade-offs** — Weighted average simplifies manual portfolio tracking. Cost choice affects realized gains and needs confirmation.
+- Use weighted-average acquisition cost for portfolio tracking.
+- Support manual asset prices and valuations.
+- Separate investment holdings from uninvested account cash.
+- Include acquisition fees in cost and deduct selling fees from proceeds.
+- Prevent selling beyond available holdings.
+- Separate borrowed/lent principal from interest and fees.
+- Prevent double counting debt liabilities and investment assets in net worth.
+- No statutory tax calculation or investment recommendations in the MVP.
+
+Related knowledge: FEATURE.INVESTMENTS.CALCULATIONS, FEATURE.DEBTS.LOGIC.
 <!-- END_SECTION: DECISION.INVESTMENT_DEBT -->
 
 <!-- SECTION: DECISION.DESIGN -->
@@ -63,11 +102,19 @@ Keywords: decision, cost basis, FIFO, weighted average, investment, debt, princi
 
 Keywords: decision, design, Stitch, navigation, UI, theme
 
-**Status:** Proposed, awaiting approval and generated design review.
+**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
 
-- **Context** — The requested visual system must support one responsive frontend.
-- **Proposed approach** — Review Stitch references, then use the proposed mobile tabs and desktop sidebar (DESIGN.THEME, DESIGN.NAVIGATION, DESIGN.STITCH).
-- **Reasoning and trade-offs** — Shared components enable consistency and efficient development. Additional destinations use nested navigation on smaller screens.
+- Retain the existing Google Stitch master prompt.
+- Use Material You-inspired, mobile-first adaptive design.
+- Vue 3, TypeScript, Bootstrap 5, SCSS, Lucide and ECharts.
+- Light, dark and system appearances with customizable accent colors.
+- Deep teal and Inter as initial design proposals.
+- Finalize design tokens after reviewing generated Stitch references.
+- Use desktop sidebar navigation and mobile bottom navigation.
+- Treat generated Stitch code as a visual reference.
+- Include accessible loading, empty, validation and error states.
+
+Related knowledge: DESIGN.THEME, DESIGN.NAVIGATION, DESIGN.REVIEW.
 <!-- END_SECTION: DECISION.DESIGN -->
 
 <!-- SECTION: DECISION.BACKUP_SYNC -->
@@ -75,11 +122,19 @@ Keywords: decision, design, Stitch, navigation, UI, theme
 
 Keywords: decision, sync, backup, restore, Drive, Sheets, offline
 
-**Status:** Proposed, awaiting approval. Confirm whether cloud backup/import or offline entry is mandatory for the competition.
+**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
 
-- **Context** — One backend supports cross-device data access, with backup and integrations requested.
-- **Proposed approach** — Online-first shared backend, manual export/restore core, Drive and Sheets follow-on (FEATURE.DATA_MANAGEMENT.BACKUP_SYNC).
-- **Reasoning and trade-offs** — Avoids offline merge complexity and lets core flows ship first. Initial writes require connectivity, and cloud integration arrives later.
+- Online-first synchronization through the shared backend.
+- CSV import with mapping, validation, duplicate preview and confirmation.
+- CSV transaction export.
+- Versioned JSON financial backup and restore.
+- Allow full restoration into accounts without existing financial records.
+- Restore atomically and assign ownership from the authenticated session.
+- Exclude credentials, tokens and application secrets from backups.
+- Do not retain original uploaded files.
+- Defer offline synchronization, Google Drive and Sheets integrations.
+
+Related knowledge: FEATURE.DATA_MANAGEMENT.IMPORT_EXPORT, FEATURE.DATA_MANAGEMENT.BACKUP_SYNC.
 <!-- END_SECTION: DECISION.BACKUP_SYNC -->
 
 <!-- SECTION: DECISION.PLATFORMS -->
@@ -87,11 +142,13 @@ Keywords: decision, sync, backup, restore, Drive, Sheets, offline
 
 Keywords: decision, web, PWA, Android, Electron, desktop, device
 
-**Status:** Proposed, awaiting approval. Android target/testing device and desktop judging needs are unresolved.
+**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
 
-- **Context** — One shared frontend is required, with web and Android as platform priorities.
-- **Proposed approach** — Web/PWA and Android first, Electron follow-on (PLATFORM.WEB, PLATFORM.ANDROID, PLATFORM.DESKTOP).
-- **Reasoning and trade-offs** — Concentrates demo/testing effort on priority platforms while keeping the codebase portable. Desktop packaging follows.
+- Responsive web application first.
+- PWA installation if time permits.
+- Android and Electron deferred until after the competition.
+
+Related knowledge: PLATFORM.WEB, PLATFORM.ANDROID, PLATFORM.DESKTOP.
 <!-- END_SECTION: DECISION.PLATFORMS -->
 
 <!-- SECTION: DECISION.LOCALIZATION -->
@@ -99,12 +156,34 @@ Keywords: decision, web, PWA, Android, Electron, desktop, device
 
 Keywords: decision, English, localization, Indian grouping, locale, currency
 
-**Status:** Proposed, awaiting approval. Confirm localization needs.
+**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
 
-- **Context** — INR is the required default, with selectable reporting currencies.
-- **Proposed approach** — English initially, INR and Indian number grouping where appropriate, configurable currency/locale/timezone.
-- **Reasoning and trade-offs** — Supports the initial audience with limited translation effort. Additional languages require later work.
+- English, en-IN locale, INR and Asia/Kolkata defaults.
+- Indian number grouping and configurable timezone.
+- Use Intl APIs for frontend formatting.
+- Additional language translations deferred.
+
+Related knowledge: FEATURE.SETTINGS.OVERVIEW, CORE.DATES.
 <!-- END_SECTION: DECISION.LOCALIZATION -->
+
+<!-- SECTION: DECISION.PRIVACY -->
+# D10 — Data privacy and minimization
+
+Keywords: decision, privacy, sensitive identifiers, minimization, synthetic data
+
+**Status:** Accepted by the owner in Stage 3. Mandatory across all planned modules.
+
+- This is a mandatory cross-cutting requirement.
+- Do not collect government IDs, bank account numbers, card numbers, PINs, CVVs, OTPs, banking credentials, payment identifiers, demat identifiers or similar sensitive identifiers.
+- Financial accounts are logical tracking records, not connected bank accounts.
+- Use only necessary display names, account types, currencies, balances and financial records.
+- Exclude unsupported sensitive fields from data imports.
+- Warn users against entering sensitive identifiers into free-text fields.
+- Protect financial records, exports, logs and evidence.
+- Use synthetic demonstration data.
+
+Related knowledge: CORE.VALIDATION, FEATURE.ACCOUNTS.OVERVIEW, FEATURE.DATA_MANAGEMENT.IMPORT_EXPORT.
+<!-- END_SECTION: DECISION.PRIVACY -->
 
 <!-- SECTION: DECISION.KNOWLEDGE_BASE -->
 # Project knowledge and selective retrieval
@@ -135,7 +214,7 @@ Keywords: decision, monorepo, backend, layered, package, frontend, Vue, structur
 
 Keywords: decision, GitHub, version control, repository, branch protection, CI, PR, private
 
-**Status:** approved GitHub workflow, separate repository choice and public visibility. Initial main protection is enabled and verified. Required status checks are configured after the initial CI run.
+**Status:** approved GitHub workflow, separate repository choice and public visibility. Initial main protection is enabled and verified. Required status checks are configured after the successful initial CI run. PR #2 merged into main at b49e157 on 2026-12-23 and issue #1 closed.
 
 - **Context** — the local scaffold had no Git metadata while the existing same-named private GitHub repository contained a different application history and implementation.
 - **Selected approach** — preserve the existing repository, initialize a baseline for the local scaffold in `delhiganeshv/finventory-competition`, and use short-lived task branches and owner-reviewed PRs to main. The owner initially selected private visibility and then explicitly approved public visibility to enable branch protection on the current plan. Establish lightweight CI checks and traceable issue, commit and PR references under WORKFLOW.GIT, WORKFLOW.PULL_REQUESTS and WORKFLOW.CI.
