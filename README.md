@@ -1,6 +1,6 @@
 # Finventory
 
-Finventory is a cross-platform personal finance application for a hobby competition. The project has a layered Spring Boot backend and shared Vue frontend in a single repository. Business feature implementation is awaiting the remaining planning and design approvals.
+Finventory is a cross-platform personal finance application for a hobby competition. The project has a layered Spring Boot backend and shared Vue frontend in a single repository. Stage 3 decisions and the seven-day roadmap are approved. Business features remain unimplemented; see knowledge/PROGRESS.md for the next milestones.
 
 ## Monorepo
 

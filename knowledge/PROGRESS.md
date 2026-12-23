@@ -3,39 +3,35 @@
 
 Keywords: status, completed, pending, planning, progress, limitations
 
-Completed: initial requirements review, planning proposals, screen inventory and Stitch master prompt, knowledge-base migration and selective context tooling, and structural monorepo setup with layered backend and shared Vue frontend entry files and build configuration.
+Completed before Stage 3: requirements review, planning proposals, screen inventory and Stitch master prompt, knowledge-base migration and selective retrieval, structural monorepo setup with layered backend and feature-based Vue frontend entry files and build configuration.
 
-The backend Maven Wrapper build and context-start test passed with Java 25 and release target 21. The frontend TypeScript check and Vite production build passed. The knowledge utility test suite and structure validation passed.
+The previous backend Maven Wrapper build and context-start test passed with Java 25 targeting release 21. The frontend TypeScript check and Vite production build passed. Previous knowledge validation and tests passed (58 sections, 11 tests).
 
-Structural conventions are approved. Business modules remain unimplemented. All feature files describe planned requirements and proposed behavior. Remaining planning decisions and design generation/review are pending. Upcoming priority is approval of the remaining decisions and review of initial Stitch designs, followed by the database, authentication and application navigation foundation.
+Version control: baseline 0bf4dad, workflow commit b4a8bb4 and merge b49e157 are on fetched origin/main. PR #2 merged on 2026-12-23 at 03:54:10 UTC, and issue #1 closed. GitHub reported successful backend, frontend, knowledge and GitGuardian checks for PR #2. The owner-approved public competition repository has main protection and required CI checks. See WORKFLOW.GIT and DECISION.VERSION_CONTROL.
 
-Open items include competition deadline, real Google credentials, hosting, supported currencies, localization and Android test device. See DECISIONS.md.
+Stage 3: the owner accepted D1–D10 and the seven-day roadmap. This documentation synchronization records those decisions before implementation. All business features remain unimplemented. Database integration, security implementation, actual Google sign-in, cloud deployment, PWA installation, and generated Stitch references remain pending.
 
-Version control: the separate competition GitHub repository has the original scaffold baseline on `main`, and the owner explicitly approved public visibility to enable GitHub Free protection. Git workflow, PR template and CI are prepared on a maintenance branch for the owner's review. Branch protection configuration, actual CI outcomes and merge status are tracked by the associated pull request and competition evidence records.
+Next: after owner review of the documentation PR, begin M01 with local PostgreSQL, security foundation, API conventions, Stitch design review and responsive shell. Remaining module-specific choices include schema/API contracts, supported currency list and precision/rounding details, budget and recurrence policies, backup schema and restore conflict details, final design tokens and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07; actual provider and deployment verification is pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->
-# Proposed module implementation order
+# Approved seven-day implementation roadmap
 
 Keywords: roadmap, phases, acceptance, implementation, module
 
-Each phase includes business-rule confirmation, data/API contracts, relevant Stitch prompts and design review, backend implementation, frontend implementation, integration testing and fix-up before the next phase begins.
+Each milestone is planned. Confirm module-specific business rules and contracts, review applicable Stitch references, implement and verify backend/frontend behavior, and reconcile financial effects before advancing.
 
-| Phase | Module and dependencies | Acceptance gate |
+| Day | Milestone | Planned work and acceptance gate |
 | --- | --- | --- |
-| 0 | Planning and design approval | Approve the major decisions in DECISIONS.md, review the initial ten Stitch designs, confirm competition constraints and establish design tokens. |
-| 1 | Foundation, identity, user preferences and navigation | Backend and Vue app run locally, Flyway works, Google authentication and user isolation pass, theme/layout routes render with real empty/loading states. |
-| 2 | Accounts, categories and currency groundwork | Owner-scoped accounts and categories create/edit/archive correctly, opening positions and currency preferences persist. |
-| 3 | Transaction engine and account transfers | Posted, pending and transfer transactions reconcile with account positions, filters and editing work, refunds and status transitions are consistent, concurrent/retried writes are safe. |
-| 4 | Dashboard and basic analytics | Balance, net worth, cash flow, category breakdown, recent activity and filters reconcile with transaction data. Start dashboard widgets for later module metrics. |
-| 5 | Budgets | Limit rules, recurring monthly and custom-length one-time periods, spending associations and utilization warnings reconcile with posted expense/refund data. |
-| 6 | Goals | Manual and linked contributions, progress, adjustments and history work with no duplicate account effects. |
-| 7 | Debts and investments | Principal settlements, trade events, holdings, manual prices and allocation integrate with account positions and net-worth calculations. Develop debt then investments with independent module gates. |
-| 8 | Currency completion and reports | Historical and present FX reporting, account/date filters, expanded financial insights and dashboard totals reconcile with source modules. |
-| 9 | Recurrence and reminders | Scheduled occurrences and in-app alerts are generated once, pending items can post, upcoming widgets reconcile and subscription-related records are represented. |
-| 10 | Import, export and backup | CSV mapping/preview/duplicate handling, export and manual backup/restore are tested, ownership checks and validation protect imported data. |
-| 11 | PWA and Android competition release | Shared responsive layouts, PWA installation/app shell, Android native sign-in, safe areas, connectivity feedback and an end-to-end demo are verified. Start platform compatibility checks during the foundation and repeat during each module. |
-| 12 | Requested follow-on capabilities | Extended budget and transaction operations, advanced investment analytics, Sheets/Drive, biometric lock, notifications, deep links, customizable widgets and Electron. Order these according to the approved competition schedule. |
+| 1 | M01 | Local PostgreSQL through Docker Compose, Flyway foundation, owner-scoped security and isolated development identity, API conventions, Stitch design review, preferences and responsive application shell. Verify local startup, ownership, fail-closed production configuration and theme/navigation states. |
+| 2 | M02 | Accounts, categories, opening balances, income and expenses. Verify posted signed effects, exact decimal arithmetic and archive/history behavior. |
+| 3 | M03 | Transfers, pending transactions, editing, refunds, filters and dashboard. Verify atomic edits, voids, duplicate posting prevention, balance and cash-flow reconciliation. |
+| 4 | M04 | Budgets, financial goals and basic reports. Verify eligible spending/refunds, contributions and aggregate reconciliation. |
+| 5 | M05 | Investments, debts and manual FX (P1). Verify weighted-average cost, fees, holdings, principal, historical rates and missing conversions. |
+| 6 | M06 | Import/export, backup/restore, recurrence and reminders (P1), plus production Docker verification. Verify import preview/confirmation, atomic owner-assigned restore, occurrence uniqueness and single-container build including ARM64 compatibility. |
+| 7 | M07 | Integration testing, cloud provisioning, deployment, actual OAuth verification and competition evidence submission. Verify production HTTPS, sessions/CSRF, user isolation, release demo and deployment on the selected host. |
+
+Protect Day 7 for release preparation. If constrained, complete and verify P0 before optional P1 work. PWA installation is conditional on remaining time. Android, Electron and other deferred requirements remain in the feature knowledge.
 <!-- END_SECTION: PROGRESS.ORDER -->
 
 <!-- SECTION: PROGRESS.DEMO -->
@@ -43,5 +39,5 @@ Each phase includes business-rule confirmation, data/API contracts, relevant Sti
 
 Keywords: demo, acceptance, verification, sample data
 
-Use a reproducible financial scenario covering income, ordinary spending, pending payments, account transfers, credit card purchases/repayments, a budget warning, savings contributions, an investment trade and a partial debt repayment. Check each dashboard and report against the underlying amounts and use a second user to verify isolation. Demonstrate responsive web and Android flows with the same account data.
+Use reproducible synthetic financial data covering income, ordinary spending, pending payments, transfers, credit card purchases/repayments, a budget warning and savings contributions. If P1 ships, include an investment trade, partial debt repayment and manual FX. Check dashboard and report totals against underlying records and use a second user to verify isolation. Demonstrate responsive web flows at desktop and mobile sizes, production Google sign-in and successful deployment. Include PWA installation only if delivered. Do not use personal financial data or sensitive identifiers in demonstrations or evidence (DECISION.PRIVACY).
 <!-- END_SECTION: PROGRESS.DEMO -->

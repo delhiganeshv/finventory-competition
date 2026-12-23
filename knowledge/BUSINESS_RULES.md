@@ -9,9 +9,9 @@ Required financial rules:
 - Account transfers and credit card repayments must avoid duplicate income or expenses. Savings contributions, investment principal and debt principal have distinct reporting classifications. Pending events are distinct from completed transactions.
 - Preserve original transaction amounts/currencies and historical exchange-rate information. Round for settlement or display using the relevant currency.
 
-Proposed shared model, pending approval under DECISION.FINANCIAL_MODEL:
+Approved shared model under DECISION.FINANCIAL_MODEL and DECISION.INVESTMENT_DEBT:
 
-- Account balances derive from posted signed account effects. Opening events are excluded from income and expenses. Transfers have two effects and may use distinct currencies.
+- Account balances derive from posted signed account effects. Opening balances are special transactions excluded from income and expenses. Transfers have two effects and may use distinct currencies. Negative balances are allowed. Edit posted events atomically, void posted events to preserve history, and prevent duplicate posting or financial effects.
 - Net worth sums signed account positions, separately valued holdings and lent principal, less borrowed principal and other liabilities outside accounts. Credit card liabilities are counted through their account positions once.
 - Use NUMERIC and BigDecimal for quantities and exchange rates as well, with higher precision where required. Send decimal amounts as strings in JSON and calculate authoritative financial totals on the backend.
 - Recalculate affected historical periods after confirmed edits and preserve financial history when accounts and categories are archived.
@@ -22,13 +22,16 @@ Integrity examples: a ₹2,000 INR transfer leaves net worth and cash flow uncha
 <!-- SECTION: CORE.VALIDATION -->
 # Shared validation, ownership and consistency
 
-Keywords: security, validation, ownership, retries, concurrency, integrity, synchronization
+Keywords: security, validation, ownership, retries, concurrency, integrity, synchronization, privacy
+Dependencies: DECISION.PRIVACY
 
 Validate input and ownership server-side, including each linked resource. Restrict financial data to its authenticated owner. Keep credentials and secrets out of frontend code and version control. Validate currency codes and applicable amounts and relationships.
 
-Proposed consistency approach: treat the backend as authoritative, group related financial writes in one database transaction, use optimistic version checks for edits and operation identifiers for safely retried writes, and refresh clients after writes. Reject operations that violate debt or holdings constraints and resolve dependent links within the same transaction. Provide a standard error format for invalid input, authorization and conflicting edits.
+Approved consistency approach (exact retry and concurrency mechanisms to be finalized with each module): treat the backend as authoritative, group related financial writes in one database transaction, use optimistic version checks for edits and operation identifiers for safely retried writes, and refresh clients after writes. Reject operations that violate debt or holdings constraints and resolve dependent links within the same transaction. Provide a standard error format for invalid input, authorization and conflicting edits.
 
-Use secure platform credential storage, minimize local financial-data caches, and determine retention and deletion policies before backup integration.
+Use secure server-side web sessions and CSRF protection. Minimize local financial-data caches and determine retention and deletion policies before backup integration.
+
+Mandatory privacy (DECISION.PRIVACY): collect only necessary display names, types, currencies, balances and financial records. Never collect government IDs, bank account or card numbers, PINs, CVVs, OTPs, banking credentials, payment identifiers, demat identifiers or similar sensitive identifiers. Accounts are logical manual tracking records. Exclude unsupported sensitive fields from imports, warn against entering sensitive identifiers in free-text fields, protect financial records, exports, logs and evidence, and use synthetic demo data.
 <!-- END_SECTION: CORE.VALIDATION -->
 
 <!-- SECTION: CORE.DATES -->
@@ -36,5 +39,5 @@ Use secure platform credential storage, minimize local financial-data caches, an
 
 Keywords: date, timezone, recurrence, period, due date, timestamp
 
-Proposed default: use a user-local business date for transactions, budget boundaries and due dates. Save creation timestamps in UTC. Store the user's timezone and starting weekday. Distinguish occurrence dates, posting state and creation times. Confirm detailed period and recurrence edge cases during the relevant module design.
+Approved date policy: use Java LocalDate for user-local business dates, Instant for system timestamps stored in UTC, and ZoneId for the user's configurable timezone. Default to Asia/Kolkata. Use the user's timezone for financial period boundaries. Store the user's timezone and starting weekday. Distinguish occurrence dates, posting state and creation times. Confirm detailed period and recurrence edge cases during the relevant module design.
 <!-- END_SECTION: CORE.DATES -->
