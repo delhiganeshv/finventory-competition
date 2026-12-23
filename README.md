@@ -71,7 +71,33 @@ python -B -m unittest discover -s scripts/tests -v
 
 ## Build and run locally
 
-Use a JDK 21 or compatible newer JDK, Node.js 22.12+ and npm. Python 3.9+ is needed for the knowledge utility. The Maven Wrapper supplies Maven and downloads dependencies on the first build.
+Use a JDK 21 or compatible newer JDK, Node.js 22.12+ and npm, and a running Docker Engine with Docker Compose. Python 3.9+ is needed for the knowledge utility. The Maven Wrapper supplies Maven and downloads dependencies on the first build.
+
+### PostgreSQL and backend
+
+From the repository root, set local database variables in the terminal that will run Compose and Spring Boot. Choose a strong local password when prompted. These PowerShell commands keep the password out of command history.
+
+```powershell
+$env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://127.0.0.1:5432/finventory'
+$env:SPRING_DATASOURCE_USERNAME = 'finventory'
+$password = Read-Host 'Local database password' -AsSecureString
+$env:SPRING_DATASOURCE_PASSWORD = [System.Net.NetworkCredential]::new('', $password).Password
+docker compose up -d --wait
+docker compose ps
+```
+
+On Unix-like systems, use the following commands in Bash.
+
+```bash
+export SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/finventory
+export SPRING_DATASOURCE_USERNAME=finventory
+read -rsp 'Local database password: ' SPRING_DATASOURCE_PASSWORD; echo
+export SPRING_DATASOURCE_PASSWORD
+docker compose up -d --wait
+docker compose ps
+```
+
+Compose runs PostgreSQL 17 alone, listening on `127.0.0.1:5432`, with a named data volume. If the host port is unavailable, set `POSTGRES_PORT` to an available port (for example, 55432) and update the port in `SPRING_DATASOURCE_URL` accordingly. Reuse the same credentials for an existing volume. PostgreSQL applies its initialization environment variables only when creating a new database directory.
 
 Backend (PowerShell)
 
@@ -81,7 +107,15 @@ Set-Location backend
 .\mvnw.cmd spring-boot:run
 ```
 
-On Unix-like systems, use `sh ./mvnw clean verify` and `sh ./mvnw spring-boot:run` from `backend/`.
+On Unix-like systems, use `sh ./mvnw clean verify` and `sh ./mvnw spring-boot:run` from `backend/`. The verification build uses Testcontainers to start a separate disposable PostgreSQL 17 instance and requires a running Docker daemon. It runs independently of the Compose database and uses its own credentials and random host port, including in GitHub CI.
+
+Spring Boot connects to PostgreSQL on startup, Flyway initializes its schema history and Hibernate validates the schema. Versioned SQL migrations will be added to `backend/src/main/resources/db/migration/` alongside business modules. Until the first business migration is added, Flyway reports that no migrations were found.
+
+To stop development, stop Spring Boot and Vite with Ctrl+C, then run `docker compose down` from the repository root with the same local environment variables. The volume survives shutdown and is reused by `docker compose up -d --wait`.
+
+**Database reset deletes all local database data.** Stop the applications, back up any needed data, then run `docker compose down --volumes` followed by `docker compose up -d --wait`. Restart Spring Boot to reapply all available migrations to the new database.
+
+For a future hosted PostgreSQL database such as Neon, set `SPRING_DATASOURCE_URL` to its provider-supplied JDBC URL (including TLS settings such as `sslmode=require`) and supply `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` via the deployment's environment or secret store. Use a database role with the privileges required by Flyway migrations. The same Spring configuration works without local Compose.
 
 Frontend (from the repository root in a separate terminal)
 
@@ -92,6 +126,6 @@ npm run build
 npm run dev
 ```
 
-The backend defaults to `http://localhost:8080`. Vite serves the frontend on `http://localhost:5173` and forwards `/api` requests to the backend. The scaffold contains no business API routes yet. Database, authentication and native-platform integration follow as their modules are implemented.
+The backend defaults to `http://localhost:8080`. Vite serves the frontend on `http://localhost:5173` and forwards `/api` requests to the backend. The scaffold contains no business API routes yet. Authentication and native-platform integration follow as their modules are implemented.
 
-Root `.env.example` documents configuration environment variables. Set them in the shell or deployment environment as needed, keeping actual credentials local.
+Root `.env.example` documents configuration environment variables. Docker Compose can read an ignored root `.env` file, but Spring Boot needs the variables exported to its process environment. Keep actual credentials local.

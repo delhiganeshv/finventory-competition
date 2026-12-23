@@ -9,9 +9,11 @@ The previous backend Maven Wrapper build and context-start test passed with Java
 
 Version control: baseline 0bf4dad, workflow commit b4a8bb4 and merge b49e157 are on fetched origin/main. PR #2 merged on 2026-12-23 at 03:54:10 UTC, and issue #1 closed. GitHub reported successful backend, frontend, knowledge and GitGuardian checks for PR #2. The owner-approved public competition repository has main protection and required CI checks. See WORKFLOW.GIT and DECISION.VERSION_CONTROL.
 
-Stage 3: the owner accepted D1–D10 and the seven-day roadmap. This documentation synchronization records those decisions before implementation. All business features remain unimplemented. Database integration, security implementation, actual Google sign-in, cloud deployment, PWA installation, and generated Stitch references remain pending.
+Stage 3: the owner accepted D1–D10 and the seven-day roadmap. Documentation PR #4 merged on 2026-12-23 at 13:12:38 UTC (fb31df1). All business features remain unimplemented.
 
-Next: after owner review of the documentation PR, begin M01 with local PostgreSQL, security foundation, API conventions, Stitch design review and responsive shell. Remaining module-specific choices include schema/API contracts, supported currency list and precision/rounding details, budget and recurrence policies, backup schema and restore conflict details, final design tokens and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07; actual provider and deployment verification is pending.
+M01-T01 (issue #5): local PostgreSQL Compose, environment-based datasource, JPA schema validation, Flyway discovery and disposable database integration test implemented on `feature/m01-t01-postgresql-persistence`, pending owner review. PostgreSQL 17.12 startup, packaged backend connection, Flyway initialization, persistence across restart and container recreation, and the Testcontainers integration test were verified locally. Frontend build and knowledge checks passed. Business migrations will accompany their respective modules.
+
+Next: continue M01 with security foundation, API conventions, Stitch design review and responsive shell. Remaining module-specific choices include schema/API contracts, supported currency list and precision/rounding details, budget and recurrence policies, backup schema and restore conflict details, final design tokens and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07; actual provider and deployment verification, PWA installation and generated Stitch references are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->
