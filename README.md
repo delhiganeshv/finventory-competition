@@ -117,7 +117,7 @@ On Unix-like systems, use `sh ./mvnw clean verify` and `sh ./mvnw spring-boot:ru
 
 For local API documentation, activate the `dev` Spring profile with `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` on Unix-like systems or `.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'` on Windows. Open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html), [OpenAPI JSON](http://127.0.0.1:8080/v3/api-docs) or [OpenAPI YAML](http://127.0.0.1:8080/v3/api-docs.yaml). The default configuration disables documentation and Swagger UI. The generated API definition will populate as business controllers are implemented.
 
-Spring Boot connects to PostgreSQL on startup, Flyway initializes its schema history and Hibernate validates the schema. Flyway applies `V1__create_users.sql` to create the identity table. Additional versioned migrations will accompany financial modules.
+Spring Boot connects to PostgreSQL on startup, Flyway initializes its schema history and Hibernate validates the schema. Flyway applies `V1__create_users.sql` to create the identity table and `V2__create_user_preferences.sql` to create the preferences table and backfill preferences for existing identities. Additional versioned migrations will accompany financial modules.
 
 To stop development, stop Spring Boot and Vite with Ctrl+C, then run `docker compose down` from the repository root with the same local environment variables. The volume survives shutdown and is reused by `docker compose up -d --wait`.
 
