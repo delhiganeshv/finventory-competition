@@ -17,9 +17,11 @@ M01-T02 (issue #7): REST API conventions, Bean Validation, shared Problem Detail
 
 M01-T03: user identity, PostgreSQL users migration, Google OIDC configuration, profile-gated local authentication, sessions, CSRF and standardized API security errors implemented on `feature/m01-t03-user-identity-authentication`, merged in PR #10 (3d2dc2a). Separate local development passwords are supplied through an ignored configuration file and tests generate ephemeral values. Actual Google Sign-In and production deployment verification remain pending for M07.
 
-M01-T04 (issue #11): reviewed Stitch archive preserved outside frontend sources, Bootstrap and SCSS theme/radius tokens, bundled fonts, appearance controller, runtime accents, Lucide, shared Vue patterns and Intl formatters implemented on feature/m01-t04-design-system, pending owner review. Frontend tests and the test-only responsive fixture cover the foundation.
+M01-T04 (issue #11): reviewed Stitch archive preserved outside frontend sources, Bootstrap and SCSS theme/radius tokens, bundled fonts, appearance controller, runtime accents, Lucide, shared Vue patterns and Intl formatters merged in PR #12 (fba0aea). Frontend tests and the test-only responsive fixture cover the foundation.
 
-Next: M01-T05 responsive shell, then M01-T06 preferences and onboarding. Remaining module-specific choices include schema/API contracts, supported currency list and precision/rounding details, budget and recurrence policies, backup schema and restore conflict details and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07; actual provider and deployment verification and PWA installation are pending.
+M01-T05 (issue #13): responsive layouts, HTML5 history routing, navigation registry, login, Pinia session restoration/logout/expiry, centralized fetch and profile-aware sign-in method implemented on feature/m01-t05-application-layout-navigation, pending owner review. Local development authentication and responsive shell verification are recorded in the separate competition evidence pack. Financial widgets and actual Google Sign-In remain deferred.
+
+Next: M01-T06 preferences and onboarding after owner review of M01-T05. Remaining module-specific choices include schema/API contracts, supported currency list and precision/rounding details, budget and recurrence policies, backup schema and restore conflict details and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07; actual provider and deployment verification and PWA installation are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->

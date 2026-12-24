@@ -38,7 +38,7 @@ public class SecurityConfig {
 
         http.authorizeHttpRequests(auth -> {
                     auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                            .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll();
+                            .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf", "/api/v1/auth/method").permitAll();
                     if (dev) {
                         auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/dev-login").permitAll()
                                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs",

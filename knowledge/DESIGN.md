@@ -3,7 +3,7 @@
 
 Keywords: theme, accent, light, dark, typography, SCSS, Bootstrap, tokens, color, styling
 
-Status: Stage 3 direction approved; M01-T04 implements the reviewed Stitch foundation on feature/m01-t04-design-system. Subsequent modules implement the shell, settings and feature screens. The design is Material You-inspired, mobile-first and adaptive.
+Status: Stage 3 direction approved; M01-T04 reviewed Stitch foundation merged in PR #12. M01-T05 implements the application shell and sign-in screen; subsequent modules implement settings and feature screens. The design is Material You-inspired, mobile-first and adaptive.
 
 | Element | Treatment |
 | --- | --- |
@@ -47,7 +47,7 @@ Use standard Bootstrap primitives and shared components in `frontend/src/compone
 Keywords: navigation, sidebar, mobile, bottom tabs, FAB, safe areas
 Dependencies: DESIGN.THEME
 
-Approved navigation uses a desktop sidebar and mobile bottom navigation. Proposed desktop navigation groups are Dashboard, Transactions, Accounts, Budgets, Goals, Investments, Debts, Reports and Settings. Mobile primary tabs are Home, Activity, Accounts, Plan and More. Plan groups Budgets and Goals. More contains Investments, Debts, Reports, Categories, Data Management and Settings. A global add-transaction FAB is present on appropriate overview screens and remains clear of bottom navigation and safe areas.
+M01-T05 implements an adaptive CSS Grid shell with a 240px sidebar and 64px contextual header at Bootstrap xl (1200px), a 76px icon rail from md (768px) through lg, and a brand app bar and five-item bottom navigation below md. Header and navigation remain in the viewport while the main region scrolls independently. Mobile uses dynamic viewport height and safe-area insets. Desktop destinations are Dashboard, Transactions, Accounts, Budgets, Goals, Investments, Debts, Reports, Categories, Data Management and Settings. Mobile primary tabs are Home, Activity, Accounts, Plan and More. Plan groups Budgets and Goals; More contains Investments, Debts, Reports, Categories, Data Management and Settings. The navigation registry establishes route paths, enables only Dashboard initially, and identifies later destinations as unavailable. Plan and More expose their groups in accessible native dialogs. The login and shell reuse the appearance controller and Bootstrap-corrected reference shapes. The initial dashboard displays an authenticated welcome and empty state. Onboarding, real financial widgets, settings and the add-transaction FAB follow their corresponding modules; the future FAB remains clear of bottom navigation and safe areas.
 <!-- END_SECTION: DESIGN.NAVIGATION -->
 
 <!-- SECTION: DESIGN.SCREENS -->
