@@ -62,7 +62,7 @@ watch(() => route.path, () => {
       <AppBrand class="mobile-brand" />
       <div class="context-title h5 mb-0">{{ route.meta.title }}</div>
       <div class="header-actions d-flex align-items-center gap-2 ms-auto">
-        <ThemeControl />
+        <ThemeControl v-if="route.name !== 'settings'" />
         <button type="button" class="btn btn-outline-primary logout-button" :disabled="signingOut" aria-label="Sign out"
           title="Sign out" @click="signOut"><UiIcon :icon="LogOut" /><span class="logout-label">{{ signingOut ? 'Signing out…' : 'Sign out' }}</span></button>
       </div>

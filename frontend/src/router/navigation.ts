@@ -12,7 +12,7 @@ export const destinations = [
   { name: 'reports', label: 'Reports', path: '/reports', icon: ChartNoAxesCombined, mobileGroup: 'More', enabled: false },
   { name: 'categories', label: 'Categories', path: '/categories', icon: Tags, mobileGroup: 'More', enabled: false },
   { name: 'data-management', label: 'Data management', path: '/data-management', icon: Database, mobileGroup: 'More', enabled: false },
-  { name: 'settings', label: 'Settings', path: '/settings', icon: Settings, mobileGroup: 'More', enabled: false },
+  { name: 'settings', label: 'Settings', path: '/settings', icon: Settings, mobileGroup: 'More', enabled: true },
 ]
 
 export const mobileGroups = [

@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { useAuthStore } from '../stores/auth'
 import AppBrand from '../components/shared/AppBrand.vue'
 import ThemeControl from '../components/shared/ThemeControl.vue'
+const auth = useAuthStore()
 </script>
 
 <template>
   <div class="auth-layout">
     <header class="auth-header d-flex align-items-center justify-content-between gap-2">
       <AppBrand />
-      <ThemeControl />
+      <ThemeControl v-if="auth.status === 'unauthenticated'" />
     </header>
     <main class="auth-main">
       <slot><RouterView /></slot>
