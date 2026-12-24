@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { usePreferencesStore } from './preferences'
 import { ApiError, apiRequest, fetchCsrfToken, onSessionExpired, sessionChanged } from '../api/client'
 
 export interface CurrentUser {
@@ -11,6 +12,7 @@ export interface CurrentUser {
 type AuthStatus = 'loading' | 'unauthenticated' | 'authenticated' | 'error'
 
 export const useAuthStore = defineStore('auth', () => {
+  const preferences = usePreferencesStore()
   const user = ref<CurrentUser | null>(null)
   const status = ref<AuthStatus>('loading')
   const expired = ref(false)
@@ -18,6 +20,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function clearSession(sessionExpired = false) {
     sessionChanged()
+    preferences.reset()
     user.value = null
     expired.value = sessionExpired
     status.value = 'unauthenticated'
@@ -30,17 +33,22 @@ export const useAuthStore = defineStore('auth', () => {
   function restore(): Promise<void> {
     if (restoring) return restoring
     status.value = 'loading'
+    user.value = null
+    preferences.reset()
     restoring = (async () => {
       try {
-        user.value = await apiRequest<CurrentUser>('/users/me', { sessionExpiry: false, cache: 'no-store' })
+        const identity = await apiRequest<CurrentUser>('/users/me', { sessionExpiry: false, cache: 'no-store' })
         sessionChanged()
         // Covers both a local sign-in and a new document reached after Google OAuth.
         await fetchCsrfToken().catch(() => undefined)
+        await preferences.load()
+        user.value = identity
         expired.value = false
         status.value = 'authenticated'
       } catch (error) {
         if (error instanceof ApiError && error.problem.status === 401) clearSession()
         else {
+          preferences.reset()
           user.value = null
           status.value = 'error'
         }

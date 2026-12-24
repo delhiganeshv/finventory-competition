@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { sessionRedirect } from './router'
 import { useAuthStore } from './stores/auth'
+import { usePreferencesStore } from './stores/preferences'
 import AuthLayout from './layouts/AuthLayout.vue'
 import UiLoadingState from './components/ui/UiLoadingState.vue'
 import UiErrorState from './components/ui/UiErrorState.vue'
 
 const auth = useAuthStore()
+const preferences = usePreferencesStore()
 const router = useRouter()
 const route = useRoute()
 
-watch(() => auth.status, status => {
-  if (status === 'unauthenticated' && route.meta.requiresAuth) void router.replace({ name: 'sign-in' })
-  if (status === 'authenticated' && route.meta.guestOnly) void router.replace({ name: 'dashboard' })
+watch(() => auth.status, () => {
+  if (!route.matched.length) return
+  const redirect = sessionRedirect(route, auth, preferences)
+  if (redirect) void router.replace(redirect)
 })
 </script>
 
@@ -24,6 +28,7 @@ watch(() => auth.status, status => {
         retryable @retry="auth.restore()" />
     </section>
   </AuthLayout>
-  <RouterView v-else-if="(auth.status === 'authenticated' && route.meta.requiresAuth) ||
+  <RouterView v-else-if="(auth.status === 'authenticated' && route.meta.requiresAuth &&
+    (route.name === 'onboarding' || preferences.current?.onboardingCompleted)) ||
     (auth.status === 'unauthenticated' && route.meta.guestOnly)" />
 </template>

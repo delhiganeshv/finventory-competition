@@ -1,6 +1,7 @@
 package com.personalfinance.service;
 
 import com.personalfinance.model.User;
+import com.personalfinance.repository.UserPreferencesRepository;
 import com.personalfinance.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,15 +9,19 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserIdentityService {
     private final UserRepository users;
+    private final UserPreferencesRepository preferences;
 
-    public UserIdentityService(UserRepository users) {
+    public UserIdentityService(UserRepository users, UserPreferencesRepository preferences) {
+        this.preferences = preferences;
         this.users = users;
     }
 
     @Transactional
     public User provision(String provider, String subject, String displayName, String email) {
         users.upsert(provider, subject, displayName, email);
-        return find(provider, subject);
+        User user = find(provider, subject);
+        preferences.initialize(user.getId());
+        return user;
     }
 
     @Transactional(readOnly = true)

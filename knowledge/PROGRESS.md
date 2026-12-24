@@ -19,9 +19,11 @@ M01-T03: user identity, PostgreSQL users migration, Google OIDC configuration, p
 
 M01-T04 (issue #11): reviewed Stitch archive preserved outside frontend sources, Bootstrap and SCSS theme/radius tokens, bundled fonts, appearance controller, runtime accents, Lucide, shared Vue patterns and Intl formatters merged in PR #12 (fba0aea). Frontend tests and the test-only responsive fixture cover the foundation.
 
-M01-T05 (issue #13): responsive layouts, HTML5 history routing, navigation registry, login, Pinia session restoration/logout/expiry, centralized fetch and profile-aware sign-in method implemented on feature/m01-t05-application-layout-navigation, pending owner review. Local development authentication and responsive shell verification are recorded in the separate competition evidence pack. Financial widgets and actual Google Sign-In remain deferred.
+M01-T05 (issue #13): responsive layouts, HTML5 history routing, navigation registry, login, Pinia session restoration/logout/expiry, centralized fetch and profile-aware sign-in method merged in PR #14. Local development authentication and responsive shell verification are recorded in the separate competition evidence pack. Financial widgets and actual Google Sign-In remain deferred.
 
-Next: M01-T06 preferences and onboarding after owner review of M01-T05. Remaining module-specific choices include schema/API contracts, supported currency list and precision/rounding details, budget and recurrence policies, backup schema and restore conflict details and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07; actual provider and deployment verification and PWA installation are pending.
+M01-T06 (issue #15): owner-scoped PostgreSQL preferences, transactional onboarding, protected routing, theme synchronization and responsive regional/profile settings implemented on feature/m01-t06-preferences-onboarding for owner review. Verification and captures are in TASK-012 of the external competition evidence pack.
+
+Next: M02 accounts, categories, opening balances, income and expenses following owner review. Remaining module-specific choices include schema/API contracts, supported currency list and precision/rounding details, budget and recurrence policies, backup schema and restore conflict details and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07; actual provider and deployment verification and PWA installation are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->

@@ -1,6 +1,8 @@
 package com.personalfinance;
 
 import com.personalfinance.security.IdentityLoginSuccessHandler;
+import com.personalfinance.service.UserIdentityService;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
@@ -63,6 +65,67 @@ class PersonalFinanceApplicationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private UserIdentityService identities;
+
+    private static final String PREFERENCES = "/api/v1/users/me/preferences";
+    private static final String COMPLETE = "/api/v1/users/me/onboarding/complete";
+    private static final String INITIAL = """
+            {"reportingCurrency":"USD","timezone":"America/New_York","appearance":"DARK","accent":"#aabbcc"}
+            """;
+
+    @Test
+    void scopesPreferencesToTheSessionAndCompletesOnlyOnce() throws Exception {
+        identities.provision("local", "first", "First", null);
+        identities.provision("local", "second", "Second", null);
+        mvc.perform(get(PREFERENCES)).andExpect(status().isUnauthorized());
+        mvc.perform(get(PREFERENCES).with(user("first")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reportingCurrency").value("INR"))
+                .andExpect(jsonPath("$.timezone").value("Asia/Kolkata"))
+                .andExpect(jsonPath("$.language").value("en"))
+                .andExpect(jsonPath("$.locale").value("en-IN"))
+                .andExpect(jsonPath("$.appearance").value("SYSTEM"))
+                .andExpect(jsonPath("$.accent").value("#005151"))
+                .andExpect(jsonPath("$.userId").doesNotExist())
+                .andExpect(jsonPath("$.onboardingCompleted").value(false));
+        mvc.perform(post(COMPLETE).with(user("first")).contentType("application/json").content(INITIAL))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(COMPLETE).with(user("first")).with(csrf()).contentType("application/json").content(INITIAL))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accent").value("#AABBCC"))
+                .andExpect(jsonPath("$.onboardingCompleted").value(true));
+        mvc.perform(put(PREFERENCES).with(user("first")).with(csrf()).contentType("application/json")
+                        .content(INITIAL.replace("USD", "EUR")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.onboardingCompleted").value(true));
+        mvc.perform(post(COMPLETE).with(user("first")).with(csrf()).contentType("application/json").content(INITIAL))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("BUSINESS_CONFLICT"));
+        identities.provision("local", "first", "Renamed", null);
+        mvc.perform(get(PREFERENCES).with(user("first")))
+                .andExpect(jsonPath("$.reportingCurrency").value("EUR"))
+                .andExpect(jsonPath("$.timezone").value("America/New_York"))
+                .andExpect(jsonPath("$.appearance").value("DARK"))
+                .andExpect(jsonPath("$.onboardingCompleted").value(true));
+        mvc.perform(get(PREFERENCES).with(user("second")))
+                .andExpect(jsonPath("$.reportingCurrency").value("INR"))
+                .andExpect(jsonPath("$.onboardingCompleted").value(false));
+    }
+
+    @Test
+    void rejectsInvalidPreferencesAndClientOwnershipWithoutPartialWrites() throws Exception {
+        identities.provision("local", "invalid", "Invalid", null);
+        for (String body : List.of(INITIAL.replace("USD", "ZZZ"), INITIAL.replace("America/New_York", "+05:30"),
+                INITIAL.replace("DARK", "AUTO"), INITIAL.replace("\"DARK\"", "1"), INITIAL.replace("#aabbcc", "red"),
+                INITIAL.replace("{", "{\"userId\":1,"), INITIAL.replace("{", "{\"onboardingCompleted\":true,"))) {
+            mvc.perform(post(COMPLETE).with(user("invalid")).with(csrf()).contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
+        }
+        mvc.perform(get(PREFERENCES).with(user("invalid")))
+                .andExpect(jsonPath("$.reportingCurrency").value("INR"))
+                .andExpect(jsonPath("$.onboardingCompleted").value(false));
+    }
 
     @Autowired
     private Flyway flyway;
@@ -153,6 +216,23 @@ class PersonalFinanceApplicationTest {
         var authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
         var principal = new DefaultOidcUser(authorities, token);
         return new OAuth2AuthenticationToken(principal, authorities, "google");
+    }
+
+    @Test
+    void backfillsIdentitiesThatPredatePreferences() throws Exception {
+        // Exercise the upgrade independently from the application's already migrated schema.
+        Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .schemas("upgrade_test").target("1").load().migrate();
+        jdbcTemplate.update("""
+                INSERT INTO upgrade_test.users (identity_provider, provider_subject, display_name)
+                VALUES ('google', 'prior-owner', 'Existing')
+                """);
+        Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .schemas("upgrade_test").load().migrate();
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM upgrade_test.users u JOIN upgrade_test.user_preferences p ON u.id = p.user_id
+                WHERE p.reporting_currency = 'INR' AND NOT p.onboarding_completed
+                """, Long.class)).isEqualTo(1L);
     }
 
     @Test

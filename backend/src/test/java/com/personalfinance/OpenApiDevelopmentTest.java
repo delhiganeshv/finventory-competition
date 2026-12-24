@@ -21,6 +21,7 @@ import com.jayway.jsonpath.JsonPath;
 import org.springframework.test.web.servlet.MvcResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -91,6 +92,10 @@ class OpenApiDevelopmentTest {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("Finventory API"))
+                .andExpect(jsonPath("$.paths['/api/v1/users/me/preferences'].get.responses['200'].content['application/json'].schema['$ref']")
+                        .value("#/components/schemas/PreferencesResponse"))
+                .andExpect(jsonPath("$.paths['/api/v1/users/me/preferences'].put").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/users/me/onboarding/complete'].post.responses['409']").exists())
                 .andExpect(jsonPath("$.info.version").value("v1"))
                 .andExpect(jsonPath("$.paths['/api/v1/test-resources'].post").exists())
                 .andExpect(jsonPath("$.components.schemas.TestResource.properties.amount.type").value("string"))
@@ -155,6 +160,29 @@ class OpenApiDevelopmentTest {
         mvc.perform(get("/api/v1/users/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/auth/csrf")).andExpect(status().isOk()).andExpect(jsonPath("$.token").isNotEmpty());
         mvc.perform(get("/api/v1/users/me").session(second)).andExpect(status().isOk());
+    }
+
+    @Test
+    void retainsSettingsAcrossLocalSessionsAndSeparatesIdentities() throws Exception {
+        String path = "/api/v1/users/me/preferences";
+        var first = login("demo-one", FIRST_PASSWORD);
+        var other = login("demo-two", SECOND_PASSWORD);
+        String input = """
+                {"reportingCurrency":"GBP","timezone":"Europe/London","appearance":"LIGHT","accent":"#245CB0"}
+                """;
+        mvc.perform(put(path)
+                        .session(first).header("X-CSRF-TOKEN", csrfToken(first))
+                        .contentType("application/json").content(input))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.onboardingCompleted").value(false));
+        mvc.perform(post("/api/v1/auth/logout").session(first).header("X-CSRF-TOKEN", csrfToken(first)))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(path).session(login("demo-one", FIRST_PASSWORD)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reportingCurrency").value("GBP"))
+                .andExpect(jsonPath("$.timezone").value("Europe/London"))
+                .andExpect(jsonPath("$.appearance").value("LIGHT"))
+                .andExpect(jsonPath("$.accent").value("#245CB0"));
+        mvc.perform(get(path).session(other))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reportingCurrency").value("INR"));
     }
 
     private MockHttpSession login(String name, String password) throws Exception {
