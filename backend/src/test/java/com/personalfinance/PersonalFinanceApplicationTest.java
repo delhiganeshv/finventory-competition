@@ -102,6 +102,8 @@ class PersonalFinanceApplicationTest {
 
     @Test
     void unauthenticatedApiUsesProblemDetailsAndDevelopmentLoginIsUnavailable() throws Exception {
+        mvc.perform(get("/api/v1/auth/method"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.method").value("google"));
         mvc.perform(get("/api/v1/users/me"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith("application/problem+json"))

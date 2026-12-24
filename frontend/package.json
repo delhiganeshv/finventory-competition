@@ -15,9 +15,12 @@
     "@fontsource-variable/red-hat-text": "^5.3.1",
     "@lucide/vue": "^1.96.0",
     "bootstrap": "^5.3.8",
-    "vue": "^3.5.26"
+    "pinia": "^3.0.4",
+    "vue": "^3.5.26",
+    "vue-router": "^4.6.5"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "@vitejs/plugin-vue": "^6.0.3",
     "jsdom": "^31.3.0",
     "sass": "^1.97.1",

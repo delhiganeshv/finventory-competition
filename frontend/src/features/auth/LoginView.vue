@@ -1,0 +1,88 @@
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue'
+import { LogIn } from '@lucide/vue'
+import { ApiError, apiRequest } from '../../api/client'
+import { useAuthStore } from '../../stores/auth'
+import UiIcon from '../../components/ui/UiIcon.vue'
+import UiLoadingState from '../../components/ui/UiLoadingState.vue'
+import UiErrorState from '../../components/ui/UiErrorState.vue'
+
+const auth = useAuthStore()
+const method = ref<'local' | 'google' | null>(null)
+const methodError = ref(false)
+const username = ref('demo-one')
+const password = ref('')
+const submitting = ref(false)
+const loginError = ref('')
+const controller = new AbortController()
+
+async function loadMethod() {
+  methodError.value = false
+  try {
+    const result = await apiRequest<{ method: 'local' | 'google' }>('/auth/method', { signal: controller.signal, cache: 'no-store' })
+    if (result.method !== 'local' && result.method !== 'google') throw new Error('Unknown sign-in method.')
+    method.value = result.method
+  } catch {
+    if (!controller.signal.aborted) methodError.value = true
+  }
+}
+
+async function signIn() {
+  submitting.value = true
+  loginError.value = ''
+  try {
+    await auth.login(username.value, password.value)
+  } catch (error) {
+    loginError.value = error instanceof ApiError && error.problem.status === 401
+      ? 'The selected identity or password was incorrect.'
+      : 'Unable to sign in. Please try again.'
+  } finally {
+    password.value = ''
+    submitting.value = false
+  }
+}
+
+onMounted(loadMethod)
+onUnmounted(() => controller.abort())
+</script>
+
+<template>
+  <section class="card login-card">
+    <div class="text-primary small fw-medium mb-2">Personal Finance Workspace</div>
+    <h1>Calm clarity for every rupee you manage.</h1>
+    <p class="text-body-secondary mb-4">Track bank accounts, UPI wallets, credit cards, budgets, goals and investments in one private ledger.</p>
+    <p v-if="auth.expired" role="alert" class="alert alert-warning">Your session expired. Sign in again to continue.</p>
+    <UiErrorState v-if="methodError" title="Sign-in is unavailable" description="Unable to contact the server."
+      retryable @retry="loadMethod" />
+    <UiLoadingState v-else-if="!method" message="Loading sign-in options…" />
+    <a v-else-if="method === 'google'" class="btn btn-primary w-100 d-flex align-items-center justify-content-center gap-2"
+      href="/oauth2/authorization/google"><UiIcon :icon="LogIn" /> Continue with Google</a>
+    <form v-else @submit.prevent="signIn" class="d-grid gap-3">
+      <div>
+        <h2 class="h6 mb-1">Development sign-in</h2>
+        <p class="small text-body-secondary mb-0">Use one of the two configured local demo identities.</p>
+      </div>
+      <div>
+        <label for="identity" class="form-label">Demo identity</label>
+        <select id="identity" v-model="username" class="form-select" autocomplete="username" :disabled="submitting">
+          <option value="demo-one">Demo One</option>
+          <option value="demo-two">Demo Two</option>
+        </select>
+      </div>
+      <div>
+        <label for="password" class="form-label">Password</label>
+        <input id="password" v-model="password" type="password" autocomplete="current-password" required class="form-control" :disabled="submitting" />
+      </div>
+      <p v-if="loginError" role="alert" class="alert alert-danger mb-0">{{ loginError }}</p>
+      <button class="btn btn-primary d-flex align-items-center justify-content-center gap-2" :disabled="submitting" type="submit">
+        <UiIcon :icon="LogIn" /> {{ submitting ? 'Signing in…' : 'Sign in' }}
+      </button>
+    </form>
+    <p class="small text-body-secondary mt-3 mb-0">Your session is managed securely by Finventory.</p>
+  </section>
+</template>
+
+<style scoped>
+.login-card { padding: 1.5rem; }
+h1 { font-size: clamp(1.75rem, 4vw, 2.25rem); line-height: 1.2; margin-bottom: .75rem; font-weight: 700; }
+</style>

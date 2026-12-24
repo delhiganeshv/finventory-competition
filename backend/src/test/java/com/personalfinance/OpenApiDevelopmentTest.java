@@ -103,6 +103,8 @@ class OpenApiDevelopmentTest {
 
     @Test
     void localLoginUsesFixedIdentitiesAndCsrfProtectedSessions() throws Exception {
+        mvc.perform(get("/api/v1/auth/method"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.method").value("local"));
         MvcResult initial = mvc.perform(get("/api/v1/auth/csrf"))
                 .andExpect(status().isOk()).andReturn();
         MockHttpSession session = (MockHttpSession) initial.getRequest().getSession(false);

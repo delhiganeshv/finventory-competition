@@ -134,11 +134,11 @@ npm run build
 npm run dev
 ```
 
-The development backend runs at `http://127.0.0.1:8080`. Vite serves the frontend at `http://127.0.0.1:5173` and forwards `/api` requests to the backend. Financial API routes and native-platform integration follow in their respective modules.
+The development backend runs at `http://127.0.0.1:8080`. Vite serves the frontend at `http://127.0.0.1:5173` and forwards API, OAuth and development API documentation paths to the backend. Open that frontend address to sign in and use the responsive application shell. Direct frontend navigation uses HTML5 history routing. Production packaging and history fallback configuration follow M07. Financial API routes and native-platform integration follow in their respective modules.
 
 ### Local authentication
 
-Use the explicitly activated `dev` profile and the two synthetic accounts `demo-one` and `demo-two`. The development profile loads their separate passwords from the ignored `backend/.env.dev-auth.properties` file or the corresponding environment variables. Missing or identical passwords prevent startup, and the backend stores only in-memory password hashes. The backend is loopback-bound. For example, in PowerShell from the repository root against the running backend:
+Use the explicitly activated `dev` profile and the two synthetic accounts `demo-one` and `demo-two`. The development profile loads their separate passwords from the ignored `backend/.env.dev-auth.properties` file or the corresponding environment variables. Missing or identical passwords prevent startup, and the backend stores only in-memory password hashes. The backend is loopback-bound. The frontend sign-in page discovers the active server profile through `/api/v1/auth/method`; select Demo One or Demo Two and enter the corresponding configured password. For an API-only check, run the following in PowerShell from the repository root against the running backend:
 
 ```powershell
 $localAuth = Get-Content backend/.env.dev-auth.properties -Raw | ConvertFrom-StringData
