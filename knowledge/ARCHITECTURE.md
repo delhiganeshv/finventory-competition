@@ -88,6 +88,8 @@ M01-T01 introduces Spring Data JPA, PostgreSQL JDBC, Flyway with PostgreSQL supp
 V3 limits optional credit limits to credit cards and enforces case-insensitive category name uniqueness by owner, type and parent, including roots. Composite foreign keys enforce parent and event category ownership and type. V4 requires positive categorized income/expenses and uncategorized non-negative openings. Effects reference a same-owner event and a same-owner account in its currency. Each event/account pair is unique. Financial foreign keys restrict deletion. History uses owner, descending business date and descending ID. The effect index supports account history and balance queries. See CORE.FINANCE for aggregation.
 
 Creation services must persist request metadata and related financial records in one transaction (ARCH.API). Use the existing Spring/PostgreSQL stack without Redis, distributed locks, a separate idempotency service or event sourcing.
+
+M02-T03 adds V5__initialize_categories.sql. The SQL function initialize_categories atomically claims user_preferences.categories_initialized and inserts the sixteen roots in the same statement. Backfill and transactional provisioning call the same function. V3 uniqueness resolves existing names without changing custom rows. The marker stays internal. CategoryService locks the owner's preferences before checking hierarchy changes, then locks the edited category and compares its version. The V3 index arbitrates competing names.
 <!-- END_SECTION: ARCH.DATABASE -->
 
 <!-- SECTION: ARCH.API -->
@@ -122,6 +124,10 @@ Code-first OpenAPI uses springdoc-openapi-starter-webmvc-ui 3.2.1 with Spring Bo
 **M02-T02.** POST /api/v1/accounts requires a UUID in Idempotency-Key. The owner/account operation constraint and immutable SHA-256 fingerprint protect creation. Normalize trimmed name, type, currency, icon, uppercase color, canonical decimal credit limit and signed opening, and ISO date. Creation returns 201 with Location. An explicit identical replay returns 200 with the current resource. Changed inputs, stale versions and ineligible actions return 409 BUSINESS_CONFLICT. Read a concurrent winner after the losing insert rolls back. Failed operations are retryable. Future transaction creation will use the same retry policy.
 
 GET the collection or /{id}. PUT /{id} accepts version and display metadata. PUT /{id}/opening-balance requires version, openingBalance and openingDate. POST /{id}/archive and /{id}/restore require version. Each returns the updated resource. GET /{id}/transactions reads account history using AccountEffectRepository.history. Both collection endpoints reject unknown and repeated parameters. See FEATURE.ACCOUNTS.OVERVIEW for filters and response shapes. General history and transaction details follow M02-T04.
+
+**M02-T03.** GET /api/v1/categories returns {items, page, size, totalElements} by lower(name), then ID. Pages start at 0 and default to 20 records with a maximum size of 100. Optional type is INCOME or EXPENSE. archived defaults to false and true lists archived records only. rootOnly=true excludes parentId. A positive parentId selects immediate children of an owned root compatible with type. Reject blank, repeated, unknown and incompatible filters. Each item includes id, name, type, parentId, parentName, icon, color, archived, version and hasChildren (including archived children).
+
+POST the collection with type, name, nullable parentId and optional icon and color (#RRGGBB). Return 201 with Location. Use the Lucide keys in CreateCategoryRequest. PUT /{id} replaces the display fields and parent using version, omitting type. POST /{id}/archive and /{id}/restore accept only version. Successful changes return the resource (200). Use 400 for invalid input, 404 for inaccessible IDs and 409 BUSINESS_CONFLICT for sibling collisions, stale versions and incompatible states or moves. Category creation uses name uniqueness and explicit refresh after uncertain results. See FEATURE.CATEGORIES.OVERVIEW.
 <!-- END_SECTION: ARCH.API -->
 
 <!-- SECTION: ARCH.FRONTEND -->
@@ -228,4 +234,6 @@ Prioritize transactions, account balances, transfers, budgets and investment cal
 M02-T01 uses `backend/src/test/java/com/personalfinance/FinancialPersistenceTest.java` with PostgreSQL 17 Testcontainers to validate the fresh schema, upgrade populated V2, check stale writes and ownership constraints, and reconcile posted balances.
 
 M02-T02 adds AccountManagementTest with PostgreSQL 17 for atomic creation, replay, correction, scoped queries, archive, restore and concurrency. frontend/tests/accounts.test.ts covers key reuse, validation, card labels and versioned requests.
+
+M02-T03 uses FinancialPersistenceTest to compare V5 upgrade and provisioning results. CategoryManagementTest covers PostgreSQL hierarchy conflicts, lifecycle, access and races. frontend/tests/categories.test.ts covers page assembly, grouping, dialogs, errors and versioned requests.
 <!-- END_SECTION: ARCH.TESTING -->

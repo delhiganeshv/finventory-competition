@@ -18,5 +18,5 @@ On sign-in or reload, the session waits for preferences. A failed read offers re
 
 The Pinia store applies confirmed theme and accent through the shared controller. Only appearance and accent are cached locally. Sign-out and session expiry clear the active user, settings and theme overrides. Late writes from a previous session cannot update the new store.
 
-First-account creation follows in M02. Currency valuation, additional translations, category management, app lock, notifications, sync, import/export and backup features follow their respective modules.
+M02-T02 provides optional first-account creation. M02-T03 provides the separate Categories destination. Currency valuation, additional translations, app lock, notifications, sync, import/export and backup features follow their respective modules.
 <!-- END_SECTION: FEATURE.SETTINGS.OVERVIEW -->

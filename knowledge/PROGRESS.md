@@ -33,7 +33,9 @@ M01-T07 merged in PR #18 (`134533c`). M01-T01 through M01-T07 are complete. The 
 
 M02-T01 (issue #21) merged in PR #22 at ae3c06a. V3 and V4, JPA mappings and posted positions are available on main.
 
-M02-T02 (issue #23, feature/m02-t02-account-management) implements account management, posted openings, per-currency positions, account history and archive/restore for owner review. See FEATURE.ACCOUNTS.OVERVIEW, ARCH.API and TASK-016 in the external evidence pack. Verification uses synthetic fixtures. M02-T03 through M02-T05 remain planned.
+M02-T02 (issue #23) merged in PR #24 at 5ff590f.
+
+M02-T03 (issue #25, feature/m02-t03-category-management) implements one-time defaults, category and subcategory management, archive and restore for owner review. See FEATURE.CATEGORIES.OVERVIEW, ARCH.API and TASK-017 in the external evidence pack. Ordinary posting, history filters and integrated milestone checks remain planned for M02-T04 and M02-T05.
 
 Future modules still need general transaction contracts and history filters, currency conversion and precision policy for exchange rates. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
@@ -59,7 +61,7 @@ Protect Day 7 for release preparation. If constrained, complete and verify P0 be
 
 ## M02 implementation sequence
 
-M02-T01 merged. M02-T02 is implemented for review under DECISION.M02. Three tasks remain planned. Verify each task before advancing. Apply DESIGN.REVIEW throughout the UI work.
+M02-T01 and M02-T02 merged. M02-T03 is implemented for review under DECISION.M02. M02-T04 and M02-T05 remain planned. Verify each task before advancing. Apply DESIGN.REVIEW throughout the UI work.
 
 | Task | Scope | Verification focus |
 | --- | --- | --- |

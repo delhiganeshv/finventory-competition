@@ -140,6 +140,8 @@ The master prompt remains unchanged. Apply approved P0/P1 priorities, web-first 
 
 M02-T02 adapts the reviewed Accounts list, signed positions and history to the protected Vue shell, using the shared dialog for supporting actions. The desktop panel becomes a dedicated detail view below 1200px. Captures use synthetic data in TASK-016 of the external evidence pack.
 
+M02-T03 derives Categories from the reviewed Accounts cards, Add/Edit Transaction selectors and Settings forms. The protected view groups subcategories, uses labelled Lucide actions and the shared dialog, and loads all pages for each selected type. Synthetic phone, tablet and desktop captures are in TASK-017.
+
 M02-D06 (remaining screens): reuse the reviewed desktop and mobile Accounts, Transactions and Add/Edit Transaction references. Derive supporting screens from these patterns. Use the responsive shell, shared components and Bootstrap radii. Enable navigation and actions only as their workflows ship, including editing in M03.
 
 Verify accessible loading, empty, validation, error and retry states at 390, 768 and 1440 CSS pixels in light, dark and system modes. Check currency grouping per CORE.FINANCE. Apply DECISION.PRIVACY to forms, captures and evidence. Use synthetic data for demos and verification.

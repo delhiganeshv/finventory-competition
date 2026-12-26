@@ -12,6 +12,7 @@ import com.personalfinance.repository.AccountEffectRepository;
 import com.personalfinance.repository.AccountRepository;
 import com.personalfinance.repository.CategoryRepository;
 import com.personalfinance.repository.TransactionEventRepository;
+import com.personalfinance.service.UserIdentityService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
 import org.flywaydb.core.Flyway;
@@ -65,6 +66,7 @@ class FinancialPersistenceTest {
     @Autowired TransactionEventRepository events;
     @Autowired AccountEffectRepository effects;
     @Autowired Flyway flyway;
+    @Autowired UserIdentityService identities;
 
     private static final LocalDate DATE = LocalDate.of(2026, 1, 10);
     private Long owner;
@@ -85,7 +87,7 @@ class FinancialPersistenceTest {
 
     @Test
     void validatesFreshInstallAndUpgradesPopulatedV2() {
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("4");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("5");
         flyway.validate();
         var config = Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .schemas("financial_upgrade");
@@ -105,6 +107,13 @@ class FinancialPersistenceTest {
                 SELECT reporting_currency FROM financial_upgrade.user_preferences
                 JOIN financial_upgrade.users ON id = user_id WHERE provider_subject = 'existing'
                 """, String.class)).isEqualTo("USD");
+        assertThat(config.target("5").load().migrate().migrationsExecuted).isOne();
+        assertThat(upgrade.queryForObject("SELECT count(*) FROM financial_upgrade.categories WHERE parent_id IS NULL",
+                Long.class)).isEqualTo(16);
+        long fresh = identities.provision("local", "runtime", "Synthetic", null).getId();
+        var defaults = "SELECT type, name, icon, color, archived, version FROM ";
+        assertThat(upgrade.queryForList(defaults + "financial_upgrade.categories ORDER BY type, name"))
+                .isEqualTo(jdbc.queryForList(defaults + "categories WHERE user_id=? ORDER BY type, name", fresh));
         assertThat(upgrade.queryForObject("SELECT count(*) FROM financial_upgrade.account_effects", Long.class)).isZero();
     }
 

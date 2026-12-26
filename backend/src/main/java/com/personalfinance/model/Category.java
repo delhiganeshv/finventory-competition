@@ -60,12 +60,25 @@ public class Category {
     }
 
     public Category(Long userId, String name, CategoryType type, Category parent) {
-        this.userId = userId;
-        this.name = name;
-        this.type = type;
-        this.parent = parent;
+        this(userId, name, type, parent, null, null);
     }
 
+    public Category(Long userId, String name, CategoryType type, Category parent, String icon, String color) {
+        this.userId = userId;
+        this.type = type;
+        edit(name, parent, icon, color);
+    }
+
+    public void edit(String name, Category parent, String icon, String color) {
+        this.name = name;
+        this.parent = parent;
+        this.icon = icon;
+        this.color = color;
+    }
+
+    public void setArchived(boolean archived) { this.archived = archived; }
+    public String getIcon() { return icon; }
+    public String getColor() { return color; }
     public String getName() { return name; }
     public CategoryType getType() { return type; }
     public Category getParent() { return parent; }

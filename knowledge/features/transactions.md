@@ -28,4 +28,6 @@ Pending and scheduled entries appear in upcoming activity. Posting applies their
 Use separate cash-flow classifications for opening balances, transfers, investment principal, debt principal and goal allocations. A refund linked to its original expense where available is a reversing expense on the refund date, including partial refunds. An INR transfer of ₹2,000 between accounts changes each balance once and leaves income/expense unchanged.
 
 M02-T01 validates the effect currency and signed amount against the event in the JPA model. M02-T02 posts openings and exposes account-specific read-only history through AccountService and AccountEffectRepository.history. The signed amount belongs to the requested account. Reuse this query for account filtering in M02-T04. Ordinary posting, overall history and event details remain planned.
+
+M02-T03 supplies CategoryWriteGuard.lockActive(id, type). Future posting must call it after account locks as the first category read in the same write transaction and hold the row through commit. It checks owner, active status and matching type for both roots and children. Historical reads keep the category ID even after archival or reassignment (FEATURE.CATEGORIES.OVERVIEW).
 <!-- END_SECTION: FEATURE.TRANSACTIONS.LOGIC -->
