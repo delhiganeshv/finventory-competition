@@ -1,7 +1,9 @@
 package com.personalfinance.controller;
 
+import com.personalfinance.enums.TransactionStatus;
 import com.personalfinance.exception.InvalidFieldException;
 import com.personalfinance.pojo.request.CreateTransactionRequest;
+import com.personalfinance.pojo.request.TransactionActionRequest;
 import com.personalfinance.pojo.response.TransactionResponse;
 import com.personalfinance.service.TransactionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,12 +38,14 @@ public class TransactionController {
     }
 
     @PostMapping
-    @Operation(summary = "Post income, expense, transfer or credit card repayment",
+    @Operation(summary = "Create income, expense, transfer or credit card repayment",
             description = "For INCOME and EXPENSE supply categoryId. For TRANSFER and CREDIT_CARD_REPAYMENT "
                     + "supply destinationAccountId instead. Use distinct active accounts in one currency, "
                     + "from an asset to another asset or to a card respectively. accountId and signedAmount "
-                    + "describe the source. Use a new UUID per operation. Retry an identical request with its original key.")
-    @ApiResponse(responseCode = "201", description = "Posted. Location points to the transaction.",
+                    + "describe the source. POSTED (default) requires actual date through today. UPCOMING requires "
+                    + "expectedDate and PENDING accepts an optional expectedDate. Omit date until posting and omit version. "
+                    + "Use a new UUID per operation. Retry an identical request with its original key.")
+    @ApiResponse(responseCode = "201", description = "Created. Location points to the transaction.",
             headers = @io.swagger.v3.oas.annotations.headers.Header(name = "Location", schema = @Schema(type = "string")),
             content = @Content(schema = @Schema(implementation = TransactionResponse.class)))
     @ApiResponse(responseCode = "200", description = "Identical replay",
@@ -56,8 +60,36 @@ public class TransactionController {
                 .body(result.transaction());
     }
 
+    @PutMapping("/{id}")
+    @Operation(summary = "Replace UPCOMING or PENDING details with current version, omitting status and actual date")
+    @ApiResponse(responseCode = "409", description = "Stale version, ineligible status or unavailable selection")
+    public TransactionResponse edit(@PathVariable long id, @Valid @RequestBody CreateTransactionRequest request) {
+        return service.edit(id, request);
+    }
+
+    @PostMapping("/{id}/post")
+    @Operation(summary = "Post UPCOMING or PENDING with current version and actual date from opening through today")
+    @ApiResponse(responseCode = "409", description = "Stale version, ineligible status or unavailable selection")
+    public TransactionResponse post(@PathVariable long id, @Valid @RequestBody TransactionActionRequest request) {
+        return service.transition(id, request, TransactionStatus.POSTED);
+    }
+
+    @PostMapping("/{id}/mark-pending")
+    @Operation(summary = "Mark UPCOMING as PENDING with current version only")
+    @ApiResponse(responseCode = "409", description = "Stale version or ineligible status")
+    public TransactionResponse markPending(@PathVariable long id, @Valid @RequestBody TransactionActionRequest request) {
+        return service.transition(id, request, TransactionStatus.PENDING);
+    }
+
+    @PostMapping("/{id}/cancel")
+    @Operation(summary = "Cancel UPCOMING or PENDING with current version only")
+    @ApiResponse(responseCode = "409", description = "Stale version or ineligible status")
+    public TransactionResponse cancel(@PathVariable long id, @Valid @RequestBody TransactionActionRequest request) {
+        return service.transition(id, request, TransactionStatus.CANCELLED);
+    }
+
     @GetMapping
-    @Operation(summary = "Posted history by descending business date then descending event ID")
+    @Operation(summary = "Activity across statuses by descending actual, expected or fallback creation date then ID")
     public TransactionResponse.History list(
             @RequestParam(defaultValue = "0") @Min(0) @Max(Integer.MAX_VALUE / 100) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,

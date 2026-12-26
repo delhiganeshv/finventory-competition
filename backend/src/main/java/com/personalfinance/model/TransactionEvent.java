@@ -47,8 +47,8 @@ public class TransactionEvent {
     @Column(nullable = false, length = 3)
     private String currency;
 
-    @Column(nullable = false)
     private LocalDate transactionDate;
+    private LocalDate expectedDate;
 
     private String title;
 
@@ -105,6 +105,27 @@ public class TransactionEvent {
         this.notes = notes;
     }
 
+    public void revise(TransactionKind kind, BigDecimal amount, String currency, Category category,
+                       LocalDate expectedDate, String title, String notes) {
+        if (!status.outstanding()) throw new IllegalStateException("Expected outstanding event");
+        this.kind = kind;
+        this.amount = amount;
+        this.currency = currency;
+        this.category = category;
+        this.expectedDate = expectedDate;
+        this.title = title;
+        this.notes = notes;
+        // Advance the version even when only the accounts changed.
+        this.updatedAt = Instant.now();
+    }
+
+    public void transition(TransactionStatus next, LocalDate actualDate) {
+        if (!status.outstanding() || !status.allows(next)) throw new IllegalStateException("Invalid transition");
+        status = next;
+        transactionDate = actualDate;
+    }
+
+    public LocalDate getExpectedDate() { return expectedDate; }
     public String getTitle() { return title; }
     public String getNotes() { return notes; }
 

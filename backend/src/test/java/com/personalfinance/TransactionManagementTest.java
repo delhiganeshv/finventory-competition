@@ -159,6 +159,170 @@ class TransactionManagementTest {
         return json.readTree(result.andReturn().getResponse().getContentAsString()).get("id").asLong();
     }
 
+    private ResultActions action(long id, String action, int version) throws Exception {
+        String date = action.equals("post") ? ",\"date\":\"2025-01-03\"" : "";
+        return mvc.perform(post(PATH + "/" + id + "/" + action).with(user(subject)).with(csrf())
+                .contentType("application/json").content("{\"version\":" + version + date + "}"));
+    }
+
+    private void position(long id, String actual, String projected) throws Exception {
+        mvc.perform(get("/api/v1/accounts/" + id).with(user(subject))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.balance").value(actual))
+                .andExpect(jsonPath("$.projectedBalance").value(projected));
+    }
+
+    private String outstanding(String payload, String status) {
+        return payload.replaceFirst("\"date\":\"[0-9-]+\"", "\"status\":\"" + status + "\"");
+    }
+
+    @Test
+    void upcomingIncomeBecomesPendingThenPostsOnlyOnce() throws Exception {
+        long bank = openInr("Bank", "BANK", "10000");
+        String plan = outstanding(body(income, "5000"), "UPCOMING").replace("\"accountId\":" + account, "\"accountId\":" + bank);
+        postEntry(key, plan).andExpect(status().isBadRequest());
+        String valid = plan.replace("{", "{\"expectedDate\":\"2025-01-02\",");
+        long event = id(postEntry(key, valid).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.overdue").value(true)).andExpect(jsonPath("$.date").doesNotExist()));
+        position(bank, "10000", "15000");
+        action(event, "mark-pending", 0).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(event))
+                .andExpect(jsonPath("$.status").value("PENDING")).andExpect(jsonPath("$.overdue").value(false));
+        position(bank, "10000", "15000");
+        action(event, "mark-pending", 1).andExpect(status().isConflict());
+        action(event, "post", 0).andExpect(status().isConflict());
+        action(event, "post", 1).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("POSTED"))
+                .andExpect(jsonPath("$.date").value("2025-01-03")).andExpect(jsonPath("$.expectedDate").value("2025-01-02"));
+        position(bank, "15000", "15000");
+        postEntry(key, valid).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("POSTED"));
+        for (var operation : List.of("post", "cancel", "mark-pending")) {
+            action(event, operation, 2).andExpect(status().isConflict());
+        }
+    }
+
+    @Test
+    void pendingEditAndCancellationPreserveBalancesAndHistory() throws Exception {
+        long bank = openInr("Bank", "BANK", "10000");
+        String expenseDraft = body(expense, "1000").replace("\"accountId\":" + account, "\"accountId\":" + bank);
+        String pending = outstanding(expenseDraft, "PENDING");
+        long event = id(postEntry(key, pending).andExpect(status().isCreated()));
+        position(bank, "10000", "9000");
+        String edit = pending.replace("\"status\":\"PENDING\"", "\"version\":0").replace("1000", "250");
+        mvc.perform(put(PATH + "/" + event).with(user(subject)).with(csrf()).contentType("application/json")
+                .content(edit)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        position(bank, "10000", "9750");
+        action(event, "cancel", 1).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        position(bank, "10000", "10000");
+        mvc.perform(get(PATH + "/" + event).with(user(subject))).andExpect(jsonPath("$.amount").value("250"));
+        for (var operation : List.of("post", "cancel", "mark-pending")) {
+            action(event, operation, 2).andExpect(status().isConflict());
+        }
+        mvc.perform(put(PATH + "/" + event).with(user(subject)).with(csrf()).contentType("application/json")
+                .content(edit.replace("\"version\":0", "\"version\":2"))).andExpect(status().isConflict());
+        long next = id(postEntry(UUID.randomUUID(), pending).andExpect(status().isCreated()));
+        action(next, "post", 0).andExpect(status().isOk());
+        position(bank, "9000", "9000");
+        assertThat(jdbc.queryForObject("""
+                select sum(amount) from transaction_events where user_id=? and kind='EXPENSE' and status='POSTED'
+                """, BigDecimal.class, owner)).isEqualByComparingTo("1000");
+    }
+
+    @Test
+    void postingRechecksDateEligibilityAndOwnerBeforeApplyingBothSides() throws Exception {
+        long bank = openInr("Bank", "BANK", "10000");
+        long cash = openInr("Cash", "CASH", "0");
+        long card = openInr("Card", "CREDIT_CARD", "-1200");
+        for (long target : List.of(cash, card)) {
+            String kind = target == card ? "CREDIT_CARD_REPAYMENT" : "TRANSFER";
+            String plan = outstanding(movement(kind, bank, target, "1000"), "UPCOMING")
+                    .replace("{", "{\"expectedDate\":\"2999-01-01\",");
+            long event = id(postEntry(UUID.randomUUID(), plan).andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.overdue").value(false)));
+            String path = PATH + "/" + event + "/post";
+            for (var input : List.of("{}", "{\"version\":0}", "{\"version\":0,\"date\":\"2999-01-01\"}",
+                    "{\"version\":0,\"date\":\"2024-12-31\"}")) {
+                mvc.perform(post(path).with(user(subject)).with(csrf()).contentType("application/json")
+                        .content(input)).andExpect(status().isBadRequest());
+            }
+            mvc.perform(post(path).with(user(other)).with(csrf()).contentType("application/json")
+                    .content("{\"version\":0,\"date\":\"2025-01-02\"}")).andExpect(status().isNotFound());
+            jdbc.update("update accounts set archived=true where id=?", target);
+            action(event, "post", 0).andExpect(status().isConflict());
+            position(target, target == cash ? "0" : "-1200", target == cash ? "1000" : "-200");
+            jdbc.update("update accounts set archived=false where id=?", target);
+            action(event, "post", 0).andExpect(status().isOk());
+            balance(target, target == cash ? "1000" : "-200");
+        }
+        position(bank, "8000", "8000");
+    }
+
+    @Test
+    void upcomingEditsChangeOnlyProjectionsAndRequireCurrentVersion() throws Exception {
+        long bank = openInr("Bank", "BANK", "10000");
+        String plan = outstanding(body(expense, "10.25"), "UPCOMING")
+                .replace("{", "{\"expectedDate\":\"2025-01-02\",");
+        long event = id(postEntry(key, plan).andExpect(status().isCreated()));
+        String path = PATH + "/" + event;
+        String replacement = plan.replace("\"status\":\"UPCOMING\"", "\"version\":0")
+                .replace("\"accountId\":" + account, "\"accountId\":" + bank);
+        mvc.perform(put(path).with(user(subject)).with(csrf()).contentType("application/json")
+                .content(plan.replace("{", "{\"version\":0,"))).andExpect(status().isBadRequest());
+        mvc.perform(put(path).with(user(other)).with(csrf()).contentType("application/json")
+                .content(replacement)).andExpect(status().isNotFound());
+        mvc.perform(put(path).with(user(subject)).with(csrf()).contentType("application/json")
+                .content(replacement)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        position(account, "-21.5", "-21.5");
+        position(bank, "10000", "9989.75");
+        action(event, "post", 0).andExpect(status().isConflict());
+        jdbc.update("update categories set archived=true where id=?", expense);
+        action(event, "post", 1).andExpect(status().isConflict());
+        position(bank, "10000", "9989.75");
+        action(event, "cancel", 1).andExpect(status().isOk());
+        position(bank, "10000", "10000");
+        postEntry(key, plan).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void failedStatusWriteLeavesBothSidesProjectedAndRetryable() throws Exception {
+        long bank = openInr("Bank", "BANK", "10000");
+        long cash = openInr("Cash", "CASH", "0");
+        long event = id(postEntry(key, outstanding(movement("TRANSFER", bank, cash, "1000"), "PENDING"))
+                .andExpect(status().isCreated()));
+        jdbc.execute("alter table transaction_events add constraint test_post check (id <> " + event + " or status <> 'POSTED')");
+        try {
+            action(event, "post", 0).andExpect(status().isInternalServerError());
+            position(bank, "10000", "9000");
+            position(cash, "0", "1000");
+            mvc.perform(get(PATH + "/" + event).with(user(subject))).andExpect(jsonPath("$.status").value("PENDING"))
+                    .andExpect(jsonPath("$.version").value(0)).andExpect(jsonPath("$.date").doesNotExist());
+        } finally {
+            jdbc.execute("alter table transaction_events drop constraint test_post");
+        }
+        action(event, "post", 0).andExpect(status().isOk());
+        position(bank, "9000", "9000");
+        position(cash, "1000", "1000");
+    }
+
+    @Test
+    void concurrentPostersAndCancellationHaveOneWinner() throws Exception {
+        try (var pool = Executors.newFixedThreadPool(3)) {
+            long event = id(postEntry(key, outstanding(body(expense, "10"), "PENDING")).andExpect(status().isCreated()));
+            var gate = new CountDownLatch(3);
+            Callable<Integer> postOnce = () -> race(event, "post", gate);
+            var results = pool.invokeAll(List.of(postOnce, postOnce, () -> race(event, "cancel", gate)));
+            assertThat(List.of(results.get(0).get(), results.get(1).get(), results.get(2).get()))
+                    .containsExactlyInAnyOrder(200, 409, 409);
+            var state = jdbc.queryForObject("select status from transaction_events where id=?", String.class, event);
+            assertThat(state).isIn("POSTED", "CANCELLED");
+            String actual = state.equals("POSTED") ? "-31.5" : "-21.5";
+            position(account, actual, actual);
+        }
+    }
+
+    private int race(long event, String action, CountDownLatch gate) throws Exception {
+        gate.countDown();
+        assertThat(gate.await(5, TimeUnit.SECONDS)).isTrue();
+        return action(event, action, 0).andReturn().getResponse().getStatus();
+    }
+
     @Test
     void validatesEachOwnerAndTheLaterOpeningInEitherDirection() throws Exception {
         long bank = openInr("Bank", "BANK", "10");
@@ -347,7 +511,7 @@ class TransactionManagementTest {
         }
         for (String bad : List.of(valid.replace("\"EXPENSE\"", "1"), valid.replace(" Sample ", " "),
                 valid.replace("\"2025-01-01\"", "[2025,1,1]"), valid.replace("2025-01-01", "2025-02-29"),
-                valid.replace("Synthetic", "N".repeat(1001)), valid.replace("{", "{\"status\":\"POSTED\","),
+                valid.replace("Synthetic", "N".repeat(1001)), valid.replace("{", "{\"status\":\"VOIDED\","),
                 valid.replace("{", "{\"userId\":1,"), valid.replace("Sample", "a".repeat(121)),
                 valid.replace("2025-01-01", "2024-12-31"), valid.replace("2025-01-01", "2999-01-01"),
                 valid.replace("EXPENSE", "OPENING_BALANCE"), valid.replace("\"1.25\"", "1.25"),

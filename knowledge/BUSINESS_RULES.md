@@ -21,6 +21,8 @@ Integrity examples: a ₹2,000 INR transfer leaves net worth and cash flow uncha
 M02-T01 stores amounts as NUMERIC(19,4) and BigDecimal. The model validates new values against the Java currency fraction digits, four storage decimals and 15 integer digits before insertion. PostgreSQL enforces amount ranges. AccountEffectRepository sums signed effects only for POSTED events. The grouped query returns one position per owned account with its currency, including archived accounts and zero for missing posted effects. M02-T02 groups signed totals by currency across all owner accounts including archived records. The UI displays separate positions without conversion.
 M02-T04 posts an exact positive event amount with a single signed effect in account currency. Income adds and expense subtracts. Credit card purchases follow the expense rule. A posting may move the account below zero. Per-account history and derived positions include openings, which never qualify as ordinary income or expenses. See FEATURE.TRANSACTIONS.LOGIC.
 
+M03-T02 adds per-account projectedBalance. Add each UPCOMING and PENDING signed amount to the posted balance once. Posting moves the amount into actuals without changing the projection. Cancellation drops it from projections. Currency totals and ordinary income and expense calculations remain posted-only.
+
 <!-- END_SECTION: CORE.FINANCE -->
 
 <!-- SECTION: CORE.VALIDATION -->
@@ -49,4 +51,6 @@ Approved date policy: use Java LocalDate for user-local business dates, Instant 
 
 M02-D04 (implemented in M02-T04): accept posted income and expenses from the account opening date through today, inclusive. Determine today in the user's timezone. Reject earlier and future dates.
 M03-T01 applies the same inclusive window to both accounts using the later opening date.
+M03-T02 requires expectedDate for UPCOMING and permits it for PENDING. When present it starts at the latest applicable opening and can be in the future. Only UPCOMING with expectedDate before the owner's local today is overdue. Time alone never changes status. Posting requires a separate actual date in the posted window and retains the expected date.
+
 <!-- END_SECTION: CORE.DATES -->

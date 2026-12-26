@@ -7,19 +7,22 @@ import UiErrorState from '../../components/ui/UiErrorState.vue'
 import UiLoadingState from '../../components/ui/UiLoadingState.vue'
 import { accounts, type Account } from '../accounts/accounts'
 import { categories, type Category } from '../categories/categories'
-import { postingTypes, transactions, type Entry, type Posting } from './transactions'
+import { postingTypes, transactions, type InitialStatus, type Entry, type Posting } from './transactions'
 
+const { existing } = defineProps<{ existing?: Entry }>()
 const emit = defineEmits<{ close: []; saved: [entry: Entry] }>()
 const settings = usePreferencesStore().current!
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: settings.timezone }).format(new Date())
-const type = ref<Posting['type']>('EXPENSE')
-const title = ref('')
-const date = ref(today)
-const amount = ref('')
-const notes = ref('')
-const accountId = ref<number>()
-const categoryId = ref<number>()
-const destinationId = ref<number>()
+const type = ref<Posting['type']>(existing && existing.type !== 'OPENING_BALANCE' ? existing.type : 'EXPENSE')
+const status = ref<InitialStatus>(existing?.status === 'UPCOMING' || existing?.status === 'PENDING' ? existing.status : 'POSTED')
+const title = ref(existing?.title ?? '')
+const date = ref(existing ? existing.expectedDate ?? '' : today)
+const amount = ref(existing?.amount ?? '')
+const notes = ref(existing?.notes ?? '')
+const accountId = ref(existing?.accountId)
+const categoryId = ref(existing?.categoryId ?? undefined)
+const destinationId = ref(existing?.destinationAccountId ?? undefined)
+watch(status, value => { date.value = value === 'PENDING' ? '' : today })
 const moving = computed(() => type.value === 'TRANSFER' || type.value === 'CREDIT_CARD_REPAYMENT')
 const available = ref<Account[]>([])
 const choices = ref<Category[]>([])
@@ -36,7 +39,9 @@ const digits = computed(() => new Intl.NumberFormat('en', { style: 'currency',
   currency: account.value?.currency ?? settings.reportingCurrency }).resolvedOptions().maximumFractionDigits ?? 2)
 const amountError = computed(() => amount.value && (!/^\d{1,15}(\.\d{1,4})?$/.test(amount.value)
   || !/[1-9]/.test(amount.value) || (amount.value.split('.')[1]?.length ?? 0) > digits.value))
-const dateError = computed(() => !date.value || date.value > today || date.value < earliest.value)
+const dateError = computed(() => date.value
+  ? (status.value === 'POSTED' && date.value > today) || date.value < earliest.value
+  : status.value !== 'PENDING')
 const loading = ref(true)
 const failed = ref(false)
 const saving = ref(false)
@@ -74,7 +79,7 @@ async function load() {
     ])
     if (signal.aborted) return
     available.value = list
-    if (!account.value) accountId.value = sources.value[0]?.id
+    if (!account.value) accountId.value = existing ? undefined : sources.value[0]?.id
     choices.value = [...expenses, ...income]
     if (!compatible.value.some(item => item.id === categoryId.value)) categoryId.value = undefined
   } catch {
@@ -88,7 +93,7 @@ watch(type, () => {
   error.value = ''
   categoryId.value = undefined
   destinationId.value = undefined
-  if (!account.value) accountId.value = sources.value[0]?.id
+  if (!account.value) accountId.value = existing ? undefined : sources.value[0]?.id
 })
 watch(destinations, () => { if (!destination.value) destinationId.value = undefined })
 load()
@@ -104,7 +109,9 @@ async function submit() {
   if (error.value || !account.value) return
 
   const fields = { accountId: account.value.id, title: title.value.trim(), amount: amount.value,
-    notes: notes.value.trim() || null, date: date.value }
+    notes: notes.value.trim() || null,
+    ...(existing ? { version: existing.version } : { status: status.value }),
+    ...(status.value === 'POSTED' ? { date: date.value } : { expectedDate: date.value || undefined }) }
   let request: Posting
   if (type.value === 'TRANSFER' || type.value === 'CREDIT_CARD_REPAYMENT') {
     if (!destination.value) {
@@ -125,7 +132,8 @@ async function submit() {
   try {
     const key = operations.get(payload) ?? crypto.randomUUID()
     operations.set(payload, key)
-    const entry = await transactions.create(request, key, signal)
+    const entry = existing ? await transactions.edit(existing.id, request, signal)
+      : await transactions.create(request, key, signal)
     if (signal.aborted) return
     saving.value = false
     await close(entry)
@@ -135,7 +143,8 @@ async function submit() {
     const status = failure instanceof ApiError ? failure.problem.status : undefined
     if (status === 400) error.value = 'Check the title, amount, currency precision and date.'
     else if (status === 409 || status === 404) {
-      error.value = 'Check that your selections are still active and use the same currency.'
+      error.value = existing ? 'Reopen this transaction to check for changes and active accounts or categories.'
+        : 'Check that your selections are still active and use the same currency.'
       await load()
     } else error.value = 'Save unconfirmed. Retry with the same details to check this transaction safely.'
   }
@@ -143,7 +152,7 @@ async function submit() {
 </script>
 
 <template>
-  <UiDialog v-model="open" title="Add transaction">
+  <UiDialog v-model="open" :title="existing ? 'Edit transaction' : 'Add transaction'">
     <UiLoadingState v-if="loading" message="Loading accounts and categories…" />
     <UiErrorState v-else-if="failed" title="Could not load accounts and categories" retryable @retry="load" />
     <div v-else-if="!available.length">
@@ -195,11 +204,19 @@ async function submit() {
           <p>No active {{ postingTypes[type].toLowerCase() }} categories.</p>
           <RouterLink class="btn btn-outline-primary" to="/categories">Manage categories</RouterLink>
         </div>
-        <label>Transaction date
-          <input v-model="date" type="date" class="form-control" required :min="earliest" :max="today"
-            :aria-invalid="dateError" aria-describedby="date-range" />
-          <small v-if="dateError" id="date-range" class="text-danger" role="alert">Choose a date from {{ earliest }} to {{ today }}.</small>
+        <label v-if="!existing">Status
+          <select v-model="status" class="form-select" name="status">
+            <option value="POSTED">Posted</option>
+            <option value="PENDING">Pending</option>
+            <option value="UPCOMING">Upcoming</option>
+          </select>
         </label>
+        <label>{{ status === 'POSTED' ? 'Transaction date' : status === 'PENDING' ? 'Expected date (optional)' : 'Expected date' }}
+          <input v-model="date" type="date" class="form-control" :required="status !== 'PENDING'" :min="earliest" :max="status === 'POSTED' ? today : undefined"
+            :aria-invalid="dateError" aria-describedby="date-range" />
+          <small v-if="dateError" id="date-range" class="text-danger" role="alert">Choose a date from {{ earliest }}{{ status === 'POSTED' ? ' to ' + today : ' onward' }}.</small>
+        </label>
+        <small v-if="status !== 'POSTED'" class="full text-body-secondary">Included in projected balances until posted or cancelled.</small>
         <label class="full">Notes (optional)
           <textarea v-model="notes" rows="2" class="form-control" maxlength="1000" aria-describedby="privacy"></textarea>
         </label>
@@ -209,7 +226,7 @@ async function submit() {
       <div class="d-flex gap-2 justify-content-end">
         <button type="button" class="btn btn-outline-primary" :disabled="saving" @click="close()">Cancel</button>
         <button class="btn btn-primary" :disabled="saving || !account || (moving ? !destination : !compatible.length)">
-          {{ saving ? 'Saving…' : 'Save transaction' }}
+          {{ saving ? 'Saving…' : existing ? 'Save changes' : 'Save transaction' }}
         </button>
       </div>
     </form>

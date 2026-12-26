@@ -12,7 +12,7 @@ import { usePreferencesStore } from '../../stores/preferences'
 import { formatBusinessDate, formatCurrency, formatTimestamp } from '../../utils/formatters'
 import { accounts } from '../accounts/accounts'
 import TransactionDialog from './TransactionDialog.vue'
-import { labels, transactions, type Entry, type History } from './transactions'
+import { actions, statuses, labels, transactions, type Action, type Entry, type History } from './transactions'
 
 const timezone = usePreferencesStore().current!.timezone
 const icons = { EXPENSE: ArrowUpRight, INCOME: ArrowDownLeft, OPENING_BALANCE: Landmark,
@@ -22,6 +22,13 @@ const page = ref(0)
 const loading = ref(true)
 const failed = ref(false)
 const adding = ref(false)
+const editing = ref<Entry>()
+const action = ref<Action>()
+const acting = ref(false)
+const actionError = ref('')
+const actualDate = ref('')
+const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(new Date())
+const outstanding = computed(() => detail.value?.status === 'UPCOMING' || detail.value?.status === 'PENDING')
 const message = ref('')
 const detailOpen = ref(false)
 const detail = ref<Entry>()
@@ -60,6 +67,8 @@ async function show(id: number) {
   detailRequest?.abort()
   detailRequest = new AbortController()
   const { signal } = detailRequest
+  action.value = undefined
+  actionError.value = ''
   selected.value = id
   detail.value = undefined
   detailOpen.value = true
@@ -73,12 +82,42 @@ async function show(id: number) {
 }
 watch(detailOpen, visible => { if (!visible) detailRequest?.abort() })
 
+function confirmAction(next: Action) {
+  action.value = next
+  actionError.value = ''
+  actualDate.value = today()
+}
+
+async function applyAction() {
+  if (!action.value || !detail.value || acting.value || !detailRequest) return
+  const { signal } = detailRequest
+  acting.value = true
+  actionError.value = ''
+  try {
+    const result = await transactions.act(detail.value, action.value,
+      action.value === 'post' ? actualDate.value : undefined, signal)
+    if (!signal.aborted) await saved(result)
+  } catch {
+    if (!signal.aborted) actionError.value = 'Check the date and active accounts or category. Reload to verify the latest status.'
+  } finally {
+    acting.value = false
+  }
+}
+
+function edit(entry: Entry) {
+  detailOpen.value = false
+  editing.value = entry
+  adding.value = true
+}
+
 async function saved(entry: Entry) {
+  detailOpen.value = false
+  editing.value = undefined
   balanceRequest?.abort()
   balanceRequest = new AbortController()
   const { signal } = balanceRequest
   adding.value = false
-  message.value = labels[entry.type] + ' saved.'
+  message.value = labels[entry.type] + ' saved · ' + statuses[entry.status] + '.'
   if (page.value) page.value = 0
   else load()
   try {
@@ -89,6 +128,9 @@ async function saved(entry: Entry) {
       for (const account of updated) {
         const balance = formatCurrency(account.balance, account.currency).replace(/^-/, '−')
         message.value += ' ' + account.name + ' balance ' + balance + '.'
+        if (account.projectedBalance && account.projectedBalance !== account.balance) {
+          message.value += ' Projected ' + formatCurrency(account.projectedBalance, account.currency) + '.'
+        }
       }
     }
   } catch {
@@ -123,14 +165,21 @@ async function saved(entry: Entry) {
               <span class="text-break">
                 <strong>{{ entry.title ?? labels[entry.type] }}</strong>
                 <small v-if="entry.title" class="d-block text-body-secondary">{{ labels[entry.type] }}</small>
+                <small class="d-block" :class="entry.overdue ? 'text-danger fw-semibold' : 'text-body-secondary'">
+                  {{ statuses[entry.status] }}{{ entry.overdue ? ' · Overdue' : '' }}
+                </small>
               </span>
             </span>
             <span class="category text-break">{{ entry.categoryName ?? '—' }}</span>
             <span class="account text-break">
               {{ entry.accountName }}<template v-if="entry.destinationAccountId"> → {{ entry.destinationAccountName }}</template>
             </span>
-            <time class="date" :datetime="entry.date">{{ formatBusinessDate(entry.date) }}</time>
-            <UiCurrencyAmount class="value text-end fw-semibold" :currency="entry.currency"
+            <span class="date">
+              <small v-if="!entry.date && entry.expectedDate" class="d-block">Expected</small>
+              {{ entry.date || entry.expectedDate ? formatBusinessDate((entry.date ?? entry.expectedDate)!) : '—' }}
+            </span>
+            <UiCurrencyAmount class="value text-end fw-semibold" :class="{ 'text-body-secondary': entry.status !== 'POSTED',
+                'text-decoration-line-through': entry.status === 'CANCELLED' }" :currency="entry.currency"
               :amount="entry.destinationAccountId ? entry.amount : entry.signedAmount" :signed="!entry.destinationAccountId" />
             <UiIcon :icon="ChevronRight" :size="16" class="arrow" />
           </button>
@@ -142,17 +191,20 @@ async function saved(entry: Entry) {
         <button class="btn btn-outline-primary" :disabled="page + 1 >= pageCount" @click="page++">Next</button>
       </nav>
     </div>
-    <TransactionDialog v-if="adding" @close="adding = false" @saved="saved" />
-    <UiDialog v-model="detailOpen" title="Transaction details">
+    <TransactionDialog v-if="adding" :existing="editing" @close="adding = false; editing = undefined" @saved="saved" />
+    <UiDialog :model-value="detailOpen" @update:model-value="!acting && (detailOpen = $event)" title="Transaction details">
       <UiErrorState v-if="detailFailed" title="Could not load this transaction" retryable @retry="show(selected!)" />
       <UiLoadingState v-else-if="!detail" message="Loading transaction…" />
       <div v-else :class="detail.type" class="text-break">
-        <p class="mb-1">{{ labels[detail.type] }} · Posted</p>
+        <p class="mb-1">{{ labels[detail.type] }} · {{ statuses[detail.status] }}{{ detail.overdue ? ' · Overdue' : '' }}</p>
+        <p v-if="outstanding" class="text-body-secondary">Included in projected balances only.</p>
+        <p v-if="detail.status === 'CANCELLED'">Excluded from actual and projected balances.</p>
         <h3 v-if="detail.title" class="h5">{{ detail.title }}</h3>
         <UiCurrencyAmount class="value h2 d-block mb-4" :currency="detail.currency"
           :amount="detail.destinationAccountId ? detail.amount : detail.signedAmount" :signed="!detail.destinationAccountId" />
         <dl class="mb-0">
-          <dt>Transaction date</dt><dd>{{ formatBusinessDate(detail.date) }}</dd>
+          <template v-if="detail.date"><dt>Transaction date</dt><dd>{{ formatBusinessDate(detail.date) }}</dd></template>
+          <template v-if="detail.expectedDate"><dt>Expected date</dt><dd>{{ formatBusinessDate(detail.expectedDate) }}</dd></template>
           <template v-if="detail.destinationSignedAmount">
             <dt>From</dt><dd>{{ detail.accountName }} · <UiCurrencyAmount :amount="detail.signedAmount" :currency="detail.currency" signed /></dd>
             <dt>To</dt><dd>{{ detail.destinationAccountName }} · <UiCurrencyAmount :amount="detail.destinationSignedAmount" :currency="detail.currency" signed /></dd>
@@ -165,6 +217,33 @@ async function saved(entry: Entry) {
           <template v-if="detail.notes"><dt>Notes</dt><dd class="notes">{{ detail.notes }}</dd></template>
           <dt>Recorded</dt><dd>{{ formatTimestamp(detail.createdAt, timezone) }}</dd>
         </dl>
+        <div v-if="outstanding" class="mt-3 pt-3 border-top">
+          <div v-if="!action" class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" @click="confirmAction('post')">Post transaction</button>
+            <button v-if="detail.status === 'UPCOMING'" class="btn btn-outline-primary"
+              @click="confirmAction('mark-pending')">Mark pending</button>
+            <button class="btn btn-outline-primary" @click="edit(detail)">Edit</button>
+            <button class="btn btn-outline-danger" @click="confirmAction('cancel')">Cancel transaction</button>
+          </div>
+          <form v-else @submit.prevent="applyAction">
+            <h3 class="h5">{{ actions[action] }}?</h3>
+            <label v-if="action === 'post'" class="mb-3">Actual transaction date
+              <input v-model="actualDate" type="date" class="form-control" :max="today()" :disabled="acting" required />
+              <small>Posting updates actual balances immediately.</small>
+            </label>
+            <p v-else-if="action === 'cancel'">This removes the amount from projections permanently. The record stays in history.</p>
+            <p v-else>Confirm that this transaction has started. It will stay in projected balances until posted or cancelled.</p>
+            <div v-if="actionError" role="alert" class="alert alert-danger">
+              {{ actionError }} <button type="button" class="btn btn-link" @click="show(detail.id)">Reload</button>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-outline-primary" :disabled="acting" @click="action = undefined">Back</button>
+              <button :class="action === 'cancel' ? 'btn btn-danger' : 'btn btn-primary'" :disabled="acting">
+                {{ acting ? 'Saving…' : actions[action] }}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </UiDialog>
   </section>

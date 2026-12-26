@@ -20,6 +20,7 @@ public interface AccountEffectRepository extends Repository<AccountEffect, Long>
     interface Position {
         Account getAccount();
         BigDecimal getBalance();
+        BigDecimal getProjectedBalance();
         BigDecimal getOpeningBalance();
         LocalDate getOpeningDate();
         long getOrdinaryCount();
@@ -28,6 +29,8 @@ public interface AccountEffectRepository extends Repository<AccountEffect, Long>
     String POSITIONS = """
             select a as account,
                 coalesce(sum(case when t.status = 'POSTED' then e.signedAmount else 0 end), 0) as balance,
+                coalesce(sum(case when t.status in ('POSTED', 'UPCOMING', 'PENDING')
+                    then e.signedAmount else 0 end), 0) as projectedBalance,
                 max(case when t.kind = 'OPENING_BALANCE' then e.signedAmount end) as openingBalance,
                 max(case when t.kind = 'OPENING_BALANCE' then t.transactionDate end) as openingDate,
                 count(case when t.kind <> 'OPENING_BALANCE' then 1 end) as ordinaryCount
@@ -73,9 +76,27 @@ public interface AccountEffectRepository extends Repository<AccountEffect, Long>
 
     @Query(value = """
             select e from AccountEffect e join fetch e.transaction t
-            where e.userId = :userId and e.account.id = :id order by t.transactionDate desc, t.id desc
-            """, countQuery = "select count(e) from AccountEffect e where e.userId = :userId and e.account.id = :id")
+            where e.userId = :userId and e.account.id = :id and t.status = 'POSTED' order by t.transactionDate desc, t.id desc
+            """, countQuery = "select count(e) from AccountEffect e where e.userId = :userId and e.account.id = :id and e.transaction.status = 'POSTED'")
     Page<AccountEffect> history(long userId, long id, Pageable page);
+
+    @Modifying
+    @Query("delete from AccountEffect e where e.userId = :userId and e.transaction.id = :id and e.transaction.status in ('PENDING', 'UPCOMING')")
+    void removeOutstandingEffects(long userId, long id);
+
+    interface Endpoints {
+        Long getSourceId();
+        Long getDestinationId();
+    }
+
+    // Read only IDs so account and category state is first loaded by the write guards.
+    @Query("""
+            select e.account.id as sourceId, d.account.id as destinationId from AccountEffect e
+            left join AccountEffect d on d.transaction = e.transaction and d.signedAmount > 0 and d.id <> e.id
+            where e.userId = :userId and e.transaction.id = :id
+              and (e.transaction.kind not in ('TRANSFER', 'CREDIT_CARD_REPAYMENT') or e.signedAmount < 0)
+            """)
+    Optional<Endpoints> endpoints(long userId, long id);
 
     interface Posting {
         AccountEffect getSource();
@@ -83,21 +104,21 @@ public interface AccountEffectRepository extends Repository<AccountEffect, Long>
     }
 
     // Only the debit represents a two-account event in the consolidated page.
-    String POSTED = """
+    String ACTIVITY = """
             select e as source, d as destination from AccountEffect e join fetch e.transaction t
             join fetch e.account left join fetch t.category
             left join AccountEffect d on d.transaction = t and d.signedAmount > 0 and d.id <> e.id
             left join fetch d.account
-            where e.userId = :userId and t.status = 'POSTED'
+            where e.userId = :userId
               and (t.kind not in ('TRANSFER', 'CREDIT_CARD_REPAYMENT') or e.signedAmount < 0)
             """;
 
-    @Query(value = POSTED + " order by t.transactionDate desc, t.id desc",
-            countQuery = "select count(t) from TransactionEvent t where t.userId = :userId and t.status = 'POSTED'")
-    Page<Posting> postedHistory(long userId, Pageable page);
+    @Query(value = ACTIVITY + " order by coalesce(t.transactionDate, t.expectedDate, cast(t.createdAt as LocalDate)) desc, t.id desc",
+            countQuery = "select count(t) from TransactionEvent t where t.userId = :userId")
+    Page<Posting> activity(long userId, Pageable page);
 
-    @Query(POSTED + " and t.id = :id")
-    Optional<Posting> postedDetail(long userId, long id);
+    @Query(ACTIVITY + " and t.id = :id")
+    Optional<Posting> detail(long userId, long id);
 
     Optional<AccountEffect> findByUserIdAndId(Long userId, Long id);
 

@@ -1,6 +1,7 @@
 package com.personalfinance.pojo.request;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -16,7 +17,10 @@ public record CreateTransactionRequest(
         @NotNull @Positive Long accountId,
         @Positive Long categoryId,
         @Positive Long destinationAccountId,
-        @NotNull @Pattern(regexp = "[0-9]{4}-[0-9]{2}-[0-9]{2}") String date,
+        @Pattern(regexp = "[0-9]{4}-[0-9]{2}-[0-9]{2}") String date,
+        @Pattern(regexp = "[0-9]{4}-[0-9]{2}-[0-9]{2}") String expectedDate,
+        @Pattern(regexp = "UPCOMING|PENDING|POSTED") String status,
+        @Min(0) Long version,
         @Size(max = 1000) @Pattern(regexp = "[^\\p{Cc}&&[^\\r\\n\\t]]*") String notes) {
 
     @JsonAnySetter
