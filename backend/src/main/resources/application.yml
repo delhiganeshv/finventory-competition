@@ -2,6 +2,10 @@ spring:
   application:
     name: finventory
   datasource:
+    hikari:
+      data-source-properties:
+        # Keep rejected row values and duplicate key data out of JDBC exception logs.
+        logServerErrorDetail: false
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}
