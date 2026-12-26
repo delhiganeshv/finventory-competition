@@ -81,8 +81,12 @@ public interface AccountEffectRepository extends Repository<AccountEffect, Long>
     Page<AccountEffect> history(long userId, long id, Pageable page);
 
     @Modifying
-    @Query("delete from AccountEffect e where e.userId = :userId and e.transaction.id = :id and e.transaction.status in ('PENDING', 'UPCOMING')")
-    void removeOutstandingEffects(long userId, long id);
+    @Query("""
+            delete from AccountEffect e where e.userId = :userId and e.transaction.id = :id
+              and e.transaction.status in ('PENDING', 'UPCOMING', 'POSTED')
+              and e.transaction.kind <> 'OPENING_BALANCE'
+            """)
+    int removeEditableEffects(long userId, long id);
 
     interface Endpoints {
         Long getSourceId();

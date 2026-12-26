@@ -33,7 +33,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
+import java.util.HashMap;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.UUID;
 
 import static com.personalfinance.pojo.response.AccountResponse.decimal;
@@ -137,23 +140,30 @@ public class TransactionService {
     }
 
     private Selection validate(long userId, Draft draft, LocalDate today) {
-        long sourceId = draft.sourceId();
-        Long destinationId = draft.destinationId();
-        boolean transfer = destinationId != null;
-        // Opposite transfers must acquire the same pair of locks in the same order.
-        var first = accounts.lockActive(transfer ? Math.min(sourceId, destinationId) : sourceId);
-        Account account = first;
-        Account destination = null;
-        if (transfer) {
-            var second = accounts.lockActive(Math.max(sourceId, destinationId));
-            account = sourceId < destinationId ? first : second;
-            destination = sourceId < destinationId ? second : first;
-            validatePair(draft.kind(), account, destination);
-            validateOpening(userId, destinationId, draft);
+        return validate(userId, draft, today, null);
+    }
+
+    private Selection validate(long userId, Draft draft, LocalDate today, AccountEffectRepository.Endpoints previous) {
+        // Lock the union in ID order, including accounts losing their last ordinary effect.
+        var ids = new TreeSet<Long>();
+        ids.add(draft.sourceId());
+        if (draft.destinationId() != null) ids.add(draft.destinationId());
+        if (previous != null) {
+            ids.add(previous.getSourceId());
+            if (previous.getDestinationId() != null) ids.add(previous.getDestinationId());
         }
-        var category = transfer ? null : categories.lockActive(draft.categoryId(), CategoryType.valueOf(draft.kind().name()));
+        var locked = new HashMap<Long, Account>();
+        for (long id : ids) locked.put(id, accounts.lockActive(id));
+        var account = locked.get(draft.sourceId());
+        var destination = locked.get(draft.destinationId());
+        if (destination != null) {
+            validatePair(draft.kind(), account, destination);
+            validateOpening(userId, draft.destinationId(), draft);
+        }
+        var category = destination != null ? null
+                : categories.lockActive(draft.categoryId(), CategoryType.valueOf(draft.kind().name()));
         validatePrecision(draft.amount(), account.getCurrency());
-        validateOpening(userId, sourceId, draft);
+        validateOpening(userId, draft.sourceId(), draft);
         if (draft.date() != null && draft.date().isAfter(today)) throw new InvalidFieldException("date");
         return new Selection(account, destination, category);
     }
@@ -168,14 +178,14 @@ public class TransactionService {
     }
 
     private static void revise(TransactionEvent event, Draft draft, Selection selection) {
-        event.revise(draft.kind(), draft.amount(), selection.source().getCurrency(), selection.category(),
-                draft.expectedDate(), draft.title(), draft.notes().isEmpty() ? null : draft.notes());
+        event.revise(draft.amount(), selection.source().getCurrency(), selection.category(),
+                draft.date(), draft.expectedDate(), draft.title(), draft.notes().isEmpty() ? null : draft.notes());
     }
 
     private TransactionEvent lock(long id, Long version) {
         var event = events.lockOwned(owner.id(), id).orElseThrow(ResourceNotFoundException::new);
         if (version == null) throw new InvalidFieldException("version");
-        if (!event.getStatus().outstanding() || version != event.getVersion()) throw new BusinessConflictException();
+        if (version != event.getVersion()) throw new BusinessConflictException();
         return event;
     }
 
@@ -183,19 +193,30 @@ public class TransactionService {
     public TransactionResponse edit(long id, CreateTransactionRequest request) {
         var event = lock(id, request.version());
         if (request.status() != null) throw new InvalidFieldException("status");
+        if (!event.editable()) throw new BusinessConflictException();
+        if (!event.getKind().name().equals(request.type())) throw new InvalidFieldException("type");
         var draft = draft(request, event.getStatus());
-        var today = today(event.getUserId());
-        var selection = validate(event.getUserId(), draft, today);
-        effects.removeOutstandingEffects(event.getUserId(), id);
+        long userId = event.getUserId();
+        var today = today(userId);
+        var previous = effects.endpoints(userId, id).orElseThrow(BusinessConflictException::new);
+        var selection = validate(userId, draft, today, previous);
+        boolean replace = draft.amount().compareTo(event.getAmount()) != 0
+                || draft.sourceId() != previous.getSourceId()
+                || !Objects.equals(draft.destinationId(), previous.getDestinationId());
         revise(event, draft, selection);
         entityManager.flush();
+        if (!replace) return detail(userId, id);
+
+        // Positions are sums of signed effects. Readers see the old or new set at commit.
+        int removed = effects.removeEditableEffects(userId, id);
+        if (removed != (previous.getDestinationId() == null ? 1 : 2)) throw new BusinessConflictException();
         return saveEffects(event, selection, today);
     }
 
     @Transactional
     public TransactionResponse transition(long id, TransactionActionRequest request, TransactionStatus next) {
         var event = lock(id, request.version());
-        if (!event.getStatus().allows(next)) throw new BusinessConflictException();
+        if (!event.getStatus().outstanding() || !event.getStatus().allows(next)) throw new BusinessConflictException();
         long userId = event.getUserId();
         LocalDate actual = null;
         if (next == TransactionStatus.POSTED) {

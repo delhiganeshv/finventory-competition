@@ -206,7 +206,7 @@ Dependencies: DECISION.FINANCIAL_MODEL, DECISION.CURRENCY, DECISION.PRIVACY
 <!-- SECTION: DECISION.M03 -->
 # M03 — Transfers, credit card repayments and transaction lifecycle
 
-Keywords: M03, M03-D01, M03-D02, M03-D03, M03-D04, M03-D05, lifecycle, transfer, repayment, overpayment
+Keywords: M03, M03-D01, M03-D02, M03-D03, M03-D04, M03-D05, M03-D06, editing, lifecycle, transfer, repayment, overpayment
 Dependencies: DECISION.M02, CORE.FINANCE
 
 The owner approved both decisions in the M03-T01 handoff. Issue #33 tracks implementation. See FEATURE.TRANSACTIONS.LOGIC for posting and history.
@@ -218,8 +218,9 @@ Both kinds preserve the signed position and ordinary cash flow. Conversion, spli
 The owner approved M03-D03 through M03-D05 for M03-T02 (issue #35).
 
 - M03-D03 permits creation as UPCOMING, PENDING or POSTED. UPCOMING can become PENDING, POSTED or CANCELLED. PENDING can become POSTED or CANCELLED. POSTED to VOIDED is reserved for M03-T04. CANCELLED and VOIDED are terminal. Keep history and preserve status on later posted edits. Refunds will be separate linked events.
-- M03-D04 distinguishes plans from initiated activity. Only the former require an expected date and can become overdue. Both contribute once to projections and remain editable until posting or cancellation.
+- M03-D04 distinguishes plans from initiated activity. Only the former require an expected date and can become overdue. Both contribute once to projections and remain editable after posting under M03-D06. Cancellation ends editing.
 - M03-D05 requires an explicit actual date and fresh validation before atomic posting. Cancellation removes the projection and retains the entry. Competing actions must have a single winner.
+- M03-D06 (owner approved, issue #37) permits atomic edits of UPCOMING, PENDING and POSTED income, expenses, transfers and card repayments. Preserve identity, creation time, kind and state. Validate the final combined account effects and keep metadata-only changes on the event. Require the current version and roll back every change together on failure. Linked refund policy follows separately.
 
 <!-- END_SECTION: DECISION.M03 -->
 
