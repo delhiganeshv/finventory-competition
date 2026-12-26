@@ -1,0 +1,73 @@
+package com.personalfinance.controller;
+
+import com.personalfinance.exception.InvalidFieldException;
+import com.personalfinance.pojo.request.CreateTransactionRequest;
+import com.personalfinance.pojo.response.TransactionResponse;
+import com.personalfinance.service.TransactionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.ResponseEntity;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.bind.annotation.*;
+
+import java.net.URI;
+import java.util.Set;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/transactions")
+@ApiResponse(responseCode = "400", description = "Invalid input, key or pagination")
+@ApiResponse(responseCode = "401", description = "Sign-in required")
+@ApiResponse(responseCode = "403", description = "Missing or invalid CSRF token")
+@ApiResponse(responseCode = "404", description = "Resource unavailable to this owner")
+public class TransactionController {
+    private final TransactionService service;
+
+    public TransactionController(TransactionService service) {
+        this.service = service;
+    }
+
+    @PostMapping
+    @Operation(summary = "Post income or expense in account currency",
+            description = "Use a new UUID per operation. Retry an identical request with its original key.")
+    @ApiResponse(responseCode = "201", description = "Posted. Location points to the transaction.",
+            content = @Content(schema = @Schema(implementation = TransactionResponse.class)))
+    @ApiResponse(responseCode = "200", description = "Identical replay",
+            content = @Content(schema = @Schema(implementation = TransactionResponse.class)))
+    @ApiResponse(responseCode = "409", description = "Changed retry, archived resource or incompatible category")
+    public ResponseEntity<TransactionResponse> create(
+            @RequestHeader("Idempotency-Key") @Pattern(regexp = "[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}") String key,
+            @Valid @RequestBody CreateTransactionRequest request) {
+        var result = service.create(UUID.fromString(key), request);
+        if (result.replay()) return ResponseEntity.ok(result.transaction());
+        return ResponseEntity.created(URI.create("/api/v1/transactions/" + result.transaction().id()))
+                .body(result.transaction());
+    }
+
+    @GetMapping
+    @Operation(summary = "Posted history by descending business date then descending event ID")
+    public TransactionResponse.History list(
+            @RequestParam(defaultValue = "0") @Min(0) @Max(Integer.MAX_VALUE / 100) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> params) {
+        params.forEach((field, values) -> {
+            if (!Set.of("page", "size").contains(field) || values.size() != 1 || values.getFirst().isBlank()) {
+                throw new InvalidFieldException("query");
+            }
+        });
+        return service.history(PageRequest.of(page, size));
+    }
+
+    @GetMapping("/{id}")
+    public TransactionResponse get(@PathVariable long id) {
+        return service.get(id);
+    }
+}

@@ -31,12 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -105,12 +101,7 @@ public class AccountService {
         String normalized = String.join("|", request.name().strip(), request.type().name(), request.currency(),
                 request.icon(), color(request.color()), canonical(request.creditLimit()),
                 canonical(request.openingBalance()), request.openingDate().toString());
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(normalized.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException(impossible);
-        }
+        return RequestFingerprint.digest(normalized);
     }
 
     private static String canonical(String value) {

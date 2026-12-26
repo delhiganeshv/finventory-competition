@@ -97,6 +97,17 @@ public class TransactionEvent {
         MonetaryAmount.validate(amount, currency);
     }
 
+    public TransactionEvent(Long userId, TransactionKind kind, TransactionStatus status, BigDecimal amount,
+                            String currency, LocalDate transactionDate, Category category,
+                            UUID operationId, String requestFingerprint, String title, String notes) {
+        this(userId, kind, status, amount, currency, transactionDate, category, operationId, requestFingerprint);
+        this.title = title;
+        this.notes = notes;
+    }
+
+    public String getTitle() { return title; }
+    public String getNotes() { return notes; }
+
     public void correctOpening(BigDecimal magnitude, LocalDate date) {
         if (kind != TransactionKind.OPENING_BALANCE || status != TransactionStatus.POSTED) {
             throw new IllegalStateException("Expected a posted opening");

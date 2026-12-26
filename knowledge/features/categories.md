@@ -12,5 +12,5 @@ Create income or expense roots and direct subcategories. Names are stripped, lim
 
 Archive children before their parent. Restore the parent first or move an archived child to an eligible location before restoration. Archival preserves metadata, identifiers and existing transaction links. The protected Categories destination in the desktop sidebar and mobile More group provides expense and income lists, grouped children, forms, archive confirmation and an archived view with restore. The client reads all pages before grouping and presenting parent choices.
 
-M02-T04 will allow direct classification by an active root or child. Reassignment changes the current classification of historical records. Future budgets and reports must use current names and hierarchy, counting direct parent transactions and each child's transactions exactly once. Reordering, historical versions, bulk actions and merging remain outside M02-T03.
+M02-T04 allows direct classification by an active root or child. Reassignment changes the current classification of historical records. Future budgets and reports must use current names and hierarchy, counting direct parent transactions and each child's transactions exactly once. Reordering, historical versions, bulk actions and merging remain outside M02-T03.
 <!-- END_SECTION: FEATURE.CATEGORIES.OVERVIEW -->

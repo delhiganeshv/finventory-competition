@@ -44,9 +44,9 @@ export function positionLabel(account: Account) {
 }
 
 export const accounts = {
-  list: (archived: boolean, page: number) =>
-    apiRequest<Overview>(`/accounts?archived=${archived}&page=${page}&size=12`, { cache: 'no-store' }),
-  get: (id: string) => apiRequest<Account>(`/accounts/${id}`, { cache: 'no-store' }),
+  list: (archived: boolean, page: number, signal?: AbortSignal) =>
+    apiRequest<Overview>(`/accounts?archived=${archived}&page=${page}&size=12`, { cache: 'no-store', signal }),
+  get: (id: string, signal?: AbortSignal) => apiRequest<Account>(`/accounts/${id}`, { cache: 'no-store', signal }),
   history: (id: number, page: number) =>
     apiRequest<History>(`/accounts/${id}/transactions?page=${page}&size=10`, { cache: 'no-store' }),
   create: (json: Pick<Account, 'name' | 'type' | 'currency' | 'icon' | 'color' | 'creditLimit' | 'openingBalance' | 'openingDate'>,

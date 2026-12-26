@@ -8,6 +8,7 @@ import { usePreferencesStore } from '../stores/preferences'
 import PreferencesView from '../features/settings/PreferencesView.vue'
 import DashboardView from '../features/dashboard/DashboardView.vue'
 import CategoriesView from '../features/categories/CategoriesView.vue'
+import TransactionsView from '../features/transactions/TransactionsView.vue'
 import AccountsView from '../features/accounts/AccountsView.vue'
 import NotFoundView from '../layouts/NotFoundView.vue'
 
@@ -34,6 +35,7 @@ export function createAppRouter(pinia: Pinia, history: RouterHistory = createWeb
       ] },
       { path: '/', component: AppLayout, meta: { requiresAuth: true }, children: [
         { path: '', name: 'dashboard', component: DashboardView, meta: { title: 'Dashboard' } },
+        { path: 'transactions', name: 'transactions', component: TransactionsView, meta: { title: 'Transactions' } },
         { path: 'accounts/:id(\\d+)?', name: 'accounts', component: AccountsView, meta: { title: 'Accounts' } },
         { path: 'categories', name: 'categories', component: CategoriesView, meta: { title: 'Categories' } },
         { path: 'settings', name: 'settings', component: PreferencesView, meta: { title: 'Settings' } },

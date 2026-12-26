@@ -1,0 +1,25 @@
+package com.personalfinance.pojo.request;
+
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import tools.jackson.databind.annotation.JsonDeserialize;
+
+public record CreateTransactionRequest(
+        @NotNull @Pattern(regexp = "INCOME|EXPENSE") String type,
+        @NotBlank @Size(max = 120) @Pattern(regexp = "[^\\p{Cc}]+") String title,
+        @NotNull @Pattern(regexp = "[0-9]{1,15}(\\.[0-9]{1,4})?")
+        @JsonDeserialize(using = DecimalStringDeserializer.class) String amount,
+        @NotNull @Positive Long accountId,
+        @NotNull @Positive Long categoryId,
+        @NotNull @Pattern(regexp = "[0-9]{4}-[0-9]{2}-[0-9]{2}") String date,
+        @Size(max = 1000) @Pattern(regexp = "[^\\p{Cc}&&[^\\r\\n\\t]]*") String notes) {
+
+    @JsonAnySetter
+    public void rejectUnknown(String field, Object value) {
+        throw new IllegalArgumentException("Unknown transaction property");
+    }
+}

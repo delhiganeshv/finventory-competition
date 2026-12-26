@@ -1,0 +1,241 @@
+package com.personalfinance;
+
+import com.personalfinance.service.UserIdentityService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(useMainMethod = SpringBootTest.UseMainMethod.ALWAYS)
+@AutoConfigureMockMvc
+@Testcontainers
+class TransactionManagementTest {
+    @Container
+    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17");
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("GOOGLE_CLIENT_ID", () -> UUID.randomUUID().toString());
+        registry.add("GOOGLE_CLIENT_SECRET", () -> UUID.randomUUID().toString());
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired UserIdentityService identities;
+
+    @Autowired TransactionTemplate transactions;
+    @Autowired JsonMapper json;
+
+    private static final String PATH = "/api/v1/transactions";
+    private final String subject = UUID.randomUUID().toString();
+    private final String other = UUID.randomUUID().toString();
+    private final UUID key = UUID.randomUUID();
+    private long owner;
+    private long account;
+    private long expense;
+    private long income;
+
+    @BeforeEach
+    void provision() throws Exception {
+        owner = identities.provision("local", subject, "Synthetic", null).getId();
+        identities.provision("local", other, "Other", null);
+        account = id(mvc.perform(post("/api/v1/accounts").with(user(subject)).with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID()).contentType("application/json").content("""
+                        {"name":"Travel","type":"CREDIT_CARD","currency":"USD","openingBalance":"-21.50",
+                         "openingDate":"2025-01-01"}
+                        """)).andExpect(status().isCreated()));
+        expense = category("EXPENSE", owner);
+        income = category("INCOME", owner);
+    }
+
+    private long category(String type, long userId) {
+        return jdbc.queryForObject("select min(id) from categories where user_id=? and type=?", Long.class, userId, type);
+    }
+
+    private String body(long category, String amount) {
+        return """
+                {"type":"%s","title":" Sample ","accountId":%d,"categoryId":%d,"date":"2025-01-01",
+                 "amount":"%s","notes":" Synthetic "}
+                """.formatted(category == income ? "INCOME" : "EXPENSE", account, category, amount);
+    }
+
+    private ResultActions postEntry(UUID operation, String body) throws Exception {
+        return mvc.perform(post(PATH).with(user(subject)).with(csrf()).header("Idempotency-Key", operation)
+                .contentType("application/json").content(body));
+    }
+
+    private long id(ResultActions result) throws Exception {
+        return json.readTree(result.andReturn().getResponse().getContentAsString()).get("id").asLong();
+    }
+
+    @Test
+    void postsBothSignsAndPagesByDateThenId() throws Exception {
+        long first = id(postEntry(key, body(income, "0.10")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.signedAmount").value("0.1")).andExpect(jsonPath("$.status").value("POSTED")));
+        long child = id(mvc.perform(post("/api/v1/categories").with(user(subject)).with(csrf())
+                .contentType("application/json").content("""
+                        {"name":"Lunch","type":"EXPENSE","parentId":%d}
+                        """.formatted(expense))).andExpect(status().isCreated()));
+        var result = postEntry(UUID.randomUUID(), body(child, "0.29")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amount").value("0.29")).andExpect(jsonPath("$.signedAmount").value("-0.29"))
+                .andExpect(jsonPath("$.categoryName").value("Lunch")).andExpect(jsonPath("$.accountName").value("Travel"))
+                .andExpect(jsonPath("$.currency").value("USD")).andExpect(jsonPath("$.notes").value("Synthetic"));
+        long last = id(result);
+        result.andExpect(header().string("Location", PATH + "/" + last));
+        mvc.perform(get("/api/v1/accounts/" + account).with(user(subject)))
+                .andExpect(jsonPath("$.balance").value("-21.69")).andExpect(jsonPath("$.canCorrectOpening").value(false));
+        mvc.perform(get("/api/v1/accounts/" + account + "/transactions").with(user(subject)))
+                .andExpect(jsonPath("$.items[0].kind").value("EXPENSE")).andExpect(jsonPath("$.totalElements").value(3));
+        mvc.perform(get(PATH + "?size=2").with(user(subject))).andExpect(jsonPath("$.items[0].id").value(last))
+                .andExpect(jsonPath("$.items[1].id").value(first)).andExpect(jsonPath("$.totalElements").value(3));
+        mvc.perform(get(PATH + "?size=2&page=1").with(user(subject)))
+                .andExpect(jsonPath("$.items[0].type").value("OPENING_BALANCE"))
+                .andExpect(jsonPath("$.items[0].signedAmount").value("-21.5"));
+        mvc.perform(get(PATH + "/" + last).with(user(subject))).andExpect(jsonPath("$.title").value("Sample"));
+        mvc.perform(get(PATH + "/" + last).with(user(other))).andExpect(status().isNotFound());
+        mvc.perform(get(PATH).with(user(other))).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void validatesInputsAndOwnershipBeforeWriting() throws Exception {
+        String valid = body(expense, "1.25");
+        for (String bad : List.of("0", "-1", "2.001", "1e3", ".1", "1000000000000000")) {
+            postEntry(key, body(expense, bad)).andExpect(status().isBadRequest());
+        }
+        for (String bad : List.of(valid.replace("\"EXPENSE\"", "1"), valid.replace(" Sample ", " "),
+                valid.replace("\"2025-01-01\"", "[2025,1,1]"), valid.replace("2025-01-01", "2025-02-29"),
+                valid.replace("Synthetic", "N".repeat(1001)), valid.replace("{", "{\"status\":\"POSTED\","),
+                valid.replace("{", "{\"userId\":1,"), valid.replace("Sample", "a".repeat(121)),
+                valid.replace("2025-01-01", "2024-12-31"), valid.replace("2025-01-01", "2999-01-01"),
+                valid.replace("EXPENSE", "OPENING_BALANCE"), valid.replace("\"1.25\"", "1.25"),
+                valid.replace("{", "{\"currency\":\"USD\","), valid.replace("{", "{\"signedAmount\":\"1\","))) {
+            postEntry(key, bad).andExpect(status().isBadRequest());
+        }
+        mvc.perform(post(PATH).with(user(subject)).with(csrf()).contentType("application/json").content(valid))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(PATH).with(user(subject)).header("Idempotency-Key", key)
+                .contentType("application/json").content(valid)).andExpect(status().isForbidden());
+        postEntry(key, valid.replace("EXPENSE", "INCOME")).andExpect(status().isConflict());
+        postEntry(key, body(category("EXPENSE", identities.provision("local", other, "Other", null).getId()), "1"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(PATH).with(user(other)).with(csrf()).header("Idempotency-Key", key)
+                .contentType("application/json").content(valid)).andExpect(status().isNotFound());
+        for (String query : List.of("size=101", "page=-1", "size=1&size=2", "sort=id")) {
+            mvc.perform(get(PATH + "?" + query).with(user(subject))).andExpect(status().isBadRequest());
+        }
+        postEntry(key, valid).andExpect(status().isCreated());
+    }
+
+    @Test
+    void appliesOwnerLocalCutoffAndCanonicalRetry() throws Exception {
+        for (String zone : List.of("Pacific/Kiritimati", "Pacific/Pago_Pago")) {
+            jdbc.update("update user_preferences set timezone=? where user_id=?", zone, owner);
+            var today = LocalDate.now(ZoneId.of(zone));
+            var operation = UUID.randomUUID();
+            String draft = body(expense, "2.30");
+            postEntry(operation, draft.replace("2025-01-01", today.plusDays(1).toString()))
+                    .andExpect(status().isBadRequest());
+            String valid = draft.replace("2025-01-01", today.toString());
+            long event = id(postEntry(operation, valid).andExpect(status().isCreated()));
+            postEntry(operation, valid.replace(" Sample ", "Sample").replace("2.30", "2.3"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(event));
+            postEntry(operation, valid.replace("2.30", "2.300")).andExpect(status().isBadRequest());
+            postEntry(operation, valid.replace("Synthetic", "New note")).andExpect(status().isConflict());
+        }
+    }
+
+    @Test
+    void concurrentDuplicatesAndArchivedReplaysKeepOneEffect() throws Exception {
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var ready = new CountDownLatch(2);
+            Callable<Integer> submit = () -> {
+                ready.countDown();
+                if (!ready.await(5, TimeUnit.SECONDS)) throw new AssertionError("Timed out");
+                return postEntry(key, body(expense, "1.20")).andReturn().getResponse().getStatus();
+            };
+            var calls = pool.invokeAll(List.of(submit, submit));
+            assertThat(List.of(calls.get(0).get(), calls.get(1).get())).containsExactlyInAnyOrder(200, 201);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from account_effects where user_id=?", Long.class, owner)).isEqualTo(2);
+        for (String path : List.of("/categories/" + expense, "/accounts/" + account)) {
+            mvc.perform(post("/api/v1" + path + "/archive").with(user(subject)).with(csrf())
+                    .contentType("application/json").content("{\"version\":0}")).andExpect(status().isOk());
+            postEntry(UUID.randomUUID(), body(expense, "1.2")).andExpect(status().isConflict());
+            postEntry(key, body(expense, "1.2")).andExpect(status().isOk());
+            postEntry(key, body(expense, "2")).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("BUSINESS_CONFLICT"));
+        }
+    }
+
+    @Test
+    void archiveWinningEitherLockPreventsPosting() throws Exception {
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            for (String table : List.of("categories", "accounts")) {
+                var started = new CountDownLatch(1);
+                var call = transactions.execute(status -> {
+                    jdbc.update("update " + table + " set archived=true where id=? and user_id=?",
+                            table.equals("accounts") ? account : expense, owner);
+                    var pending = pool.submit(() -> {
+                        started.countDown();
+                        return postEntry(key, body(expense, "4"));
+                    });
+                    try {
+                        assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+                        assertThatThrownBy(() -> pending.get(200, TimeUnit.MILLISECONDS))
+                                .isInstanceOf(java.util.concurrent.TimeoutException.class);
+                    } catch (InterruptedException interrupted) {
+                        throw new AssertionError(interrupted);
+                    }
+                    return pending;
+                });
+                call.get(5, TimeUnit.SECONDS).andExpect(status().isConflict());
+                jdbc.update("update " + table + " set archived=false where user_id=?", owner);
+            }
+        }
+        assertThat(jdbc.queryForObject("select count(*) from transaction_events where user_id=?", Long.class, owner)).isOne();
+        postEntry(key, body(expense, "4")).andExpect(status().isCreated());
+    }
+
+    @Test
+    void failedEffectRollsBackEventAndLeavesKeyRetryable() throws Exception {
+        jdbc.execute("alter table account_effects add constraint test_failure check (signed_amount <> -9)");
+        try {
+            postEntry(key, body(expense, "9")).andExpect(status().isInternalServerError());
+            assertThat(jdbc.queryForObject("select count(*) from transaction_events where user_id=?", Long.class, owner))
+                    .isOne();
+        } finally {
+            jdbc.execute("alter table account_effects drop constraint test_failure");
+        }
+        postEntry(key, body(expense, "9")).andExpect(status().isCreated());
+    }
+}
