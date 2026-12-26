@@ -13,15 +13,20 @@ import static com.personalfinance.pojo.response.AccountResponse.decimal;
 
 public record TransactionResponse(long id, TransactionKind type, TransactionStatus status, String title,
                                   String amount, String currency, String signedAmount, long accountId,
-                                  String accountName, Long categoryId, String categoryName, LocalDate date,
+                                  String accountName, Long destinationAccountId, String destinationAccountName,
+                                  String destinationSignedAmount, Long categoryId, String categoryName, LocalDate date,
                                   String notes, Instant createdAt, Instant updatedAt) {
-    public static TransactionResponse from(AccountEffect effect) {
+    public static TransactionResponse from(AccountEffect effect, AccountEffect destination) {
         var event = effect.getTransaction();
         var account = effect.getAccount();
         var category = event.getCategory();
         return new TransactionResponse(event.getId(), event.getKind(), event.getStatus(), event.getTitle(),
                 decimal(event.getAmount()), event.getCurrency(), decimal(effect.getSignedAmount()),
-                account.getId(), account.getName(), category == null ? null : category.getId(),
+                account.getId(), account.getName(),
+                destination == null ? null : destination.getAccount().getId(),
+                destination == null ? null : destination.getAccount().getName(),
+                destination == null ? null : decimal(destination.getSignedAmount()),
+                category == null ? null : category.getId(),
                 category == null ? null : category.getName(), event.getTransactionDate(), event.getNotes(),
                 event.getCreatedAt(), event.getUpdatedAt());
     }

@@ -87,7 +87,7 @@ class FinancialPersistenceTest {
 
     @Test
     void validatesFreshInstallAndUpgradesPopulatedV2() {
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("5");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("6");
         flyway.validate();
         var config = Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .schemas("financial_upgrade");
@@ -108,6 +108,7 @@ class FinancialPersistenceTest {
                 JOIN financial_upgrade.users ON id = user_id WHERE provider_subject = 'existing'
                 """, String.class)).isEqualTo("USD");
         assertThat(config.target("5").load().migrate().migrationsExecuted).isOne();
+        assertThat(config.target("6").load().migrate().migrationsExecuted).isOne();
         assertThat(upgrade.queryForObject("SELECT count(*) FROM financial_upgrade.categories WHERE parent_id IS NULL",
                 Long.class)).isEqualTo(16);
         long fresh = identities.provision("local", "runtime", "Synthetic", null).getId();
