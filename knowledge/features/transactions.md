@@ -19,7 +19,7 @@ P0 includes posted/upcoming income/expense, transfers, notes/tags, suggestions, 
 Keywords: transaction, ledger, posting, pending, transfer, refund, balance, deletion
 Dependencies: CORE.FINANCE, CORE.VALIDATION, CORE.DATES
 
-Status: planned under D2. A transaction event records kind, status, original amount and currency, business date and applicable fields such as title, category, notes, tags and optional links. One or more signed account effects retain the exact amount in the affected account currency and applied conversion. Transfers have two effects, potentially in different currencies.
+M02-T01 implements transaction events and signed account effects under D2 (ARCH.DATABASE). Events store kind, status, amount, currency, business date, optional title and notes, and the applicable category. Each signed effect records its account currency and exact amount. The schema supports multiple accounts per event. Transfers, conversion data, tags and optional links follow later modules.
 
 M02-D04: the server derives owner, account currency, posted status and signed effect. Never trust client-calculated effects. Require an active account and active category of the matching income/expense type, both owned by the authenticated user. Apply CORE.FINANCE precision and CORE.DATES date checks. Event amounts are non-negative. Income and expense amounts must be positive. Income increases the account position and expenses decrease it. For an opening, record the magnitude (including zero) on the event and the signed opening position on the effect.
 
@@ -27,5 +27,5 @@ Pending and scheduled entries appear in upcoming activity. Posting applies their
 
 Use separate cash-flow classifications for opening balances, transfers, investment principal, debt principal and goal allocations. A refund linked to its original expense where available is a reversing expense on the refund date, including partial refunds. An INR transfer of ₹2,000 between accounts changes each balance once and leaves income/expense unchanged.
 
-Planned API uses the transaction resource and explicit posting actions under ARCH.API. No entities, schema or endpoints have been implemented.
+M02-T01 validates the effect currency and signed amount against the event in the JPA model. Posting services and transaction endpoints under ARCH.API are planned.
 <!-- END_SECTION: FEATURE.TRANSACTIONS.LOGIC -->

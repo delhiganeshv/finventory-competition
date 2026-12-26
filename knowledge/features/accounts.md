@@ -4,7 +4,7 @@
 Keywords: accounts, bank, cash, wallet, credit card, investment account, archive, transfer
 Dependencies: CORE.FINANCE, CORE.VALIDATION
 
-Status: M02-D02 approved and planned. Account creation is optional during onboarding. Collect name, type (`BANK`, `CASH`, `WALLET`, `CREDIT_CARD` or `INVESTMENT`), currency, opening balance and opening date. Default to the reporting currency and a zero opening balance. Icon and color are optional, as is a credit limit for credit cards. Accounts are owner-scoped manual records. Collect only necessary display fields and warn against sensitive identifiers in free text per DECISION.PRIVACY.
+M02-T01 implements the account schema and position queries (ARCH.DATABASE). M02-D02 management workflows are planned. Account creation is optional during onboarding. Collect name, type (`BANK`, `CASH`, `WALLET`, `CREDIT_CARD` or `INVESTMENT`), currency, opening balance and opening date. Default to the reporting currency and a zero opening balance. Icon and color are optional, as is a credit limit for credit cards. Accounts are owner-scoped manual records. Collect only necessary display fields and warn against sensitive identifiers in free text per DECISION.PRIVACY.
 
 Create the account, opening event and signed effect in one transaction, even for a zero opening. Exclude openings from income and expenses. Derive balances per ARCH.DATABASE. Allow negative positions. Credit card debt is negative, purchases are expenses and repayments are transfers (M03). Track investment cash separately from holdings.
 
