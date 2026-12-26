@@ -39,6 +39,7 @@ public class TransactionController {
     @Operation(summary = "Post income or expense in account currency",
             description = "Use a new UUID per operation. Retry an identical request with its original key.")
     @ApiResponse(responseCode = "201", description = "Posted. Location points to the transaction.",
+            headers = @io.swagger.v3.oas.annotations.headers.Header(name = "Location", schema = @Schema(type = "string")),
             content = @Content(schema = @Schema(implementation = TransactionResponse.class)))
     @ApiResponse(responseCode = "200", description = "Identical replay",
             content = @Content(schema = @Schema(implementation = TransactionResponse.class)))
