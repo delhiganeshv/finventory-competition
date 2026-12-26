@@ -97,6 +97,15 @@ public class TransactionEvent {
         MonetaryAmount.validate(amount, currency);
     }
 
+    public void correctOpening(BigDecimal magnitude, LocalDate date) {
+        if (kind != TransactionKind.OPENING_BALANCE || status != TransactionStatus.POSTED) {
+            throw new IllegalStateException("Expected a posted opening");
+        }
+        MonetaryAmount.validate(magnitude, currency);
+        amount = magnitude;
+        transactionDate = date;
+    }
+
     public TransactionKind getKind() { return kind; }
     public TransactionStatus getStatus() { return status; }
     public BigDecimal getAmount() { return amount; }

@@ -7,6 +7,7 @@ import LoginView from '../features/auth/LoginView.vue'
 import { usePreferencesStore } from '../stores/preferences'
 import PreferencesView from '../features/settings/PreferencesView.vue'
 import DashboardView from '../features/dashboard/DashboardView.vue'
+import AccountsView from '../features/accounts/AccountsView.vue'
 import NotFoundView from '../layouts/NotFoundView.vue'
 
 export function sessionRedirect(route: RouteLocationNormalized, auth: ReturnType<typeof useAuthStore>,
@@ -32,6 +33,7 @@ export function createAppRouter(pinia: Pinia, history: RouterHistory = createWeb
       ] },
       { path: '/', component: AppLayout, meta: { requiresAuth: true }, children: [
         { path: '', name: 'dashboard', component: DashboardView, meta: { title: 'Dashboard' } },
+        { path: 'accounts/:id(\\d+)?', name: 'accounts', component: AccountsView, meta: { title: 'Accounts' } },
         { path: 'settings', name: 'settings', component: PreferencesView, meta: { title: 'Settings' } },
         { path: 'dashboard', redirect: { name: 'dashboard' } },
         { path: ':pathMatch(.*)*', name: 'not-found', component: NotFoundView, meta: { title: 'Page not found' } },

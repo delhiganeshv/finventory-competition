@@ -3,11 +3,11 @@ package com.personalfinance.model;
 import java.math.BigDecimal;
 import java.util.Currency;
 
-final class MonetaryAmount {
+public final class MonetaryAmount {
     private MonetaryAmount() {
     }
 
-    static void validate(BigDecimal amount, String currency) {
+    public static void validate(BigDecimal amount, String currency) {
         int digits = Currency.getInstance(currency).getDefaultFractionDigits();
         if (digits < 0) {
             throw new IllegalArgumentException("Currency has no monetary units");

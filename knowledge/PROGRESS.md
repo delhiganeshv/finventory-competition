@@ -31,9 +31,11 @@ Chromium checks at 390, 768 and 1440 CSS pixels covered sign-in, onboarding, Das
 
 M01-T07 merged in PR #18 (`134533c`). M01-T01 through M01-T07 are complete. The owner approved M02-D01 through M02-D06 (DECISION.M02) and the task sequence in PROGRESS.ORDER. The M02 handoff merged in PR #20 (`455b1f0`).
 
-M02-T01 (issue #21, `feature/m02-t01-financial-persistence`): V3 and V4, JPA mappings, repositories and posted balances implemented for owner review. See ARCH.DATABASE and TASK-015 in the external evidence pack. M02-T02 through M02-T05 remain planned.
+M02-T01 (issue #21) merged in PR #22 at ae3c06a. V3 and V4, JPA mappings and posted positions are available on main.
 
-Open M02 contracts include the product currency list and input policy within CORE.FINANCE storage limits, API paths, payloads and history sort fields, and retry details (key scope across operations, fingerprint normalization and replay status). Clarify how the mandatory opening event affects type/currency changes and how to correct an opening date that would invalidate existing history. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
+M02-T02 (issue #23, feature/m02-t02-account-management) implements account management, posted openings, per-currency positions, account history and archive/restore for owner review. See FEATURE.ACCOUNTS.OVERVIEW, ARCH.API and TASK-016 in the external evidence pack. Verification uses synthetic fixtures. M02-T03 through M02-T05 remain planned.
+
+Future modules still need general transaction contracts and history filters, currency conversion and precision policy for exchange rates. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->
@@ -57,7 +59,7 @@ Protect Day 7 for release preparation. If constrained, complete and verify P0 be
 
 ## M02 implementation sequence
 
-M02-T01 is implemented for review under DECISION.M02. Four tasks remain planned. Verify each task before advancing. Apply DESIGN.REVIEW throughout the UI work.
+M02-T01 merged. M02-T02 is implemented for review under DECISION.M02. Three tasks remain planned. Verify each task before advancing. Apply DESIGN.REVIEW throughout the UI work.
 
 | Task | Scope | Verification focus |
 | --- | --- | --- |

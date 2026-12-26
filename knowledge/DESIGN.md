@@ -138,7 +138,9 @@ The owner supplied the reviewed Stitch export in M01-T04. Its unchanged Markdown
 
 The master prompt remains unchanged. Apply approved P0/P1 priorities, web-first scope, voiding semantics, localization, privacy and backup policies. Sensitive account/card/folio identifiers and deferred Google Drive/biometric locking are excluded from implementation. Reference values are synthetic; implement real conditional states and feature rules in the corresponding modules.
 
-M02-D06 (approved, planned): reuse the reviewed desktop and mobile Accounts, Transactions and Add/Edit Transaction references. Derive supporting screens from these patterns. Use the responsive shell, shared components and Bootstrap radii. Enable navigation and actions only as their workflows ship, including editing in M03.
+M02-T02 adapts the reviewed Accounts list, signed positions and history to the protected Vue shell, using the shared dialog for supporting actions. The desktop panel becomes a dedicated detail view below 1200px. Captures use synthetic data in TASK-016 of the external evidence pack.
+
+M02-D06 (remaining screens): reuse the reviewed desktop and mobile Accounts, Transactions and Add/Edit Transaction references. Derive supporting screens from these patterns. Use the responsive shell, shared components and Bootstrap radii. Enable navigation and actions only as their workflows ship, including editing in M03.
 
 Verify accessible loading, empty, validation, error and retry states at 390, 768 and 1440 CSS pixels in light, dark and system modes. Check currency grouping per CORE.FINANCE. Apply DECISION.PRIVACY to forms, captures and evidence. Use synthetic data for demos and verification.
 <!-- END_SECTION: DESIGN.REVIEW -->
