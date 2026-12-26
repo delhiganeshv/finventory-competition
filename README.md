@@ -1,155 +1,179 @@
 # Finventory
 
-Finventory is a cross-platform personal finance application for a hobby competition. The project has a layered Spring Boot backend and shared Vue frontend in a single repository. Stage 3 decisions and the seven-day roadmap are approved. Business features remain unimplemented; see knowledge/PROGRESS.md for the next milestones.
+Finventory is a personal finance web app for tracking accounts and organizing income and expenses. Try the [local demo](#local-development-setup) with two independent profiles.
 
-## Monorepo
+## Feature highlights
 
-```text
-backend/     Spring Boot (com.personalfinance)
-frontend/    Vue 3, TypeScript, Vite, Bootstrap 5 and SCSS
-knowledge/   Project specifications and sectioned knowledge
-scripts/     Standard-library context tooling and tests
-```
+1. **Personalize the app.** Sign in, complete onboarding and save reporting currency and appearance preferences.
+2. **Manage accounts.** Set opening balances, view balances by currency, and archive or restore accounts.
+3. **Organize categories.** Start with default income and expense categories, add subcategories and restore archived entries.
+4. **Try a second profile.** Switch demo users to see separate accounts, categories and settings.
 
-Backend and frontend are independently buildable. Add technical layers, feature directories and native-platform integration incrementally according to [ARCHITECTURE.md](knowledge/ARCHITECTURE.md).
+**Planned for M02** — Income and expense entry, transaction history and balance verification.
 
-## Project knowledge
+## Technology stack
 
-Standard Markdown documents in `knowledge/` hold the project scope, architecture, business rules, design references, significant decisions, module requirements and progress. [AGENTS.md](AGENTS.md) describes the shared agent workflow. Section identifiers are stable and can be used by any developer or AI coding agent.
-
-| Document | Contents |
+| Component | Tools |
 | --- | --- |
-| [PROJECT.md](knowledge/PROJECT.md) | Objectives, stack, constraints and release scope |
-| [ARCHITECTURE.md](knowledge/ARCHITECTURE.md) | Architecture, folder structure, integrations and setup |
-| [BUSINESS_RULES.md](knowledge/BUSINESS_RULES.md) | Shared financial and integrity rules |
-| [DESIGN.md](knowledge/DESIGN.md) | Theme, navigation, screens and Google Stitch master prompt |
-| [DECISIONS.md](knowledge/DECISIONS.md) | Decision register, including outstanding approvals |
-| [PROGRESS.md](knowledge/PROGRESS.md) | Status, implementation order and acceptance gates |
-| [WORKFLOW.md](knowledge/WORKFLOW.md) | GitHub Flow, issues, PRs, CI and branch protection |
-| [features/](knowledge/features/) | Module-specific requirements and rules |
+| Backend | Java 21, Spring Boot, Spring Security, Spring Data JPA |
+| Database | PostgreSQL 17, Flyway, Docker Compose |
+| Frontend | Vue 3, TypeScript, Pinia, Vite, Bootstrap 5, SCSS |
+| Tests | JUnit, Testcontainers, Vitest |
 
-## GitHub development workflow
+## Prerequisites
 
-The central repository for this scaffold is [finventory-competition](https://github.com/delhiganeshv/finventory-competition). Fetch current `origin/main` and work on a task-specific branch. Verify the affected functionality, commit with Conventional Commits and prepare a pull request using the [PR template](.github/pull_request_template.md). The [CI workflow](.github/workflows/ci.yml) checks the backend, frontend and knowledge base on pull requests. Owner approval is required before merging, even after checks pass.
+Use Git, JDK 21, Node.js 24 with npm, and Docker with Compose v2 with `--wait` support. The wrapper supplies Maven. Python 3.9+ is optional for knowledge checks.
 
-The repository is public following explicit owner approval. Consult [WORKFLOW.PROTECTION](knowledge/WORKFLOW.md#main-branch-protection-and-repository-policy) for the required protection settings and verify enforcement in GitHub before merging. Competition evidence is maintained in the external evidence pack rather than in the application repository.
+## Local development setup
 
-## Selective context retrieval
+1. **Clone the repository** in terminal A.
 
-The standard-library Python 3.9+ utility at `scripts/context.py` reads Markdown directly from the knowledge directory. Run these commands from the project root, or provide the script's absolute path when running from another working directory.
+   ```sh
+   git clone https://github.com/delhiganeshv/finventory-competition.git
+   cd finventory-competition
+   ```
 
-```bash
-python scripts/context.py --help
-python scripts/context.py list
-python scripts/context.py search "budget"
-python scripts/context.py get FEATURE.TRANSACTIONS.LOGIC
-python scripts/context.py get CORE.FINANCE FEATURE.BUDGETS.LOGIC
-python scripts/context.py get FEATURE.BUDGETS.LOGIC --deps
-python scripts/context.py validate
-```
+2. **Start Docker and check your tools.** In PowerShell, use `npm.cmd` if script execution is restricted.
 
-List/search return identifiers, titles and source paths. Search matches identifiers, titles and keywords case-insensitively. Get returns only the requested sections, with source locations. `--deps` explicitly traverses dependencies, preserving requested and declared order and returning each section once, even if a cycle exists. Validation reports invalid markers, duplicate IDs, unresolved dependencies and cycles. Errors return a nonzero exit status.
+   ```sh
+   javac -version
+   node -v
+   npm -v
+   docker compose version
+   ```
 
-Representative tasks
+3. **Configure local sign-in and PostgreSQL.** Create the Git-ignored file `backend/.env.dev-auth.properties`. Replace the placeholders with two different random alphanumeric passwords. These demo accounts work only in `dev`.
 
-```bash
-python scripts/context.py get FEATURE.TRANSACTIONS.OVERVIEW FEATURE.TRANSACTIONS.LOGIC
-python scripts/context.py get FEATURE.BUDGETS.LOGIC --deps
-python scripts/context.py get FEATURE.INVESTMENTS.CALCULATIONS
-python scripts/context.py get DESIGN.THEME
-```
+   ```properties
+   FINVENTORY_DEV_DEMO_ONE_PASSWORD=<first-local-password>
+   FINVENTORY_DEV_DEMO_TWO_PASSWORD=<second-local-password>
+   ```
 
-## Maintaining knowledge
+   In terminal A, set the [database variables](.env.example) for Compose and Spring Boot. Enter the same password each time you reuse the volume.
 
-Use an opening `<!-- SECTION: IDENTIFIER -->` and matching `<!-- END_SECTION: IDENTIFIER -->` around each standalone Markdown section. Start with a heading and comma-separated `Keywords:` metadata. Optional `Dependencies:` contains comma-separated section IDs. Keep IDs globally unique and stable, with no nesting. Update relevant sections when behavior changes, and validate afterward. The tool reads current files on each run and has no search index or agent-specific memory.
+   **Windows PowerShell**
 
-Run the automated tests
+   ```powershell
+   $env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://127.0.0.1:5432/finventory'
+   $env:SPRING_DATASOURCE_USERNAME = 'finventory'
+   $password = Read-Host 'Local database password' -AsSecureString
+   $env:SPRING_DATASOURCE_PASSWORD = [System.Net.NetworkCredential]::new('', $password).Password
+   ```
 
-```bash
-python -B -m unittest discover -s scripts/tests -v
-```
+   **macOS/Linux (Bash)**
 
-## Build and run locally
+   ```bash
+   export SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/finventory
+   export SPRING_DATASOURCE_USERNAME=finventory
+   read -rsp 'Local database password: ' SPRING_DATASOURCE_PASSWORD
+   echo
+   export SPRING_DATASOURCE_PASSWORD
+   ```
 
-Use a JDK 21 or compatible newer JDK, Node.js 22.12+ and npm, and a running Docker Engine with Docker Compose. Python 3.9+ is needed for the knowledge utility. The Maven Wrapper supplies Maven and downloads dependencies on the first build.
+4. **Start PostgreSQL** from the repository root. Wait for the health check. If port 5432 is busy, set `POSTGRES_PORT` and change the JDBC URL to match before starting.
 
-### PostgreSQL and backend
+   ```sh
+   docker compose up -d --wait
+   docker compose ps
+   ```
 
-From the repository root, set local database variables in the terminal that will run Compose and Spring Boot. Choose a strong local password when prompted. These PowerShell commands keep the password out of command history.
+5. **Start Spring Boot** in terminal A. The backend applies Flyway migrations and listens on `127.0.0.1:8080`. Leave it running.
 
-```powershell
-$env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://127.0.0.1:5432/finventory'
-$env:SPRING_DATASOURCE_USERNAME = 'finventory'
-$password = Read-Host 'Local database password' -AsSecureString
-$env:SPRING_DATASOURCE_PASSWORD = [System.Net.NetworkCredential]::new('', $password).Password
-docker compose up -d --wait
-docker compose ps
-```
+   **Windows PowerShell**
 
-On Unix-like systems, use the following commands in Bash.
+   ```powershell
+   cd backend
+   .\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'
+   ```
 
-```bash
-export SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/finventory
-export SPRING_DATASOURCE_USERNAME=finventory
-read -rsp 'Local database password: ' SPRING_DATASOURCE_PASSWORD; echo
-export SPRING_DATASOURCE_PASSWORD
-docker compose up -d --wait
-docker compose ps
-```
+   **macOS/Linux**
 
-Compose runs PostgreSQL 17 alone, listening on `127.0.0.1:5432`, with a named data volume. If the host port is unavailable, set `POSTGRES_PORT` to an available port (for example, 55432) and update the port in `SPRING_DATASOURCE_URL` accordingly. Reuse the same credentials for an existing volume. PostgreSQL applies its initialization environment variables only when creating a new database directory.
+   ```sh
+   cd backend
+   sh ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+   ```
 
-Before starting the development backend for the first time, generate two distinct local passwords from the repository root. The file is ignored by Git and the command preserves an existing file.
+6. **Install frontend dependencies** from `package-lock.json` in terminal B at the repository root.
 
-```bash
-python -c "from pathlib import Path; import secrets; p=Path('backend/.env.dev-auth.properties'); p.exists() or p.write_text('FINVENTORY_DEV_DEMO_ONE_PASSWORD='+secrets.token_urlsafe(32)+'\nFINVENTORY_DEV_DEMO_TWO_PASSWORD='+secrets.token_urlsafe(32)+'\n', encoding='utf-8')"
-```
+   ```sh
+   cd frontend
+   npm ci
+   ```
 
-Backend (PowerShell)
+7. **Start Vite** in terminal B. It proxies API requests to Spring Boot.
 
-```powershell
-Set-Location backend
-.\mvnw.cmd clean verify
-.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'
-```
+   ```sh
+   npm run dev
+   ```
 
-On Unix-like systems, use `sh ./mvnw clean verify` and `sh ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` from `backend/`. The verification build uses Testcontainers to start a separate disposable PostgreSQL 17 instance and requires a running Docker daemon. It runs independently of the Compose database and uses its own credentials and random host port, including in GitHub CI.
+8. **Open [Finventory](http://127.0.0.1:5173/)** or the local URL Vite prints. Choose **Demo One** or **Demo Two**, enter the matching password from step 3 and complete first-time setup. Use synthetic data and keep banking credentials and identifiers private. [Swagger UI](http://127.0.0.1:8080/swagger-ui/index.html) is available in `dev`.
 
-For local API documentation, activate the `dev` Spring profile with `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` on Unix-like systems or `.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'` on Windows. Open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html), [OpenAPI JSON](http://127.0.0.1:8080/v3/api-docs) or [OpenAPI YAML](http://127.0.0.1:8080/v3/api-docs.yaml). The default configuration disables documentation and Swagger UI. The generated API definition will populate as business controllers are implemented.
+9. **Stop the services.** Press Ctrl+C in both terminals. In terminal A, return to the root with the database variables still set. The named volume retains your data.
 
-Spring Boot connects to PostgreSQL on startup, Flyway initializes its schema history and Hibernate validates the schema. Flyway applies `V1__create_users.sql` to create the identity table and `V2__create_user_preferences.sql` to create the preferences table and backfill preferences for existing identities. Additional versioned migrations will accompany financial modules.
+   ```sh
+   cd ..
+   docker compose down
+   ```
 
-To stop development, stop Spring Boot and Vite with Ctrl+C, then run `docker compose down` from the repository root with the same local environment variables. The volume survives shutdown and is reused by `docker compose up -d --wait`.
+## Dependencies and storage
 
-**Database reset deletes all local database data.** Stop the applications, back up any needed data, then run `docker compose down --volumes` followed by `docker compose up -d --wait`. Restart Spring Boot to reapply all available migrations to the new database.
+| Scope | Default location | Contents |
+| --- | --- | --- |
+| User | `~/.m2/wrapper/dists/` | Maven distribution downloaded by the wrapper |
+| User | Windows `%USERPROFILE%\.m2\repository`, macOS/Linux `~/.m2/repository` | Maven dependencies shared across projects, separate from system libraries |
+| Project | `frontend/node_modules/` | Local packages installed by `npm ci` |
+| Generated | `backend/target/` | Compiled classes, test results and packaged backend |
+| Generated | `frontend/dist/` | Production frontend build |
+| Docker | `postgres_data` in [compose.yaml](compose.yaml) | Persistent PostgreSQL data for this Compose project |
 
-For a future hosted PostgreSQL database such as Neon, set `SPRING_DATASOURCE_URL` to its provider-supplied JDBC URL (including TLS settings such as `sslmode=require`) and supply `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` via the deployment's environment or secret store. Use a database role with the privileges required by Flyway migrations. The same Spring configuration works without local Compose.
+## IDE setup and dependency troubleshooting
 
-Frontend (from the repository root in a separate terminal)
+Import [backend/pom.xml](backend/pom.xml) as a Maven project in your editor. Run npm commands separately in `frontend/`.
 
-```bash
-cd frontend
-npm ci
-npm run build
-npm run dev
-```
+**IntelliJ IDEA**
 
-The development backend runs at `http://127.0.0.1:8080`. Vite serves the frontend at `http://127.0.0.1:5173` and forwards API, OAuth and development API documentation paths to the backend. Open that frontend address to sign in and use the responsive application shell. Direct frontend navigation uses HTML5 history routing. Production packaging and history fallback configuration follow M07. Financial API routes and native-platform integration follow in their respective modules.
+1. Open the POM as a project or link it in the Maven tool window. Under **File → Project Structure**, select JDK 21 as the project SDK.
+2. In **Settings → Build Tools → Maven**, choose the Maven Wrapper for Maven home. Keep the default local repository or match `~/.m2/settings.xml` if you override it.
+3. Set **Importing → JDK for importer** and **Runner → JRE** to JDK 21. Choose **Reload All Maven Projects** in the Maven tool window.
 
-### Local authentication
+**VS Code**
 
-Use the explicitly activated `dev` profile and the two synthetic accounts `demo-one` and `demo-two`. The development profile loads their separate passwords from the ignored `backend/.env.dev-auth.properties` file or the corresponding environment variables. Missing or identical passwords prevent startup, and the backend stores only in-memory password hashes. The backend is loopback-bound. The frontend sign-in page discovers the active server profile through `/api/v1/auth/method`; select Demo One or Demo Two and enter the corresponding configured password. For an API-only check, run the following in PowerShell from the repository root against the running backend:
+Install the [Extension Pack for Java](https://marketplace.visualstudio.com/items?itemName=vscjava.vscode-java-pack) and open the repository root. Run **Java: Import Java projects in workspace** to import the backend. Use **Java: Configure Java Runtime** to check the project JDK and map Java 21 to your installed JDK if needed.
 
-```powershell
-$localAuth = Get-Content backend/.env.dev-auth.properties -Raw | ConvertFrom-StringData
-$base = 'http://127.0.0.1:8080/api/v1'
-$csrf = Invoke-RestMethod "$base/auth/csrf" -SessionVariable session
-Invoke-RestMethod "$base/auth/dev-login" -Method Post -WebSession $session -Headers @{$csrf.headerName=$csrf.token} -Body @{username='demo-one';password=$localAuth.FINVENTORY_DEV_DEMO_ONE_PASSWORD}
-Invoke-RestMethod "$base/users/me" -WebSession $session
-$csrf = Invoke-RestMethod "$base/auth/csrf" -WebSession $session
-Invoke-RestMethod "$base/auth/logout" -Method Post -WebSession $session -Headers @{$csrf.headerName=$csrf.token}
-```
+**Check outside the IDE**
 
-Fetch a new CSRF token after login and logout. Each account has a separate persistent user ID. Google credentials are unnecessary in `dev`. Outside `dev`, configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` externally, use HTTPS, and initiate login at `/oauth2/authorization/google`. The configured OAuth redirect URI is `{baseUrl}/login/oauth2/code/google`. Production uses secure session cookies and rejects local authentication. Actual Google credential creation and Sign-In/deployment checks are scheduled for M07.
+From `backend/`, check the active JDK and compile without starting PostgreSQL.
 
-Root `.env.example` documents configuration environment variables. Docker Compose can read an ignored root `.env` file. Spring Boot reads the separate ignored development authentication properties file in `dev`; export database and production Google variables to its process environment. Keep credentials local.
+| PowerShell | macOS/Linux |
+| --- | --- |
+| `.\mvnw.cmd -v` | `sh ./mvnw -v` |
+| `.\mvnw.cmd compile` | `sh ./mvnw compile` |
+
+If downloads fail, check connectivity, proxy and mirror settings in `~/.m2/settings.xml`. If compilation succeeds but imports stay red, match the IDE's JDK, Maven settings and repository to the shell, then reload the POM. Let Maven manage all JARs. Keep machine-specific paths and IDE settings local.
+
+## Tests and verification
+
+Run each row from the directory shown. Backend integration tests use Docker to start a disposable PostgreSQL instance independently of Compose.
+
+| Directory | Check | PowerShell | macOS/Linux |
+| --- | --- | --- | --- |
+| `backend/` | Compile, test and package | `.\mvnw.cmd clean verify` | `sh ./mvnw clean verify` |
+| `frontend/` | Unit tests | `npm.cmd test` | `npm test` |
+| `frontend/` | Type-check and build | `npm.cmd run build` | `npm run build` |
+| Root | Validate knowledge | `python scripts/context.py validate` | `python3 scripts/context.py validate` |
+| Root | Test knowledge tools | `python -B -m unittest discover -s scripts/tests -v` | `python3 -B -m unittest discover -s scripts/tests -v` |
+
+## Project structure and documentation
+
+| Path | Purpose |
+| --- | --- |
+| [backend/](backend/) | Spring Boot API, migrations and integration tests |
+| [frontend/](frontend/) | Vue application and frontend tests |
+| [knowledge/](knowledge/) | [Architecture](knowledge/ARCHITECTURE.md), [financial rules](knowledge/BUSINESS_RULES.md), [privacy](knowledge/DECISIONS.md#d10--data-privacy-and-minimization) and [feature specifications](knowledge/features/) |
+| [scripts/](scripts/) | Search and validate the knowledge base |
+
+From the root, use `python scripts/context.py list` to find section IDs and `python scripts/context.py get ARCH.LOCAL_DEVELOPMENT` for setup details. Contributors should follow the [GitHub workflow](knowledge/WORKFLOW.md) and [agent instructions](AGENTS.md).
+
+## Roadmap
+
+M01 is complete. [M02](knowledge/PROGRESS.md#m02-implementation-sequence) is in progress. See the [implementation roadmap](knowledge/PROGRESS.md#approved-seven-day-implementation-roadmap) for later milestones and the [demo checks](knowledge/PROGRESS.md#competition-demo-verification) for competition review.
