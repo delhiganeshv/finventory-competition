@@ -120,6 +120,9 @@ watch(() => route.fullPath, refresh, { immediate: true })
                   <small v-if="item.type === 'CREDIT_CARD'" class="d-block">{{ positionLabel(item) }}</small>
                   <UiCurrencyAmount class="h2 mb-0" :class="{ 'text-danger': item.balance.startsWith('-') }"
                     :amount="item.type === 'CREDIT_CARD' ? item.balance.replace(/^-/, '') : item.balance" :currency="item.currency" />
+                  <small v-if="item.projectedBalance && item.projectedBalance !== item.balance" class="d-block text-body-secondary">
+                    Projected position <UiCurrencyAmount :currency="item.currency" :amount="item.projectedBalance" signed />
+                  </small>
                 </span>
               </RouterLink>
             </div>

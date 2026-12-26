@@ -87,7 +87,7 @@ class FinancialPersistenceTest {
 
     @Test
     void validatesFreshInstallAndUpgradesPopulatedV2() {
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("6");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("7");
         flyway.validate();
         var config = Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .schemas("financial_upgrade");
@@ -109,13 +109,44 @@ class FinancialPersistenceTest {
                 """, String.class)).isEqualTo("USD");
         assertThat(config.target("5").load().migrate().migrationsExecuted).isOne();
         assertThat(config.target("6").load().migrate().migrationsExecuted).isOne();
+        upgrade.update("""
+                INSERT INTO financial_upgrade.accounts
+                    (user_id,name,type,currency,operation_id,request_fingerprint)
+                SELECT id,'Legacy','BANK','INR',gen_random_uuid(),'legacy' FROM financial_upgrade.users
+                """);
+        upgrade.update("""
+                WITH original AS (
+                    INSERT INTO financial_upgrade.transaction_events
+                        (user_id,kind,status,amount,currency,transaction_date,operation_id,request_fingerprint)
+                    SELECT user_id,'OPENING_BALANCE','POSTED',125,'INR','2025-01-01',gen_random_uuid(),'prior'
+                    FROM financial_upgrade.accounts RETURNING user_id,id
+                )
+                INSERT INTO financial_upgrade.account_effects(user_id,transaction_id,account_id,signed_amount,currency)
+                SELECT a.user_id,o.id,a.id,125,'INR' FROM original o JOIN financial_upgrade.accounts a USING(user_id)
+                """);
+        upgrade.update("""
+                INSERT INTO financial_upgrade.transaction_events
+                    (user_id,kind,status,amount,currency,transaction_date,category_id,operation_id,request_fingerprint)
+                SELECT user_id,'INCOME','SCHEDULED',50,'INR','2026-01-01',min(id),gen_random_uuid(),'plan'
+                FROM financial_upgrade.categories WHERE type='INCOME' GROUP BY user_id
+                """);
+        assertThat(config.target("7").load().migrate().migrationsExecuted).isOne();
+        assertThat(upgrade.queryForObject("""
+                SELECT count(*) FROM financial_upgrade.transaction_events
+                WHERE status='UPCOMING' AND expected_date='2026-01-01' AND transaction_date IS NULL
+                """, Long.class)).isOne();
+        assertThat(upgrade.queryForObject("""
+                SELECT sum(signed_amount) FROM financial_upgrade.account_effects e
+                JOIN financial_upgrade.transaction_events t ON t.id=e.transaction_id
+                WHERE t.status='POSTED' AND t.transaction_date='2025-01-01' AND t.expected_date IS NULL
+                """, BigDecimal.class)).isEqualByComparingTo("125");
         assertThat(upgrade.queryForObject("SELECT count(*) FROM financial_upgrade.categories WHERE parent_id IS NULL",
                 Long.class)).isEqualTo(16);
         long fresh = identities.provision("local", "runtime", "Synthetic", null).getId();
         var defaults = "SELECT type, name, icon, color, archived, version FROM ";
         assertThat(upgrade.queryForList(defaults + "financial_upgrade.categories ORDER BY type, name"))
                 .isEqualTo(jdbc.queryForList(defaults + "categories WHERE user_id=? ORDER BY type, name", fresh));
-        assertThat(upgrade.queryForObject("SELECT count(*) FROM financial_upgrade.account_effects", Long.class)).isZero();
+        assertThat(upgrade.queryForObject("SELECT count(*) FROM financial_upgrade.account_effects", Long.class)).isOne();
     }
 
     private Account account(Long user, String currency) {
@@ -124,8 +155,10 @@ class FinancialPersistenceTest {
 
     private TransactionEvent event(Account account, TransactionKind kind, TransactionStatus status,
                                    String amount, Category category) {
-        return events.save(new TransactionEvent(account.getUserId(), kind, status, new BigDecimal(amount),
-                account.getCurrency(), DATE, category, UUID.randomUUID(), "transaction"));
+        var event = new TransactionEvent(account.getUserId(), kind, status, new BigDecimal(amount),
+                account.getCurrency(), status.outstanding() ? null : DATE, category, UUID.randomUUID(), "transaction");
+        if (status.outstanding()) event.revise(kind, event.getAmount(), account.getCurrency(), category, DATE, "Plan", null);
+        return events.save(event);
     }
 
     private AccountEffect opening(Account account, String signed) {
@@ -187,11 +220,14 @@ class FinancialPersistenceTest {
         effects.save(new AccountEffect(income, cash, income.getAmount()));
         effects.save(new AccountEffect(expense, cash, expense.getAmount().negate()));
         for (var status : TransactionStatus.values()) {
-            if (status != POSTED) {
+            if (status != POSTED && status != TransactionStatus.CANCELLED) {
                 var excluded = event(cash, INCOME, status, "100", pay);
                 effects.save(new AccountEffect(excluded, cash, excluded.getAmount()));
             }
         }
+        var cancelled = event(cash, INCOME, TransactionStatus.PENDING, "100", pay);
+        cancelled.transition(TransactionStatus.CANCELLED, null);
+        effects.save(new AccountEffect(cancelled, cash, cancelled.getAmount()));
         debt.archive();
         em.flush();
         em.clear();

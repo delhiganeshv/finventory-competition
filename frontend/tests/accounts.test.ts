@@ -6,7 +6,7 @@ import { accounts, positionLabel, type Account } from '../src/features/accounts/
 import { usePreferencesStore } from '../src/stores/preferences'
 
 const example: Account = {
-  id: 4, name: 'Holiday', type: 'CREDIT_CARD', balance: '-20', creditLimit: '100', currency: 'USD',
+  id: 4, name: 'Holiday', type: 'CREDIT_CARD', balance: '-20', projectedBalance: '-20', creditLimit: '100', currency: 'USD',
   icon: null, color: null, archived: false, version: 3, openingBalance: '-20', openingDate: '2025-01-01',
   canCorrectOpening: true,
 }

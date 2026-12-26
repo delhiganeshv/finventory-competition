@@ -43,7 +43,9 @@ M02-T05 (issue #31, TASK-020) ran against the integration of PRs #22, #24, #26 a
 
 Local verification passed 54 Maven tests, 33 frontend tests, the type check and production build, 60 knowledge sections and 11 utility tests. Backend, frontend, knowledge and GitGuardian checks passed on the verification changes in PR #32. The owner approved PR #32 and GitHub merged it at 9d35c89, closing issue #31 and M02.
 
-M03-T01 (issue #33, TASK-021) implements M03-D01 and M03-D02 on feature/m03-t01-transfers-card-repayments for review. One atomic write posts paired effects. Consolidated history counts the event once and retries include the ordered pair. See DECISION.M03 and FEATURE.TRANSACTIONS.LOGIC. Pending activity, transaction edits, refunds, filters and dashboard aggregates are later work.
+M03-T01 (issue #33, TASK-021) merged in PR #34 at 2804772 and implements M03-D01 and M03-D02. One atomic write posts paired effects. Consolidated history counts the event once and retries include the ordered pair. See DECISION.M03 and FEATURE.TRANSACTIONS.LOGIC.
+
+M03-T02 (issue #35, TASK-022) implements M03-D03 through M03-D05 on feature/m03-t02-transaction-lifecycle for review. V7, transaction actions, unposted edits, overdue indicators and account projections are implemented. Posted edits, voiding, refunds, filtering and full aggregates remain later work.
 
 Future modules still need additional transaction types and advanced history filters, currency conversion and precision policy for exchange rates. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
@@ -82,6 +84,9 @@ M02-T01 through M02-T05 merged. See PROGRESS.CURRENT and DESIGN.REVIEW.
 ## M03 implementation sequence
 
 M03-T01 covers account transfers and card repayments. Verify that both effects reconcile, ordinary income and expenses stay unchanged, and each operation appears once per relevant history.
+
+M03-T02 follows M03-T01. Verify lifecycle transitions, distinct expected and actual dates, projections, atomic posting, cancellation and concurrent requests before posted edits.
+
 <!-- END_SECTION: PROGRESS.ORDER -->
 
 <!-- SECTION: PROGRESS.DEMO -->

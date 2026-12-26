@@ -235,3 +235,88 @@ it('shows the repayment once with direction and both signed effects in details',
   root.querySelector<HTMLButtonElement>('button.columns')!.click()
   await vi.waitFor(() => expect(root.querySelector('dialog')?.textContent).toMatch(/Bank.*-USD\s*40.*Card.*\+USD\s*40/s))
 })
+
+it('requires an upcoming date and accepts a pending expense without an actual date', async () => {
+  const create = vi.spyOn(transactions, 'create').mockRejectedValue(new Error('offline'))
+  await mount(TransactionDialog)
+  draft()
+  input('select[name=status]', 'UPCOMING')
+  await nextTick()
+  input('input[type=date]', '')
+  submit()
+  expect(create).not.toHaveBeenCalled()
+  input('input[type=date]', '2027-01-01')
+  submit()
+  await nextTick()
+  expect(create.mock.calls[0]![0]).toMatchObject({ status: 'UPCOMING', expectedDate: '2027-01-01' })
+  expect(create.mock.calls[0]![0]).not.toHaveProperty('date')
+  input('select[name=status]', 'PENDING')
+  await nextTick()
+  submit()
+  expect(create.mock.calls[1]![0]).toMatchObject({ status: 'PENDING', expectedDate: undefined })
+  expect(create.mock.calls[1]![1]).not.toBe(create.mock.calls[0]![1])
+})
+
+const planned = { id: 22, type: 'EXPENSE', status: 'UPCOMING', version: 3, accountId: 1,
+  accountName: 'Cash', categoryId: 7, categoryName: 'Lunch', title: 'Lunch', amount: '10', signedAmount: '-10',
+  expectedDate: '2025-12-31', overdue: true, currency: 'USD', createdAt: '2025-12-30T12:00:00Z' } as Entry
+
+async function details(entry: Entry) {
+  vi.spyOn(transactions, 'list').mockResolvedValue({ items: [entry], page: 0, totalElements: 1, size: 20 })
+  vi.spyOn(transactions, 'get').mockResolvedValue(entry)
+  await mount(TransactionsView)
+  root.querySelector<HTMLButtonElement>('button.columns')!.click()
+  await vi.waitFor(() => expect(root.querySelector('dialog')?.textContent).toContain(entry.title))
+}
+
+it('edits upcoming details with the loaded version and preserves status', async () => {
+  const edit = vi.spyOn(transactions, 'edit').mockResolvedValue(planned)
+  vi.spyOn(accounts, 'get').mockResolvedValue(first)
+  await details(planned)
+  Array.from(root.querySelectorAll<HTMLButtonElement>('dialog button')).find(button => button.textContent === 'Edit')!.click()
+  await vi.waitFor(() => expect(root.querySelector(amount)).toBeTruthy())
+  expect(root.querySelector('select[name=status]')).toBeNull()
+  input(amount, '30')
+  submit()
+  await vi.waitFor(() => expect(edit).toHaveBeenCalledOnce())
+  expect(edit.mock.calls[0]![0]).toBe(22)
+  expect(edit.mock.calls[0]![1]).toMatchObject({ version: 3, expectedDate: '2025-12-31', amount: '30', categoryId: 7 })
+  expect(edit.mock.calls[0]![1]).not.toHaveProperty('status')
+})
+
+it.each(['post', 'cancel', 'mark-pending'] as const)('confirms %s and refreshes balances', async action => {
+  const act = vi.spyOn(transactions, 'act').mockResolvedValue({ ...planned, status: 'PENDING' })
+  const get = vi.spyOn(accounts, 'get').mockResolvedValue({ ...first, balance: '100', projectedBalance: '90' })
+  await details(planned)
+  expect(root.textContent).toContain('Upcoming · Overdue')
+  const selector = { post: '.btn-primary', cancel: '.btn-outline-danger', 'mark-pending': '.btn-outline-primary' }
+  root.querySelector<HTMLButtonElement>('dialog ' + selector[action])!.click()
+  await nextTick()
+  expect(act).not.toHaveBeenCalled()
+  expect(!!root.querySelector('input[type=date]')).toBe(action === 'post')
+  submit()
+  submit()
+  await vi.waitFor(() => expect(get).toHaveBeenCalledOnce())
+  expect(act).toHaveBeenCalledOnce()
+  expect(act.mock.calls[0]!.slice(0, 3)).toEqual([planned, action, action === 'post' ? '2026-01-02' : undefined])
+  expect(root.textContent).toContain('Projected')
+})
+
+it.each(['POSTED', 'CANCELLED', 'VOIDED'] as const)('keeps %s read-only', async status => {
+  await details({ ...planned, status, overdue: false })
+  expect(root.querySelector('dialog .btn-primary, dialog .btn-outline-danger')).toBeNull()
+  expect(root.textContent).not.toContain('Edit')
+})
+
+it('reloads a conflicting post before displaying the latest eligible actions', async () => {
+  vi.spyOn(transactions, 'act').mockRejectedValue(new ApiError({ status: 409, code: 'BUSINESS_CONFLICT' }))
+  await details(planned)
+  root.querySelector<HTMLButtonElement>('dialog .btn-primary')!.click()
+  await nextTick()
+  submit()
+  await vi.waitFor(() => expect(root.querySelector('[role=alert]')?.textContent).toContain('Reload'))
+  vi.mocked(transactions.get).mockResolvedValue({ ...planned, status: 'CANCELLED', overdue: false })
+  root.querySelector<HTMLButtonElement>('[role=alert] button')!.click()
+  await vi.waitFor(() => expect(root.querySelector('dialog')?.textContent).toContain('Cancelled'))
+  expect(root.querySelector('dialog .btn-primary')).toBeNull()
+})

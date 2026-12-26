@@ -1,7 +1,10 @@
 package com.personalfinance.repository;
 
 import com.personalfinance.model.TransactionEvent;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
 import java.util.List;
@@ -9,6 +12,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface TransactionEventRepository extends Repository<TransactionEvent, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from TransactionEvent t where t.userId = :userId and t.id = :id")
+    Optional<TransactionEvent> lockOwned(long userId, long id);
+
     TransactionEvent save(TransactionEvent transactionEvent);
 
     Optional<TransactionEvent> findByUserIdAndId(Long userId, Long id);

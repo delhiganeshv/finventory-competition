@@ -15,8 +15,8 @@ public record TransactionResponse(long id, TransactionKind type, TransactionStat
                                   String amount, String currency, String signedAmount, long accountId,
                                   String accountName, Long destinationAccountId, String destinationAccountName,
                                   String destinationSignedAmount, Long categoryId, String categoryName, LocalDate date,
-                                  String notes, Instant createdAt, Instant updatedAt) {
-    public static TransactionResponse from(AccountEffect effect, AccountEffect destination) {
+                                  LocalDate expectedDate, boolean overdue, long version, String notes, Instant createdAt, Instant updatedAt) {
+    public static TransactionResponse from(AccountEffect effect, AccountEffect destination, LocalDate today) {
         var event = effect.getTransaction();
         var account = effect.getAccount();
         var category = event.getCategory();
@@ -27,7 +27,9 @@ public record TransactionResponse(long id, TransactionKind type, TransactionStat
                 destination == null ? null : destination.getAccount().getName(),
                 destination == null ? null : decimal(destination.getSignedAmount()),
                 category == null ? null : category.getId(),
-                category == null ? null : category.getName(), event.getTransactionDate(), event.getNotes(),
+                category == null ? null : category.getName(), event.getTransactionDate(),
+                event.getExpectedDate(), event.getStatus() == TransactionStatus.UPCOMING && event.getExpectedDate().isBefore(today),
+                event.getVersion(), event.getNotes(),
                 event.getCreatedAt(), event.getUpdatedAt());
     }
 

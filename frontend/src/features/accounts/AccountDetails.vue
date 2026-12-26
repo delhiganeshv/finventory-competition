@@ -49,6 +49,9 @@ watch(page, load, { immediate: true })
         <UiCurrencyAmount class="h2 mb-0" :class="{ 'text-danger': account.balance.startsWith('-') }"
           :currency="account.currency" :amount="account.type === 'CREDIT_CARD' ? account.balance.replace(/^-/, '') : account.balance" />
       </div>
+      <small v-if="account.projectedBalance && account.projectedBalance !== account.balance" class="d-block text-body-secondary">
+        Projected position <UiCurrencyAmount :currency="account.currency" :amount="account.projectedBalance" signed />
+      </small>
       <div v-if="account.creditLimit !== null" class="small">Limit
         <UiCurrencyAmount :currency="account.currency" :amount="account.creditLimit" />
       </div>

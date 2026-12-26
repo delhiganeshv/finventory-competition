@@ -13,12 +13,12 @@ import java.util.List;
 
 public record AccountResponse(long id, String name, AccountType type, String currency, String icon, String color,
                               String creditLimit, boolean archived, long version, String balance,
-                              String openingBalance, LocalDate openingDate, boolean canCorrectOpening) {
+                              String projectedBalance, String openingBalance, LocalDate openingDate, boolean canCorrectOpening) {
     public static AccountResponse from(Position position) {
         var account = position.getAccount();
         return new AccountResponse(account.getId(), account.getName(), account.getType(), account.getCurrency(),
                 account.getIcon(), account.getColor(), decimal(account.getCreditLimit()), account.isArchived(),
-                account.getVersion(), decimal(position.getBalance()), decimal(position.getOpeningBalance()),
+                account.getVersion(), decimal(position.getBalance()), decimal(position.getProjectedBalance()), decimal(position.getOpeningBalance()),
                 position.getOpeningDate(), position.getOpeningDate() != null && position.getOrdinaryCount() == 0);
     }
 

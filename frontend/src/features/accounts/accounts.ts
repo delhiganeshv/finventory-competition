@@ -22,6 +22,7 @@ export interface Account {
   openingBalance: string
   openingDate: string
   balance: string
+  projectedBalance: string
   canCorrectOpening: boolean
 }
 
