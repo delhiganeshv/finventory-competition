@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { ArrowDownLeft, ArrowUpRight, Landmark, Plus, ChevronRight } from '@lucide/vue'
+import { ArrowDownLeft, ArrowUpRight, ArrowRightLeft, CreditCard, Landmark, Plus, ChevronRight } from '@lucide/vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiToast from '../../components/ui/UiToast.vue'
 import UiCurrencyAmount from '../../components/ui/UiCurrencyAmount.vue'
@@ -15,7 +15,8 @@ import TransactionDialog from './TransactionDialog.vue'
 import { labels, transactions, type Entry, type History } from './transactions'
 
 const timezone = usePreferencesStore().current!.timezone
-const icons = { EXPENSE: ArrowUpRight, INCOME: ArrowDownLeft, OPENING_BALANCE: Landmark }
+const icons = { EXPENSE: ArrowUpRight, INCOME: ArrowDownLeft, OPENING_BALANCE: Landmark,
+  TRANSFER: ArrowRightLeft, CREDIT_CARD_REPAYMENT: CreditCard }
 const history = ref<History>()
 const page = ref(0)
 const loading = ref(true)
@@ -81,10 +82,14 @@ async function saved(entry: Entry) {
   if (page.value) page.value = 0
   else load()
   try {
-    const updated = await accounts.get(String(entry.accountId), signal)
+    const ids = [entry.accountId]
+    if (entry.destinationAccountId) ids.push(entry.destinationAccountId)
+    const updated = await Promise.all(ids.map(id => accounts.get(String(id), signal)))
     if (!signal.aborted && message.value) {
-      const balance = formatCurrency(updated.balance, updated.currency).replace(/^-/, '−')
-      message.value += ' ' + updated.name + ' balance ' + balance + '.'
+      for (const account of updated) {
+        const balance = formatCurrency(account.balance, account.currency).replace(/^-/, '−')
+        message.value += ' ' + account.name + ' balance ' + balance + '.'
+      }
     }
   } catch {
     if (!signal.aborted && message.value) message.value += ' Reopen Accounts to check the balance.'
@@ -105,7 +110,7 @@ async function saved(entry: Entry) {
     <UiLoadingState v-if="loading" message="Loading transactions…" />
     <UiErrorState v-else-if="failed" title="Could not load transactions" retryable @retry="load" />
     <UiEmptyState v-else-if="!history?.items.length" title="No transactions yet"
-      description="Add income or an expense to start your history." />
+      description="Add a transaction to start your history." />
     <div v-else class="card overflow-hidden">
       <div aria-hidden="true" class="columns heading small fw-semibold text-body-secondary">
         <span>Transaction</span><span>Category</span><span>Account</span><span>Date</span><span class="text-end">Amount</span>
@@ -121,9 +126,12 @@ async function saved(entry: Entry) {
               </span>
             </span>
             <span class="category text-break">{{ entry.categoryName ?? '—' }}</span>
-            <span class="account text-break">{{ entry.accountName }}</span>
+            <span class="account text-break">
+              {{ entry.accountName }}<template v-if="entry.destinationAccountId"> → {{ entry.destinationAccountName }}</template>
+            </span>
             <time class="date" :datetime="entry.date">{{ formatBusinessDate(entry.date) }}</time>
-            <UiCurrencyAmount class="value text-end fw-semibold" :currency="entry.currency" :amount="entry.signedAmount" signed />
+            <UiCurrencyAmount class="value text-end fw-semibold" :currency="entry.currency"
+              :amount="entry.destinationAccountId ? entry.amount : entry.signedAmount" :signed="!entry.destinationAccountId" />
             <UiIcon :icon="ChevronRight" :size="16" class="arrow" />
           </button>
         </li>
@@ -141,12 +149,19 @@ async function saved(entry: Entry) {
       <div v-else :class="detail.type" class="text-break">
         <p class="mb-1">{{ labels[detail.type] }} · Posted</p>
         <h3 v-if="detail.title" class="h5">{{ detail.title }}</h3>
-        <UiCurrencyAmount class="value h2 d-block mb-4" :currency="detail.currency" :amount="detail.signedAmount" signed />
+        <UiCurrencyAmount class="value h2 d-block mb-4" :currency="detail.currency"
+          :amount="detail.destinationAccountId ? detail.amount : detail.signedAmount" :signed="!detail.destinationAccountId" />
         <dl class="mb-0">
           <dt>Transaction date</dt><dd>{{ formatBusinessDate(detail.date) }}</dd>
-          <dt>Account</dt><dd>{{ detail.accountName }}</dd>
+          <template v-if="detail.destinationSignedAmount">
+            <dt>From</dt><dd>{{ detail.accountName }} · <UiCurrencyAmount :amount="detail.signedAmount" :currency="detail.currency" signed /></dd>
+            <dt>To</dt><dd>{{ detail.destinationAccountName }} · <UiCurrencyAmount :amount="detail.destinationSignedAmount" :currency="detail.currency" signed /></dd>
+          </template>
+          <template v-else><dt>Account</dt><dd>{{ detail.accountName }}</dd></template>
           <template v-if="detail.categoryName"><dt>Category</dt><dd>{{ detail.categoryName }}</dd></template>
-          <dt>Original amount</dt><dd><UiCurrencyAmount :amount="detail.amount" :currency="detail.currency" /></dd>
+          <template v-if="!detail.destinationAccountId">
+            <dt>Original amount</dt><dd><UiCurrencyAmount :amount="detail.amount" :currency="detail.currency" /></dd>
+          </template>
           <template v-if="detail.notes"><dt>Notes</dt><dd class="notes">{{ detail.notes }}</dd></template>
           <dt>Recorded</dt><dd>{{ formatTimestamp(detail.createdAt, timezone) }}</dd>
         </dl>

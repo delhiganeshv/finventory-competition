@@ -54,7 +54,7 @@ public class AccountEffect {
     private void validateEffect() {
         MonetaryAmount.validate(signedAmount, currency);
         BigDecimal expected = switch (transaction.getKind()) {
-            case OPENING_BALANCE -> signedAmount.abs();
+            case OPENING_BALANCE, TRANSFER, CREDIT_CARD_REPAYMENT -> signedAmount.abs();
             case INCOME -> signedAmount;
             case EXPENSE -> signedAmount.negate();
         };

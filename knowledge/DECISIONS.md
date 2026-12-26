@@ -191,7 +191,7 @@ Related knowledge: CORE.VALIDATION, FEATURE.ACCOUNTS.OVERVIEW, FEATURE.DATA_MANA
 Keywords: M02, decisions, persistence, accounts, categories, transactions, integrity, Stitch, verification
 Dependencies: DECISION.FINANCIAL_MODEL, DECISION.CURRENCY, DECISION.PRIVACY
 
-**Status:** Owner-approved Stage 3 plan. M02-T01 merged in PR #22. M02-T02 merged in PR #24. M02-T03 merged in PR #26. M02-T04 merged in PR #30. M02-T05 verification is under issue #31 (PROGRESS.CURRENT). These decisions refine D1–D10 for M02.
+**Status:** Owner-approved Stage 3 plan. M02-T01 merged in PR #22. M02-T02 merged in PR #24. M02-T03 merged in PR #26. M02-T04 merged in PR #30. M02-T05 merged in PR #32. These decisions refine D1–D10 for M02.
 
 | Decision | Approved scope | Detailed rules |
 | --- | --- | --- |
@@ -202,6 +202,20 @@ Dependencies: DECISION.FINANCIAL_MODEL, DECISION.CURRENCY, DECISION.PRIVACY
 | M02-D05 | Financial integrity. Protect concurrent writes, retries and owner boundaries. | CORE.VALIDATION, ARCH.API, ARCH.DATABASE |
 | M02-D06 | UI and verification. Reuse approved references, group balances by currency and enforce D10. | DESIGN.REVIEW, PROGRESS.ORDER |
 <!-- END_SECTION: DECISION.M02 -->
+
+<!-- SECTION: DECISION.M03 -->
+# M03 — Transfers and credit card repayments
+
+Keywords: M03, M03-D01, M03-D02, transfer, repayment, overpayment
+Dependencies: DECISION.M02, CORE.FINANCE
+
+The owner approved both decisions in the M03-T01 handoff. Issue #33 tracks implementation. See FEATURE.TRANSACTIONS.LOGIC for posting and history.
+
+- M03-D01 records a same-currency transfer between distinct asset accounts as one event with two equal and opposite effects. Record charges separately as expenses.
+- M03-D02 specializes that posting for an asset payment to a credit card. Allow partial, full and excess payments. A positive card position is credit. Record interest and late fees separately as expenses.
+
+Both kinds preserve the signed position and ordinary cash flow. Conversion, split transfers and card billing remain outside M03-T01.
+<!-- END_SECTION: DECISION.M03 -->
 
 <!-- SECTION: DECISION.KNOWLEDGE_BASE -->
 # Project knowledge and selective retrieval

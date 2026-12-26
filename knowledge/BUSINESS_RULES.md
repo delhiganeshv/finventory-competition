@@ -11,7 +11,7 @@ Required financial rules:
 
 Approved shared model under DECISION.FINANCIAL_MODEL and DECISION.INVESTMENT_DEBT:
 
-- Account balances derive from posted signed account effects. Opening balances are special transactions excluded from income and expenses. Transfers have two effects and may use distinct currencies. Negative balances are allowed. Edit posted events atomically, void posted events to preserve history, and prevent duplicate posting or financial effects.
+- Account balances derive from posted signed account effects. Opening balances are special transactions excluded from income and expenses. M03-T01 transfers and card repayments have two equal and opposite effects in a single currency. See DECISION.M03. Negative balances are allowed. Edit posted events atomically, void posted events to preserve history, and prevent duplicate posting or financial effects.
 - Net worth sums signed account positions, separately valued holdings and lent principal, less borrowed principal and other liabilities outside accounts. Credit card liabilities are counted through their account positions once.
 - Use NUMERIC and BigDecimal for quantities and exchange rates as well, with higher precision where required. Send decimal amounts as strings in JSON and calculate authoritative financial totals on the backend.
 - Recalculate affected historical periods after confirmed edits and preserve financial history when accounts and categories are archived.
@@ -48,4 +48,5 @@ Keywords: date, timezone, recurrence, period, due date, timestamp
 Approved date policy: use Java LocalDate for user-local business dates, Instant for system timestamps stored in UTC, and ZoneId for the user's configurable timezone. Default to Asia/Kolkata. Use the user's timezone for financial period boundaries. Store the user's timezone and starting weekday. Distinguish occurrence dates, posting state and creation times. Confirm detailed period and recurrence edge cases during the relevant module design.
 
 M02-D04 (implemented in M02-T04): accept posted income and expenses from the account opening date through today, inclusive. Determine today in the user's timezone. Reject earlier and future dates.
+M03-T01 applies the same inclusive window to both accounts using the later opening date.
 <!-- END_SECTION: CORE.DATES -->

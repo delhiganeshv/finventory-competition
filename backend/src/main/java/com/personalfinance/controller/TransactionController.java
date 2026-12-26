@@ -36,14 +36,17 @@ public class TransactionController {
     }
 
     @PostMapping
-    @Operation(summary = "Post income or expense in account currency",
-            description = "Use a new UUID per operation. Retry an identical request with its original key.")
+    @Operation(summary = "Post income, expense, transfer or credit card repayment",
+            description = "For INCOME and EXPENSE supply categoryId. For TRANSFER and CREDIT_CARD_REPAYMENT "
+                    + "supply destinationAccountId instead. Use distinct active accounts in one currency, "
+                    + "from an asset to another asset or to a card respectively. accountId and signedAmount "
+                    + "describe the source. Use a new UUID per operation. Retry an identical request with its original key.")
     @ApiResponse(responseCode = "201", description = "Posted. Location points to the transaction.",
             headers = @io.swagger.v3.oas.annotations.headers.Header(name = "Location", schema = @Schema(type = "string")),
             content = @Content(schema = @Schema(implementation = TransactionResponse.class)))
     @ApiResponse(responseCode = "200", description = "Identical replay",
             content = @Content(schema = @Schema(implementation = TransactionResponse.class)))
-    @ApiResponse(responseCode = "409", description = "Changed retry, archived resource or incompatible category")
+    @ApiResponse(responseCode = "409", description = "Changed retry, archived resource or incompatible category, account type or currency")
     public ResponseEntity<TransactionResponse> create(
             @RequestHeader("Idempotency-Key") @Pattern(regexp = "[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}") String key,
             @Valid @RequestBody CreateTransactionRequest request) {

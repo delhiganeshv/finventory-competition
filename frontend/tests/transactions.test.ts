@@ -170,3 +170,68 @@ it('recovers history on demand and distinguishes a signed opening from cash flow
   await nextTick()
   expect(list.mock.calls[2]![0]).toBe(1)
 })
+
+it('filters both sides, rechecks the later opening and keys retries by destination and kind', async () => {
+  const bank = { ...first, type: 'BANK' } as Account
+  const card = { ...bank, id: 3, name: 'Card', type: 'CREDIT_CARD' } as Account
+  const cash = { ...bank, id: 4, name: 'Savings', type: 'CASH', openingDate: '2026-01-02' } as Account
+  const wallet = { ...bank, id: 5, name: 'Wallet', type: 'WALLET' } as Account
+  vi.mocked(accounts.list).mockResolvedValue({ items: [card, bank, second, cash, wallet], totals: [],
+    totalElements: 5, page: 0, size: 12 })
+  const post = vi.spyOn(transactions, 'create').mockRejectedValue(new Error('offline'))
+  await mount(TransactionDialog)
+  const buttons = root.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')
+  buttons[2]!.click()
+  await nextTick()
+  const destination = 'select[name=destination]'
+  const options = () => Array.from(root.querySelectorAll<HTMLOptionElement>(destination + ' option:enabled'), o => o.value)
+  expect(options()).toEqual(['4', '5'])
+  expect(root.querySelector('select option[value="3"]')).toBeNull()
+  expect(root.textContent).not.toContain('Meals / Lunch')
+  input(title, 'Move')
+  input(amount, '3.50')
+  input(destination, '4')
+  input('input[type=date]', '2026-01-01')
+  await nextTick()
+  expect(root.querySelector<HTMLInputElement>('input[type=date]')!.min).toBe('2026-01-02')
+  submit()
+  expect(post).not.toHaveBeenCalled()
+  input('input[type=date]', '2026-01-02')
+  for (const value of ['4', '5', '4']) {
+    input(destination, value)
+    submit()
+    await nextTick()
+    await nextTick()
+  }
+  expect(post.mock.calls[0]![0]).toMatchObject({ type: 'TRANSFER', accountId: 1, destinationAccountId: 4 })
+  expect(post.mock.calls[0]![0]).not.toHaveProperty('categoryId')
+  expect(post.mock.calls[0]![1]).not.toBe(post.mock.calls[1]![1])
+  expect(post.mock.calls[0]![1]).toBe(post.mock.calls[2]![1])
+  buttons[3]!.click()
+  await nextTick()
+  expect(options()).toEqual(['3'])
+  submit()
+  expect(post).toHaveBeenCalledTimes(3)
+  input(destination, '3')
+  submit()
+  await nextTick()
+  expect(post.mock.calls[3]![0]).toMatchObject({ type: 'CREDIT_CARD_REPAYMENT', accountId: 1, destinationAccountId: 3 })
+  input('select', '2')
+  await nextTick()
+  expect(root.textContent).toContain('a credit card in JPY')
+  expect(root.querySelector('form button.btn-primary:disabled')).toBeTruthy()
+})
+
+it('shows the repayment once with direction and both signed effects in details', async () => {
+  const entry = { id: 6, type: 'CREDIT_CARD_REPAYMENT', accountName: 'Bank', destinationAccountId: 3,
+    destinationAccountName: 'Card', currency: 'USD', amount: '40', signedAmount: '-40', destinationSignedAmount: '40',
+    date: '2025-01-02', createdAt: '2025-01-02T10:00:00Z' } as Entry
+  vi.spyOn(transactions, 'list').mockResolvedValue({ items: [entry], page: 0, size: 20, totalElements: 1 })
+  vi.spyOn(transactions, 'get').mockResolvedValue(entry)
+  await mount(TransactionsView)
+  expect(root.querySelectorAll('button.columns')).toHaveLength(1)
+  expect(root.textContent).toContain('Bank → Card')
+  expect(root.textContent).toContain('Card repayment')
+  root.querySelector<HTMLButtonElement>('button.columns')!.click()
+  await vi.waitFor(() => expect(root.querySelector('dialog')?.textContent).toMatch(/Bank.*-USD\s*40.*Card.*\+USD\s*40/s))
+})

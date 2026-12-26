@@ -1,10 +1,12 @@
 import { apiRequest } from '../../api/client'
 import type { CategoryType } from '../categories/categories'
 
-export interface Posting {
-  type: CategoryType
+export type Movement = 'TRANSFER' | 'CREDIT_CARD_REPAYMENT'
+export type Posting = (
+  | { type: CategoryType; categoryId: number }
+  | { type: Movement; destinationAccountId: number }
+) & {
   accountId: number
-  categoryId: number
   title: string
   amount: string
   date: string
@@ -13,7 +15,7 @@ export interface Posting {
 
 export interface Entry {
   id: number
-  type: CategoryType | 'OPENING_BALANCE'
+  type: Posting['type'] | 'OPENING_BALANCE'
   status: 'POSTED'
   title: string | null
   amount: string
@@ -21,6 +23,9 @@ export interface Entry {
   signedAmount: string
   accountId: number
   accountName: string
+  destinationAccountId: number | null
+  destinationAccountName: string | null
+  destinationSignedAmount: string | null
   categoryId: number | null
   categoryName: string | null
   date: string
@@ -30,7 +35,10 @@ export interface Entry {
 }
 
 export interface History { items: Entry[]; page: number; size: number; totalElements: number }
-export const labels = { OPENING_BALANCE: 'Opening balance', EXPENSE: 'Expense', INCOME: 'Income' }
+export const postingTypes = {
+  EXPENSE: 'Expense', INCOME: 'Income', TRANSFER: 'Transfer', CREDIT_CARD_REPAYMENT: 'Card repayment',
+}
+export const labels = { OPENING_BALANCE: 'Opening balance', ...postingTypes }
 export const transactions = {
   list: (page: number, signal: AbortSignal) =>
     apiRequest<History>(`/transactions?page=${page}&size=20`, { cache: 'no-store', signal }),
