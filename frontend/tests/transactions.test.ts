@@ -302,7 +302,45 @@ it.each(['post', 'cancel', 'mark-pending'] as const)('confirms %s and refreshes 
   expect(root.textContent).toContain('Projected')
 })
 
-it.each(['POSTED', 'CANCELLED', 'VOIDED'] as const)('keeps %s read-only', async status => {
+const posted = { ...planned, status: 'POSTED', date: '2025-12-30', overdue: false } as Entry
+
+it('edits the actual date with fixed type and status and refreshes both affected accounts', async () => {
+  const edit = vi.spyOn(transactions, 'edit').mockResolvedValue({ ...posted, accountId: 2, version: 4 })
+  const get = vi.spyOn(accounts, 'get').mockResolvedValue(first)
+  await details(posted)
+  expect(root.textContent).not.toContain('Cancel transaction')
+  root.querySelector<HTMLButtonElement>('dialog .btn-outline-primary')!.click()
+  await vi.waitFor(() => expect(root.querySelector(amount)).toBeTruthy())
+  expect(root.querySelector('button[aria-pressed], select[name=status]')).toBeNull()
+  expect(root.querySelector('fieldset')?.textContent).toContain('Expense \u00b7 Posted')
+  expect(root.querySelector<HTMLInputElement>('input[type=date]')!.value).toBe('2025-12-30')
+  input('select', '2')
+  input('input[type=date]', '2026-01-02')
+  submit()
+  await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+  expect(edit.mock.calls[0]![1]).toMatchObject({ type: 'EXPENSE', version: 3, date: '2026-01-02', accountId: 2 })
+  expect(edit.mock.calls[0]![1]).not.toHaveProperty('expectedDate')
+  expect(get.mock.calls.map(call => call[0])).toEqual(['2', '1'])
+  expect(transactions.list).toHaveBeenCalledTimes(2)
+})
+
+it('keeps the draft on an edit conflict and requires reopening to get a new version', async () => {
+  vi.spyOn(transactions, 'edit').mockRejectedValue(new ApiError({ status: 409, code: 'BUSINESS_CONFLICT' }))
+  await details(posted)
+  root.querySelector<HTMLButtonElement>('dialog .btn-outline-primary')!.click()
+  await vi.waitFor(() => expect(root.querySelector(amount)).toBeTruthy())
+  input(amount, '25.30')
+  submit()
+  await vi.waitFor(() => expect(root.querySelector('[role=alert]')?.textContent).toContain('Reopen'))
+  expect(root.querySelector<HTMLInputElement>(amount)!.value).toBe('25.30')
+})
+
+it('keeps posted openings in the account correction workflow', async () => {
+  await details({ ...posted, type: 'OPENING_BALANCE' })
+  expect(root.textContent).not.toContain('Edit')
+})
+
+it.each(['CANCELLED', 'VOIDED'] as const)('keeps %s read-only', async status => {
   await details({ ...planned, status, overdue: false })
   expect(root.querySelector('dialog .btn-primary, dialog .btn-outline-danger')).toBeNull()
   expect(root.textContent).not.toContain('Edit')

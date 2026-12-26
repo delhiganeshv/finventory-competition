@@ -7,7 +7,7 @@ import UiErrorState from '../../components/ui/UiErrorState.vue'
 import UiLoadingState from '../../components/ui/UiLoadingState.vue'
 import { accounts, type Account } from '../accounts/accounts'
 import { categories, type Category } from '../categories/categories'
-import { postingTypes, transactions, type InitialStatus, type Entry, type Posting } from './transactions'
+import { postingTypes, statuses, transactions, type InitialStatus, type Entry, type Posting } from './transactions'
 
 const { existing } = defineProps<{ existing?: Entry }>()
 const emit = defineEmits<{ close: []; saved: [entry: Entry] }>()
@@ -16,7 +16,7 @@ const today = new Intl.DateTimeFormat('sv-SE', { timeZone: settings.timezone }).
 const type = ref<Posting['type']>(existing && existing.type !== 'OPENING_BALANCE' ? existing.type : 'EXPENSE')
 const status = ref<InitialStatus>(existing?.status === 'UPCOMING' || existing?.status === 'PENDING' ? existing.status : 'POSTED')
 const title = ref(existing?.title ?? '')
-const date = ref(existing ? existing.expectedDate ?? '' : today)
+const date = ref(existing ? existing.date ?? existing.expectedDate ?? '' : today)
 const amount = ref(existing?.amount ?? '')
 const notes = ref(existing?.notes ?? '')
 const accountId = ref(existing?.accountId)
@@ -143,7 +143,7 @@ async function submit() {
     const status = failure instanceof ApiError ? failure.problem.status : undefined
     if (status === 400) error.value = 'Check the title, amount, currency precision and date.'
     else if (status === 409 || status === 404) {
-      error.value = existing ? 'Reopen this transaction to check for changes and active accounts or categories.'
+      error.value = existing ? 'This transaction or a selection may have changed. Reopen it to review the latest version before saving.'
         : 'Check that your selections are still active and use the same currency.'
       await load()
     } else error.value = 'Save unconfirmed. Retry with the same details to check this transaction safely.'
@@ -161,7 +161,8 @@ async function submit() {
     </div>
     <form v-else class="d-grid gap-3" @submit.prevent="submit">
       <fieldset :disabled="saving" class="fields d-grid" :class="{ moving }">
-        <div class="type-options full" role="group" aria-label="Transaction type">
+        <p v-if="existing" class="full mb-0 fw-semibold">{{ postingTypes[type] }} · {{ statuses[status] }}</p>
+        <div v-else class="type-options full" role="group" aria-label="Transaction type">
           <button v-for="(label, key) in postingTypes" :key="key" type="button" class="btn" :aria-pressed="key === type"
             :class="type === key ? 'btn-primary' : 'btn-outline-primary'" @click="type = key">{{ label }}</button>
         </div>

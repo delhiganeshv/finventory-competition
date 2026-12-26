@@ -112,6 +112,7 @@ function edit(entry: Entry) {
 
 async function saved(entry: Entry) {
   detailOpen.value = false
+  const previous = editing.value
   editing.value = undefined
   balanceRequest?.abort()
   balanceRequest = new AbortController()
@@ -121,9 +122,13 @@ async function saved(entry: Entry) {
   if (page.value) page.value = 0
   else load()
   try {
-    const ids = [entry.accountId]
-    if (entry.destinationAccountId) ids.push(entry.destinationAccountId)
-    const updated = await Promise.all(ids.map(id => accounts.get(String(id), signal)))
+    const ids = new Set([entry.accountId])
+    if (entry.destinationAccountId) ids.add(entry.destinationAccountId)
+    if (previous) {
+      ids.add(previous.accountId)
+      if (previous.destinationAccountId) ids.add(previous.destinationAccountId)
+    }
+    const updated = await Promise.all([...ids].map(id => accounts.get(String(id), signal)))
     if (!signal.aborted && message.value) {
       for (const account of updated) {
         const balance = formatCurrency(account.balance, account.currency).replace(/^-/, '−')
@@ -217,7 +222,10 @@ async function saved(entry: Entry) {
           <template v-if="detail.notes"><dt>Notes</dt><dd class="notes">{{ detail.notes }}</dd></template>
           <dt>Recorded</dt><dd>{{ formatTimestamp(detail.createdAt, timezone) }}</dd>
         </dl>
-        <div v-if="outstanding" class="mt-3 pt-3 border-top">
+        <div v-if="detail.status === 'POSTED' && detail.type !== 'OPENING_BALANCE'" class="mt-3 pt-3 border-top">
+          <button class="btn btn-outline-primary" @click="edit(detail)">Edit</button>
+        </div>
+        <div v-else-if="outstanding" class="mt-3 pt-3 border-top">
           <div v-if="!action" class="d-flex flex-wrap gap-2">
             <button class="btn btn-primary" @click="confirmAction('post')">Post transaction</button>
             <button v-if="detail.status === 'UPCOMING'" class="btn btn-outline-primary"

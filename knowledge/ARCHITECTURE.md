@@ -142,7 +142,9 @@ M02-T05 checks the development contract in OpenApiDevelopmentTest. Transaction c
 
 **M03-T02.** POST /api/v1/transactions defaults status to POSTED and requires date for this status. UPCOMING requires expectedDate and PENDING permits it. Omit date for both. Creation omits version. Responses include version, nullable expectedDate, nullable actual date (date) and derived overdue.
 
-PUT /api/v1/transactions/{id} replaces outstanding details with the same business fields and version. Omit status and date. POST /api/v1/transactions/{id}/mark-pending accepts version for UPCOMING. POST /api/v1/transactions/{id}/cancel accepts version for either outstanding state. POST /api/v1/transactions/{id}/post requires version and date for either. All writes require CSRF. Changes return 200 with the updated resource, 400 for invalid fields, 404 for inaccessible IDs or 409 for stale versions, ineligible transitions and business conflicts. Reload after an uncertain action.
+**M03-T03.** PUT /api/v1/transactions/{id} replaces editable details using version, the original type and the applicable creation fields. Omit status and creation metadata. Event ID, creation timestamp, type and status stay fixed. POSTED requires date and omits expectedDate. UPCOMING and PENDING omit date and follow creation rules for expectedDate. Opening balances use account correction. Terminal events and stale versions return 409. Resolve a conflict against a fresh GET. See FEATURE.TRANSACTIONS.LOGIC for effect replacement.
+
+POST /api/v1/transactions/{id}/mark-pending accepts version for UPCOMING. POST /api/v1/transactions/{id}/cancel accepts version for either outstanding state. POST /api/v1/transactions/{id}/post requires version and date for either. All writes require CSRF. Changes return 200 with the updated resource, 400 for invalid fields, 404 for inaccessible IDs or 409 for stale versions, ineligible transitions and business conflicts. Reload after an uncertain action.
 
 <!-- END_SECTION: ARCH.API -->
 
@@ -257,5 +259,7 @@ M02-T04 adds TransactionManagementTest against disposable PostgreSQL and fronten
 M02-T05 extends TransactionManagementTest to post the INR example from PROGRESS.CURRENT, replay each ordinary write, compare account and currency balances with an independent SQL check of posted effects and exclude openings from ordinary flow. Keep the separate USD position isolated. FinancialPersistenceTest covers V2 upgrade and fresh installation. AccountManagementTest, CategoryManagementTest and TransactionManagementTest cover ownership, archive rules, rollback and concurrent changes. See TASK-020 in the external evidence pack for restart checks, two dev identities, lost-response recovery and Chrome captures at 390, 768 and 1440 CSS pixels.
 
 M03-T01 extends TransactionManagementTest with INR reconciliation, signed account histories, event pagination, ownership, opposite-direction races and forced failure on the second effect. The Vue transaction suite checks eligibility, date limits, retry identity and signed details. TASK-021 records verification.
+
+M03-T03 adds TransactionEventTest for edit eligibility and date retention. TransactionManagementTest exercises all ordinary kinds, actual and projected positions, effect identity, rollback on a failed credit and concurrent lifecycle writes. The transaction view tests check immutable fields, conflict drafts and refresh of both old and new accounts.
 
 <!-- END_SECTION: ARCH.TESTING -->

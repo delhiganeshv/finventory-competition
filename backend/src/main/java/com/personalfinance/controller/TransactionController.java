@@ -61,7 +61,12 @@ public class TransactionController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Replace UPCOMING or PENDING details with current version, omitting status and actual date")
+    @Operation(summary = "Atomically edit an upcoming, pending or posted transaction",
+            description = "Supply current version, original type and replacement fields. Omit status. "
+                    + "Identity, creation time and status are fixed. POSTED requires date through today and "
+                    + "retains any prior expected date. Otherwise omit date and provide expectedDate for UPCOMING "
+                    + "or optionally PENDING. Use active accounts and a matching active category or eligible pair. "
+                    + "Openings and terminal entries are ineligible. Reload before resolving a version conflict.")
     @ApiResponse(responseCode = "409", description = "Stale version, ineligible status or unavailable selection")
     public TransactionResponse edit(@PathVariable long id, @Valid @RequestBody CreateTransactionRequest request) {
         return service.edit(id, request);

@@ -105,14 +105,18 @@ public class TransactionEvent {
         this.notes = notes;
     }
 
-    public void revise(TransactionKind kind, BigDecimal amount, String currency, Category category,
-                       LocalDate expectedDate, String title, String notes) {
-        if (!status.outstanding()) throw new IllegalStateException("Expected outstanding event");
-        this.kind = kind;
+    public boolean editable() {
+        return kind != TransactionKind.OPENING_BALANCE && (status.outstanding() || status == TransactionStatus.POSTED);
+    }
+
+    public void revise(BigDecimal amount, String currency, Category category,
+                       LocalDate date, LocalDate expectedDate, String title, String notes) {
+        if (!editable()) throw new IllegalStateException("Ineligible transaction edit");
+        if (status == TransactionStatus.POSTED) transactionDate = date;
+        else this.expectedDate = expectedDate;
         this.amount = amount;
         this.currency = currency;
         this.category = category;
-        this.expectedDate = expectedDate;
         this.title = title;
         this.notes = notes;
         // Advance the version even when only the accounts changed.

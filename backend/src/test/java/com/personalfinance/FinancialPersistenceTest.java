@@ -157,7 +157,7 @@ class FinancialPersistenceTest {
                                    String amount, Category category) {
         var event = new TransactionEvent(account.getUserId(), kind, status, new BigDecimal(amount),
                 account.getCurrency(), status.outstanding() ? null : DATE, category, UUID.randomUUID(), "transaction");
-        if (status.outstanding()) event.revise(kind, event.getAmount(), account.getCurrency(), category, DATE, "Plan", null);
+        if (status.outstanding()) event.revise(event.getAmount(), account.getCurrency(), category, null, DATE, "Plan", null);
         return events.save(event);
     }
 
