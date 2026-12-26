@@ -41,7 +41,9 @@ M02-T04 (issue #29, feature/m02-t04-income-expense-management) merged in PR #30 
 
 M02-T05 (issue #31, TASK-020) ran against the integration of PRs #22, #24, #26 and #30. The synthetic INR case returned bank 38,500, cash 1,500 and card −5,000 across account details, API and PostgreSQL. The 9,000 signed opening plus 30,000 income less 4,000 expenses gave a 35,000 position and 26,000 ordinary net flow. Seven posted events each had one effect. Restarting PostgreSQL and the packaged app preserved these records. ARCH.TESTING describes the repeatable checks.
 
-Milestone closure requires green required checks, owner review and confirmed merge. Before M03, agree on multi-account history and retry semantics for transfers, then review the relevant designs. The current one-effect assumption applies only to M02 events. Editing, pending activity, refunds and dashboard aggregates follow the M03 handoff.
+Local verification passed 54 Maven tests, 33 frontend tests, the type check and production build, 60 knowledge sections and 11 utility tests. Backend, frontend, knowledge and GitGuardian checks passed on the verification changes in PR #32. M02-T05 verification is complete for owner review. Confirm the latest checks, owner approval and actual merge before closing M02.
+
+Before M03, agree on multi-account history and retry semantics for transfers, then review the relevant designs. The current one-effect assumption applies only to M02 events. Editing, pending activity, refunds and dashboard aggregates follow the M03 handoff.
 
 Future modules still need additional transaction types and advanced history filters, currency conversion and precision policy for exchange rates. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
