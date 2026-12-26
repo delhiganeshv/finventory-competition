@@ -17,6 +17,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -76,6 +77,66 @@ class TransactionManagementTest {
                         """)).andExpect(status().isCreated()));
         expense = category("EXPENSE", owner);
         income = category("INCOME", owner);
+    }
+
+    @Test
+    void reconcilesPostedPositionsAndOrdinaryFlowIndependently() throws Exception {
+        long bank = openInr("Bank", "BANK", "10000.00");
+        long cash = openInr("Cash", "CASH", "2000.00");
+        long card = openInr("Card", "CREDIT_CARD", "-3000.00");
+        postInr(bank, "Salary", "INCOME", "30000.00");
+        postInr(bank, "Groceries", "EXPENSE", "1500.00");
+        postInr(cash, "Food & Dining", "EXPENSE", "500.00");
+        postInr(card, "Shopping", "EXPENSE", "2000.00");
+
+        mvc.perform(get("/api/v1/accounts").with(user(subject)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[1].balance").value("38500"))
+                .andExpect(jsonPath("$.items[2].balance").value("1500"))
+                .andExpect(jsonPath("$.items[3].balance").value("-5000"))
+                .andExpect(jsonPath("$.totals[0].currency").value("INR"))
+                .andExpect(jsonPath("$.totals[0].balance").value("35000"))
+                .andExpect(jsonPath("$.totals[1].currency").value("USD"))
+                .andExpect(jsonPath("$.totals[1].balance").value("-21.5"));
+
+        // Check every event, including those without an effect, before comparing signed amounts.
+        assertThat(jdbc.queryForObject("""
+                select count(*) from transaction_events t
+                where t.user_id=? and t.currency='INR'
+                and (select count(*) from account_effects e where e.transaction_id=t.id) <> 1
+                """, Long.class, owner)).isZero();
+        var amounts = jdbc.queryForList("""
+                select e.signed_amount from transaction_events t
+                join account_effects e on e.transaction_id=t.id
+                where t.user_id=? and t.currency='INR' and t.status='POSTED' order by t.id
+                """, BigDecimal.class, owner);
+        assertThat(amounts).usingElementComparator(BigDecimal::compareTo)
+                .containsExactly(new BigDecimal("10000"), new BigDecimal("2000"), new BigDecimal("-3000"),
+                        new BigDecimal("30000"), new BigDecimal("-1500"), new BigDecimal("-500"), new BigDecimal("-2000"));
+        var net = jdbc.queryForObject("""
+                select sum(e.signed_amount) from transaction_events t
+                join account_effects e on e.transaction_id=t.id
+                where t.user_id=? and t.currency='INR' and t.status='POSTED' and t.kind in ('INCOME','EXPENSE')
+                """, BigDecimal.class, owner);
+        assertThat(net).isEqualByComparingTo("26000");
+    }
+
+    private long openInr(String name, String type, String opening) throws Exception {
+        return id(mvc.perform(post("/api/v1/accounts").with(user(subject)).with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID()).contentType("application/json").content("""
+                        {"name":"%s","type":"%s","currency":"INR","openingBalance":"%s","openingDate":"2025-01-01"}
+                        """.formatted(name, type, opening))).andExpect(status().isCreated()));
+    }
+
+    private void postInr(long accountId, String title, String type, String amount) throws Exception {
+        long categoryId = jdbc.queryForObject("select id from categories where user_id=? and name=?",
+                Long.class, owner, title);
+        var request = """
+                {"type":"%s","title":"%s","accountId":%d,"categoryId":%d,"date":"2025-01-02","amount":"%s"}
+                """.formatted(type, title, accountId, categoryId, amount);
+        var operation = UUID.randomUUID();
+        long event = id(postEntry(operation, request).andExpect(status().isCreated()));
+        postEntry(operation, request).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(event));
     }
 
     private long category(String type, long userId) {

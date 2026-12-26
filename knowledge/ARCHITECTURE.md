@@ -134,6 +134,8 @@ POST /api/v1/transactions requires CSRF and a UUID Idempotency-Key. Supply type 
 
 The resource includes id, type, status, title, amount, currency, signedAmount, accountId, accountName, categoryId, categoryName, date, notes, createdAt and updatedAt. Both amounts are decimal strings. Names reflect current metadata. OPENING_BALANCE has a nullable title and no category. No advanced filters or mutations of existing postings ship in M02-T04.
 
+M02-T05 checks the development contract in OpenApiDevelopmentTest. Transaction creation documents the 201 Location header and 200 replay. OpenApiConfig describes error bodies as application/problem+json with title, status, detail, instance, code and optional field errors. PostgreSQL driver detail is suppressed on pooled application connections to prevent rejected financial rows and duplicate keys from appearing in exception logs.
+
 <!-- END_SECTION: ARCH.API -->
 
 <!-- SECTION: ARCH.FRONTEND -->
@@ -243,5 +245,7 @@ M02-T02 adds AccountManagementTest with PostgreSQL 17 for atomic creation, repla
 
 M02-T03 uses FinancialPersistenceTest to compare V5 upgrade and provisioning results. CategoryManagementTest covers PostgreSQL hierarchy conflicts, lifecycle, access and races. frontend/tests/categories.test.ts covers page assembly, grouping, dialogs, errors and versioned requests.
 M02-T04 adds TransactionManagementTest against disposable PostgreSQL and frontend/tests/transactions.test.ts for posting, keys, session boundaries, selection, recovery and pagination. External TASK-019 records synthetic browser verification.
+
+M02-T05 extends TransactionManagementTest to post the INR example from PROGRESS.CURRENT, replay each ordinary write, compare account and currency balances with an independent SQL check of posted effects and exclude openings from ordinary flow. Keep the separate USD position isolated. FinancialPersistenceTest covers V2 upgrade and fresh installation. AccountManagementTest, CategoryManagementTest and TransactionManagementTest cover ownership, archive rules, rollback and concurrent changes. See TASK-020 in the external evidence pack for restart checks, two dev identities, lost-response recovery and Chrome captures at 390, 768 and 1440 CSS pixels.
 
 <!-- END_SECTION: ARCH.TESTING -->

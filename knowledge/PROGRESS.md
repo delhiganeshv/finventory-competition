@@ -37,7 +37,13 @@ M02-T02 (issue #23) merged in PR #24 at 5ff590f.
 
 M02-T03 (issue #25) merged in PR #26 at 462fdf0. See FEATURE.CATEGORIES.OVERVIEW and TASK-017.
 
-M02-T04 (issue #29, feature/m02-t04-income-expense-management) implements posted income and expenses, atomic effects, idempotent retries, history, details and the protected transaction UI for owner review. See FEATURE.TRANSACTIONS.OVERVIEW, ARCH.API and TASK-019 in the external evidence pack. Integrated milestone verification remains scheduled for M02-T05.
+M02-T04 (issue #29, feature/m02-t04-income-expense-management) merged in PR #30 and implements posted income and expenses, atomic effects, idempotent retries, history, details and the protected transaction UI. See FEATURE.TRANSACTIONS.OVERVIEW, ARCH.API and TASK-019 in the external evidence pack.
+
+M02-T05 (issue #31, TASK-020) ran against the integration of PRs #22, #24, #26 and #30. The synthetic INR case returned bank 38,500, cash 1,500 and card −5,000 across account details, API and PostgreSQL. The 9,000 signed opening plus 30,000 income less 4,000 expenses gave a 35,000 position and 26,000 ordinary net flow. Seven posted events each had one effect. Restarting PostgreSQL and the packaged app preserved these records. ARCH.TESTING describes the repeatable checks.
+
+Local verification passed 54 Maven tests, 33 frontend tests, the type check and production build, 60 knowledge sections and 11 utility tests. Backend, frontend, knowledge and GitGuardian checks passed on the verification changes in PR #32. M02-T05 verification is complete for owner review. Confirm the latest checks, owner approval and actual merge before closing M02.
+
+Before M03, agree on multi-account history and retry semantics for transfers, then review the relevant designs. The current one-effect assumption applies only to M02 events. Editing, pending activity, refunds and dashboard aggregates follow the M03 handoff.
 
 Future modules still need additional transaction types and advanced history filters, currency conversion and precision policy for exchange rates. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
@@ -63,7 +69,7 @@ Protect Day 7 for release preparation. If constrained, complete and verify P0 be
 
 ## M02 implementation sequence
 
-M02-T01 through M02-T03 merged. M02-T04 is implemented for review under DECISION.M02. M02-T05 remains planned. Verify each task before advancing. Apply DESIGN.REVIEW throughout the UI work.
+M02-T01 through M02-T04 merged. M02-T05 is the verification gate before the separate M03 handoff. See PROGRESS.CURRENT and DESIGN.REVIEW.
 
 | Task | Scope | Verification focus |
 | --- | --- | --- |
