@@ -4,9 +4,11 @@
 Keywords: accounts, bank, cash, wallet, credit card, investment account, archive, transfer
 Dependencies: CORE.FINANCE, CORE.VALIDATION
 
-Status: planned. Competition core covers multiple bank, cash, digital wallet, credit card and investment accounts. Configure name, icon, color, currency and opening balance. Users can view balances and transaction history, transfer between accounts, edit and archive accounts. Account-level visual refinements follow.
+Status: M02-D02 approved and planned. Account creation is optional during onboarding. Collect name, type (`BANK`, `CASH`, `WALLET`, `CREDIT_CARD` or `INVESTMENT`), currency, opening balance and opening date. Default to the reporting currency and a zero opening balance. Icon and color are optional, as is a credit limit for credit cards. Accounts are owner-scoped manual records. Collect only necessary display fields and warn against sensitive identifiers in free text per DECISION.PRIVACY.
 
-Approved financial rules: capture the opening amount and date as an opening event excluded from income/expense. A credit card is a signed liability position and may show a separate optional credit limit. Purchases are expenses and repayments are transfers. Investment account cash and holdings are tracked separately. Archived accounts retain history. Negative balances are permitted; the account currency cannot change after financial history exists. Accounts are logical manual tracking records. Collect only necessary display fields and warn against sensitive identifiers in free text.
+Create the account, opening event and signed effect in one transaction, even for a zero opening. Exclude openings from income and expenses. Derive balances per ARCH.DATABASE. Allow negative positions. Credit card debt is negative, purchases are expenses and repayments are transfers (M03). Track investment cash separately from holdings.
 
-Planned model is an owner-scoped account with its currency and linked transaction effects. The account service derives positions from posted effects (FEATURE.TRANSACTIONS.LOGIC). No implementation locations exist yet.
+Keep currency and type fixed once financial history exists. Allow corrections to the opening balance and date. Once ordinary transactions exist, correct the opening through M03 atomic editing and respect the date bounds in CORE.DATES.
+
+Allow account edits, archive and restore without physical deletion. Warn and require confirmation to archive a non-zero balance. Keep archived accounts in history, financial positions and net worth. Reject new transactions while archived. See CORE.VALIDATION for concurrent writes and FEATURE.TRANSACTIONS.OVERVIEW for account history. Further visual refinements follow M02.
 <!-- END_SECTION: FEATURE.ACCOUNTS.OVERVIEW -->

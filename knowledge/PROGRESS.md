@@ -29,7 +29,9 @@ Both demo identities completed onboarding independently. Their preferences survi
 
 Chromium checks at 390, 768 and 1440 CSS pixels covered sign-in, onboarding, Dashboard and Settings, keyboard focus, scrolling, navigation, direct access, refresh and light, dark and system themes. Offline saves retained the draft for retry. After idle expiry the next save returned 401 and redirected to sign-in. See TASK-013 in the external competition evidence pack.
 
-Next: owner review of the M01 verification PR before starting M02 accounts, categories, opening balances, income and expenses. Remaining module-specific choices include schema/API contracts, supported currency list and precision/rounding details, budget and recurrence policies, backup schema and restore conflict details and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07; actual provider and deployment verification and PWA installation are pending.
+M01-T07 merged in PR #18 (`134533c`). M01-T01 through M01-T07 are complete. The owner approved M02-D01 through M02-D06 (DECISION.M02) and the task sequence in PROGRESS.ORDER. M02 implementation has yet to begin. After owner review of this documentation, start M02-T01 under a separate focused prompt.
+
+Open M02 contracts include the supported currency list and decimal limits, detailed schema and indexes, API paths, payloads and history sort fields, and retry details (key scope across operations, fingerprint normalization and replay status). Clarify how the mandatory opening event affects type/currency changes and how to correct an opening date that would invalidate existing history. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->
@@ -37,7 +39,7 @@ Next: owner review of the M01 verification PR before starting M02 accounts, cate
 
 Keywords: roadmap, phases, acceptance, implementation, module
 
-Each milestone is planned. Confirm module-specific business rules and contracts, review applicable Stitch references, implement and verify backend/frontend behavior, and reconcile financial effects before advancing.
+M01 is complete. For subsequent milestones, confirm remaining contracts, review applicable Stitch references, implement and verify backend/frontend behavior, and reconcile financial effects before advancing.
 
 | Day | Milestone | Planned work and acceptance gate |
 | --- | --- | --- |
@@ -50,6 +52,18 @@ Each milestone is planned. Confirm module-specific business rules and contracts,
 | 7 | M07 | Integration testing, cloud provisioning, deployment, actual OAuth verification and competition evidence submission. Verify production HTTPS, sessions/CSRF, user isolation, release demo and deployment on the selected host. |
 
 Protect Day 7 for release preparation. If constrained, complete and verify P0 before optional P1 work. PWA installation is conditional on remaining time. Android, Electron and other deferred requirements remain in the feature knowledge.
+
+## M02 implementation sequence
+
+All five tasks are planned under DECISION.M02. Verify each task before advancing. Apply DESIGN.REVIEW throughout the UI work.
+
+| Task | Scope | Verification focus |
+| --- | --- | --- |
+| M02-T01 | Financial schema, domain models and transaction effects | Migrate from V2 and on a fresh database. Check ownership, precision, effect uniqueness and grouped balances. |
+| M02-T02 | Account management and opening balances, backend and frontend | Check optional onboarding, atomic opening, signed positions, retries, corrections, archive and restore. |
+| M02-T03 | Default and custom category management, backend and frontend | Check existing and new users, repeated initialization, hierarchy, uniqueness, archive rules and historical classification. |
+| M02-T04 | Basic income and expense workflows, backend and frontend | Check posting, date boundaries, category compatibility, history pagination and simultaneous posting and archival. |
+| M02-T05 | Integrated financial verification and milestone closure | Reconcile posted effects by currency including archived positions. Test owner isolation, rollback, concurrent retries, stale edits and responsive states before closure. |
 <!-- END_SECTION: PROGRESS.ORDER -->
 
 <!-- SECTION: PROGRESS.DEMO -->
