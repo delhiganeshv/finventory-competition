@@ -102,6 +102,8 @@ class OpenApiDevelopmentTest {
                 .andExpect(jsonPath("$.paths['/api/v1/transactions'].post.responses['201'].headers.Location").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/transactions'].post.parameters[0].name").value("Idempotency-Key"))
                 .andExpect(jsonPath("$.components.schemas.TransactionResponse.properties.signedAmount.type").value("string"))
+                .andExpect(jsonPath("$.components.schemas.TransactionResponse.properties.destinationSignedAmount.type").value("string"))
+                .andExpect(jsonPath("$.components.schemas.CreateTransactionRequest.properties.destinationAccountId.type").value("integer"))
                 .andExpect(jsonPath("$.components.schemas.TransactionResponse.properties.date.format").value("date"))
                 .andExpect(jsonPath("$.components.schemas.ApiProblem.properties.code.type").value("string"))
                 .andExpect(jsonPath("$.paths['/api/v1/transactions'].post.responses['409'].content['application/problem+json'].schema['$ref']")

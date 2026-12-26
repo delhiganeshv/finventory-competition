@@ -77,18 +77,27 @@ public interface AccountEffectRepository extends Repository<AccountEffect, Long>
             """, countQuery = "select count(e) from AccountEffect e where e.userId = :userId and e.account.id = :id")
     Page<AccountEffect> history(long userId, long id, Pageable page);
 
+    interface Posting {
+        AccountEffect getSource();
+        AccountEffect getDestination();
+    }
+
+    // Only the debit represents a two-account event in the consolidated page.
     String POSTED = """
-            select e from AccountEffect e join fetch e.transaction t
+            select e as source, d as destination from AccountEffect e join fetch e.transaction t
             join fetch e.account left join fetch t.category
+            left join AccountEffect d on d.transaction = t and d.signedAmount > 0 and d.id <> e.id
+            left join fetch d.account
             where e.userId = :userId and t.status = 'POSTED'
+              and (t.kind not in ('TRANSFER', 'CREDIT_CARD_REPAYMENT') or e.signedAmount < 0)
             """;
 
     @Query(value = POSTED + " order by t.transactionDate desc, t.id desc",
-            countQuery = "select count(e) from AccountEffect e where e.userId = :userId and e.transaction.status = 'POSTED'")
-    Page<AccountEffect> postedHistory(long userId, Pageable page);
+            countQuery = "select count(t) from TransactionEvent t where t.userId = :userId and t.status = 'POSTED'")
+    Page<Posting> postedHistory(long userId, Pageable page);
 
     @Query(POSTED + " and t.id = :id")
-    Optional<AccountEffect> postedDetail(long userId, long id);
+    Optional<Posting> postedDetail(long userId, long id);
 
     Optional<AccountEffect> findByUserIdAndId(Long userId, Long id);
 

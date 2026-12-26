@@ -1,17 +1,20 @@
 package com.personalfinance.service;
 
+import com.personalfinance.enums.AccountType;
 import com.personalfinance.enums.CategoryType;
 import com.personalfinance.enums.TransactionKind;
 import com.personalfinance.enums.TransactionStatus;
 import com.personalfinance.exception.BusinessConflictException;
 import com.personalfinance.exception.InvalidFieldException;
 import com.personalfinance.exception.ResourceNotFoundException;
+import com.personalfinance.model.Account;
 import com.personalfinance.model.AccountEffect;
 import com.personalfinance.model.MonetaryAmount;
 import com.personalfinance.model.TransactionEvent;
 import com.personalfinance.pojo.request.CreateTransactionRequest;
 import com.personalfinance.pojo.response.TransactionResponse;
 import com.personalfinance.repository.AccountEffectRepository;
+import com.personalfinance.repository.AccountEffectRepository.Posting;
 import com.personalfinance.repository.TransactionEventRepository;
 import com.personalfinance.repository.UserPreferencesRepository;
 import com.personalfinance.security.AuthenticatedUser;
@@ -66,40 +69,72 @@ public class TransactionService {
         } catch (DateTimeParseException invalid) {
             throw new InvalidFieldException("date");
         }
+        var kind = TransactionKind.valueOf(request.type());
+        boolean transfer = kind == TransactionKind.TRANSFER || kind == TransactionKind.CREDIT_CARD_REPAYMENT;
+        boolean categorized = request.categoryId() != null;
+        if (categorized == transfer) throw new InvalidFieldException("categoryId");
+        Long destinationId = request.destinationAccountId();
+        if (transfer != (destinationId != null) || request.accountId().equals(destinationId)) {
+            throw new InvalidFieldException("destinationAccountId");
+        }
         String title = request.title().strip();
         String notes = request.notes() == null ? "" : request.notes().strip();
         // Length prefixes keep arbitrary separators in either text field unambiguous.
         String fingerprint = RequestFingerprint.digest(String.join("|", request.type(), decimal(amount),
-                request.accountId().toString(), request.categoryId().toString(), request.date(),
+                request.accountId().toString(), (transfer ? destinationId : request.categoryId()).toString(), request.date(),
                 title.length() + ":" + title, notes.length() + ":" + notes));
         try {
             return creation.execute(status -> {
                 var previous = replay(userId, key, fingerprint, amount);
                 if (previous.isPresent()) return previous.get();
 
-                var account = accounts.lockActive(request.accountId());
-                var category = categories.lockActive(request.categoryId(), CategoryType.valueOf(request.type()));
+                long sourceId = request.accountId();
+                // Opposite transfers must acquire the same pair of locks in the same order.
+                var first = accounts.lockActive(transfer ? Math.min(sourceId, destinationId) : sourceId);
+                Account account = first;
+                Account destination = null;
+                if (transfer) {
+                    var second = accounts.lockActive(Math.max(sourceId, destinationId));
+                    account = sourceId < destinationId ? first : second;
+                    destination = sourceId < destinationId ? second : first;
+                    validatePair(kind, account, destination);
+                    validateOpening(userId, destinationId, date);
+                }
+                var category = transfer ? null
+                        : categories.lockActive(request.categoryId(), CategoryType.valueOf(request.type()));
                 validatePrecision(amount, account.getCurrency());
                 var settings = preferences.findById(userId).orElseThrow(ResourceNotFoundException::new);
-                var opening = effects.opening(userId, account.getId()).orElseThrow(BusinessConflictException::new);
-                if (date.isBefore(opening.getTransaction().getTransactionDate())
-                        || date.isAfter(LocalDate.now(ZoneId.of(settings.getTimezone())))) {
+                validateOpening(userId, sourceId, date);
+                if (date.isAfter(LocalDate.now(ZoneId.of(settings.getTimezone())))) {
                     throw new InvalidFieldException("date");
                 }
-                var kind = TransactionKind.valueOf(request.type());
                 var event = new TransactionEvent(userId, kind, TransactionStatus.POSTED, amount,
                         account.getCurrency(), date, category, key, fingerprint,
                         title, notes.isEmpty() ? null : notes);
                 events.save(event);
-                var signed = kind == TransactionKind.EXPENSE ? amount.negate() : amount;
+                var signed = kind == TransactionKind.INCOME ? amount : amount.negate();
                 var effect = effects.save(new AccountEffect(event, account, signed));
-                return new Creation(TransactionResponse.from(effect), false);
+                var credit = transfer ? effects.save(new AccountEffect(event, destination, amount)) : null;
+                return new Creation(TransactionResponse.from(effect, credit), false);
             });
         } catch (DataIntegrityViolationException | BusinessConflictException failure) {
             // The winner may have committed and been archived while this request waited on a lock.
             // Always finish rollback before reading the winner in a fresh transaction.
             return creation.execute(status -> replay(userId, key, fingerprint, amount).orElseThrow(() -> failure));
         }
+    }
+
+    private static void validatePair(TransactionKind kind, Account source, Account destination) {
+        boolean card = destination.getType() == AccountType.CREDIT_CARD;
+        if (source.getType() == AccountType.CREDIT_CARD || card != (kind == TransactionKind.CREDIT_CARD_REPAYMENT)
+                || !source.getCurrency().equals(destination.getCurrency())) {
+            throw new BusinessConflictException();
+        }
+    }
+
+    private void validateOpening(long userId, long accountId, LocalDate date) {
+        var opening = effects.opening(userId, accountId).orElseThrow(BusinessConflictException::new);
+        if (date.isBefore(opening.getTransaction().getTransactionDate())) throw new InvalidFieldException("date");
     }
 
     private static void validatePrecision(BigDecimal amount, String currency) {
@@ -121,7 +156,7 @@ public class TransactionService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public TransactionResponse.History history(PageRequest page) {
         var result = effects.postedHistory(owner.id(), page);
-        return new TransactionResponse.History(result.map(TransactionResponse::from).getContent(),
+        return new TransactionResponse.History(result.map(TransactionService::response).getContent(),
                 page.getPageNumber(), page.getPageSize(), result.getTotalElements());
     }
 
@@ -130,8 +165,12 @@ public class TransactionService {
         return detail(owner.id(), id);
     }
 
+    private static TransactionResponse response(Posting posting) {
+        return TransactionResponse.from(posting.getSource(), posting.getDestination());
+    }
+
     private TransactionResponse detail(long userId, long id) {
-        return effects.postedDetail(userId, id).map(TransactionResponse::from)
+        return effects.postedDetail(userId, id).map(TransactionService::response)
                 .orElseThrow(ResourceNotFoundException::new);
     }
 }

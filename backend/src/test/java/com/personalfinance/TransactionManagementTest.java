@@ -160,6 +160,158 @@ class TransactionManagementTest {
     }
 
     @Test
+    void validatesEachOwnerAndTheLaterOpeningInEitherDirection() throws Exception {
+        long bank = openInr("Bank", "BANK", "10");
+        long late = id(mvc.perform(post("/api/v1/accounts").with(user(subject)).with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID()).contentType("application/json").content("""
+                        {"name":"Cash","type":"CASH","currency":"INR","openingBalance":"2","openingDate":"2025-01-03"}
+                        """)).andExpect(status().isCreated()));
+        long foreign = id(mvc.perform(post("/api/v1/accounts").with(user(other)).with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID()).contentType("application/json").content("""
+                        {"name":"Wallet","type":"WALLET","currency":"INR","openingBalance":"1","openingDate":"2025-01-01"}
+                        """)).andExpect(status().isCreated()));
+        for (String invalid : List.of(movement("TRANSFER", bank, late, "1"), movement("TRANSFER", late, bank, "1"),
+                body(expense, "1").replace("{", "{\"destinationAccountId\":" + bank + ","))) {
+            postEntry(key, invalid).andExpect(status().isBadRequest());
+        }
+        postEntry(key, movement("TRANSFER", bank, foreign, "1")).andExpect(status().isNotFound());
+        postEntry(key, movement("TRANSFER", foreign, bank, "1")).andExpect(status().isNotFound());
+        postEntry(key, movement("TRANSFER", late, bank, "1").replace("2025-01-02", "2025-01-03"))
+                .andExpect(status().isCreated());
+        balance(bank, "11");
+        balance(late, "1");
+    }
+
+    private String movement(String type, long from, long to, String amount) {
+        return """
+                {"type":"%s","title":"Move","accountId":%d,"destinationAccountId":%d,"date":"2025-01-02","amount":"%s"}
+                """.formatted(type, from, to, amount);
+    }
+
+    private void balance(long id, String expected) throws Exception {
+        mvc.perform(get("/api/v1/accounts/" + id).with(user(subject)))
+                .andExpect(jsonPath("$.balance").value(expected))
+                .andExpect(jsonPath("$.canCorrectOpening").value(false));
+    }
+
+    @Test
+    void transferIsOneEventWithTwoAccountHistoriesAndNoOrdinaryFlow() throws Exception {
+        long bank = openInr("Bank", "BANK", "10000");
+        long cash = openInr("Cash", "CASH", "2000");
+        String draft = movement("TRANSFER", bank, cash, "3000");
+        long event = id(postEntry(key, draft).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.signedAmount").value("-3000"))
+                .andExpect(jsonPath("$.destinationSignedAmount").value("3000"))
+                .andExpect(jsonPath("$.categoryId").doesNotExist()));
+        postEntry(key, draft).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(event));
+        postEntry(key, movement("TRANSFER", bank, openInr("Wallet", "WALLET", "0"), "3000"))
+                .andExpect(status().isConflict());
+        balance(bank, "7000");
+        balance(cash, "5000");
+        mvc.perform(get(PATH + "?size=1").with(user(subject)))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.items[0].id").value(event))
+                .andExpect(jsonPath("$.items[0].destinationAccountName").value("Cash"));
+        mvc.perform(get(PATH + "/" + event).with(user(subject)))
+                .andExpect(jsonPath("$.accountId").value(bank))
+                .andExpect(jsonPath("$.destinationAccountId").value(cash));
+        mvc.perform(get(PATH + "/" + event).with(user(other))).andExpect(status().isNotFound());
+        for (long id : List.of(bank, cash)) {
+            mvc.perform(get("/api/v1/accounts/" + id + "/transactions").with(user(subject)))
+                    .andExpect(jsonPath("$.items[0].id").value(event))
+                    .andExpect(jsonPath("$.items[0].signedAmount").value(id == bank ? "-3000" : "3000"));
+        }
+        assertThat(jdbc.queryForObject("select count(*) from account_effects where transaction_id=?", Long.class, event))
+                .isEqualTo(2);
+        checkTotals("12000");
+    }
+
+    private void checkTotals(String position) throws Exception {
+        mvc.perform(get("/api/v1/accounts").with(user(subject)))
+                .andExpect(jsonPath("$.totals[0].currency").value("INR"))
+                .andExpect(jsonPath("$.totals[0].balance").value(position));
+        assertThat(jdbc.queryForObject("""
+                select count(*) from transaction_events where user_id=? and kind in ('INCOME','EXPENSE')
+                """, Long.class, owner)).isZero();
+    }
+
+    @Test
+    void cardRepaymentReducesDebtThenCreatesCreditEvenWhenSourceGoesNegative() throws Exception {
+        long card = openInr("Card", "CREDIT_CARD", "-6000");
+        long bank = openInr("Bank", "BANK", "10000");
+        record Payment(String amount, String sourceBalance, String cardBalance) {}
+        for (var step : List.of(new Payment("4000", "6000", "-2000"), new Payment("2000", "4000", "0"),
+                new Payment("5000", "-1000", "5000"))) {
+            postEntry(UUID.randomUUID(), movement("CREDIT_CARD_REPAYMENT", bank, card, step.amount()))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.destinationSignedAmount").value(step.amount()));
+            balance(bank, step.sourceBalance());
+            balance(card, step.cardBalance());
+            checkTotals("4000");
+        }
+    }
+
+    @Test
+    void rejectsInvalidPairsWithoutReservingTheKey() throws Exception {
+        long bank = openInr("Bank", "BANK", "10000");
+        long cash = openInr("Cash", "CASH", "0");
+        long card = openInr("Card", "CREDIT_CARD", "-2000");
+        String draft = movement("CREDIT_CARD_REPAYMENT", bank, card, "3000");
+        for (String invalid : List.of(movement("TRANSFER", bank, bank, "1"),
+                draft.replace("\"accountId\":" + bank + ",", ""), draft.replace("\"destinationAccountId\":" + card + ",", ""),
+                draft.replace("{", "{\"categoryId\":" + expense + ","), draft.replace("3000", "0"),
+                draft.replace("3000", "-1"), draft.replace("3000", "0.001"))) {
+            postEntry(key, invalid).andExpect(status().isBadRequest());
+        }
+        for (String conflict : List.of(movement("TRANSFER", bank, card, "1"),
+                movement("TRANSFER", card, bank, "1"), movement("CREDIT_CARD_REPAYMENT", bank, cash, "1"),
+                movement("CREDIT_CARD_REPAYMENT", bank, account, "1"))) {
+            postEntry(key, conflict).andExpect(status().isConflict());
+        }
+        mvc.perform(post(PATH).with(user(other)).with(csrf()).header("Idempotency-Key", key)
+                .contentType("application/json").content(draft)).andExpect(status().isNotFound());
+        jdbc.update("update accounts set archived=true where id=?", card);
+        postEntry(key, draft).andExpect(status().isConflict());
+        jdbc.update("update accounts set archived=false where id=?", card);
+        postEntry(key, draft).andExpect(status().isCreated());
+        balance(bank, "7000");
+        balance(card, "1000");
+        checkTotals("8000");
+    }
+
+    @Test
+    void creditFailureRollsBackDebitAndRetryCanRaceOppositeTransfer() throws Exception {
+        long a = openInr("Bank", "BANK", "10");
+        long b = openInr("Cash", "CASH", "0");
+        var draft = movement("TRANSFER", a, b, "9");
+        jdbc.execute("alter table account_effects add constraint test_credit check (signed_amount <> 9)");
+        try {
+            postEntry(key, draft).andExpect(status().isInternalServerError());
+            for (String table : List.of("transaction_events", "account_effects")) {
+                assertThat(jdbc.queryForObject("select count(*) from " + table + " where user_id=?", Long.class, owner))
+                        .isEqualTo(3);
+            }
+        } finally {
+            jdbc.execute("alter table account_effects drop constraint test_credit");
+        }
+        try (var pool = Executors.newFixedThreadPool(3)) {
+            var ready = new CountDownLatch(3);
+            Callable<Integer> forward = () -> concurrentPost(ready, key, draft);
+            Callable<Integer> reverse = () -> concurrentPost(ready, UUID.randomUUID(), movement("TRANSFER", b, a, "2"));
+            var results = pool.invokeAll(List.of(forward, reverse, forward), 15, TimeUnit.SECONDS);
+            assertThat(List.of(results.get(0).get(), results.get(1).get(), results.get(2).get()))
+                    .containsExactlyInAnyOrder(200, 201, 201);
+        }
+        balance(a, "3");
+        balance(b, "7");
+    }
+
+    private int concurrentPost(CountDownLatch ready, UUID operation, String draft) throws Exception {
+        ready.countDown();
+        if (!ready.await(5, TimeUnit.SECONDS)) throw new AssertionError("Timed out");
+        return postEntry(operation, draft).andReturn().getResponse().getStatus();
+    }
+
+    @Test
     void postsBothSignsAndPagesByDateThenId() throws Exception {
         long first = id(postEntry(key, body(income, "0.10")).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.signedAmount").value("0.1")).andExpect(jsonPath("$.status").value("POSTED")));

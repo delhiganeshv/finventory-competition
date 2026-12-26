@@ -144,6 +144,8 @@ M02-T03 derives Categories from the reviewed Accounts cards, Add/Edit Transactio
 
 M02-T04 adapts the reviewed Transactions and Add/Edit Transaction references into history rows, a keyboard-accessible details dialog and a responsive add form. The protected Activity destination uses the existing shell, amount formatter and theme tokens. See TASK-019 for synthetic browser captures.
 
+M03-T01 uses the reviewed mobile and desktop transaction type controls and history rows. Pair labels and directional amounts distinguish transfers and card repayments across themes. See TASK-021.
+
 M02-D06 (remaining screens): reuse the reviewed desktop and mobile Accounts, Transactions and Add/Edit Transaction references. Derive supporting screens from these patterns. Use the responsive shell, shared components and Bootstrap radii. Enable navigation and actions only as their workflows ship, including editing in M03.
 
 Verify accessible loading, empty, validation, error and retry states at 390, 768 and 1440 CSS pixels in light, dark and system modes. Check currency grouping per CORE.FINANCE. Apply DECISION.PRIVACY to forms, captures and evidence. Use synthetic data for demos and verification.

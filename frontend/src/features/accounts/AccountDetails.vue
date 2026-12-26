@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { labels } from '../transactions/transactions'
 import { ref, watch } from 'vue'
 import { Pencil, Archive, ArchiveRestore, ArrowLeft } from '@lucide/vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
@@ -15,7 +16,6 @@ const history = ref<History>()
 const loading = ref(false)
 const failed = ref(false)
 const page = ref(0)
-const labels = { OPENING_BALANCE: 'Opening balance', INCOME: 'Income', EXPENSE: 'Expense' }
 
 async function load() {
   failed.value = false

@@ -30,7 +30,7 @@ export interface Overview extends Page<Account> { totals: { currency: string; ba
 export type History = Page<{
   id: number
   date: string
-  kind: 'OPENING_BALANCE' | 'INCOME' | 'EXPENSE'
+  kind: import('../transactions/transactions').Entry['type']
   signedAmount: string
   currency: string
   status: string

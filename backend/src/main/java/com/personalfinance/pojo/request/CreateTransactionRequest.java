@@ -9,12 +9,13 @@ import jakarta.validation.constraints.Size;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 public record CreateTransactionRequest(
-        @NotNull @Pattern(regexp = "INCOME|EXPENSE") String type,
+        @NotNull @Pattern(regexp = "INCOME|EXPENSE|TRANSFER|CREDIT_CARD_REPAYMENT") String type,
         @NotBlank @Size(max = 120) @Pattern(regexp = "[^\\p{Cc}]+") String title,
         @NotNull @Pattern(regexp = "[0-9]{1,15}(\\.[0-9]{1,4})?")
         @JsonDeserialize(using = DecimalStringDeserializer.class) String amount,
         @NotNull @Positive Long accountId,
-        @NotNull @Positive Long categoryId,
+        @Positive Long categoryId,
+        @Positive Long destinationAccountId,
         @NotNull @Pattern(regexp = "[0-9]{4}-[0-9]{2}-[0-9]{2}") String date,
         @Size(max = 1000) @Pattern(regexp = "[^\\p{Cc}&&[^\\r\\n\\t]]*") String notes) {
 
