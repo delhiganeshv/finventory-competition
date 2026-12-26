@@ -17,6 +17,8 @@ Approved shared model under DECISION.FINANCIAL_MODEL and DECISION.INVESTMENT_DEB
 - Recalculate affected historical periods after confirmed edits and preserve financial history when accounts and categories are archived.
 
 Integrity examples: a ₹2,000 INR transfer leaves net worth and cash flow unchanged. A ₹500 credit card purchase and repayment count as ₹500 of ordinary expense. Investment purchase principal and debt principal settlements have their own classifications. A goal-linked transfer produces one cash movement. Retrying a ₹400 bill posting applies its effect once.
+
+M02-D01/D04 (planned): store monetary amounts as PostgreSQL NUMERIC(19,4) and use BigDecimal throughout. Validate the currency's permitted fractional digits and storage precision before persistence. Reject excess precision without rounding. Keep each original amount and currency. Present account balances grouped by currency and omit unsupported cross-currency totals.
 <!-- END_SECTION: CORE.FINANCE -->
 
 <!-- SECTION: CORE.VALIDATION -->
@@ -32,6 +34,8 @@ Approved consistency approach (exact retry and concurrency mechanisms to be fina
 Use secure server-side web sessions and CSRF protection. Minimize local financial-data caches and determine retention and deletion policies before backup integration.
 
 Mandatory privacy (DECISION.PRIVACY): collect only necessary display names, types, currencies, balances and financial records. Never collect government IDs, bank account or card numbers, PINs, CVVs, OTPs, banking credentials, payment identifiers, demat identifiers or similar sensitive identifiers. Accounts are logical manual tracking records. Exclude unsupported sensitive fields from imports, warn against entering sensitive identifiers in free-text fields, protect financial records, exports, logs and evidence, and use synthetic demo data.
+
+M02-D05 (planned): use Spring transactions for related financial writes and JPA optimistic version checks for mutable financial records. Reject stale edits and handle creation retries per ARCH.API. Coordinate archiving and posting so the active-account check and write cannot race with archival. A posting that wins the race remains in history. If archival wins, reject the new posting.
 <!-- END_SECTION: CORE.VALIDATION -->
 
 <!-- SECTION: CORE.DATES -->
@@ -40,4 +44,6 @@ Mandatory privacy (DECISION.PRIVACY): collect only necessary display names, type
 Keywords: date, timezone, recurrence, period, due date, timestamp
 
 Approved date policy: use Java LocalDate for user-local business dates, Instant for system timestamps stored in UTC, and ZoneId for the user's configurable timezone. Default to Asia/Kolkata. Use the user's timezone for financial period boundaries. Store the user's timezone and starting weekday. Distinguish occurrence dates, posting state and creation times. Confirm detailed period and recurrence edge cases during the relevant module design.
+
+M02-D04 (planned): accept posted income and expenses from the account opening date through today, inclusive. Determine today in the user's timezone. Reject earlier and future dates.
 <!-- END_SECTION: CORE.DATES -->

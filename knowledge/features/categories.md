@@ -3,7 +3,12 @@
 
 Keywords: categories, subcategories, income, expense, icons, colors, ordering, archive
 
-Status: planned. P0 includes default categories for first-time users, custom income and expense categories, subcategories, icon/color selection, editing and archiving. Reordering and category management refinements are requested follow-on work.
+Status: M02-D03 approved and planned for P0. Initialize defaults once per owner, including existing M01 users. Defaults are ordinary owner-scoped categories. Renaming or archiving them must never trigger reseeding.
 
-Categories are owner-scoped and archived categories retain financial history. Categories are used by transaction classification, budget matching and reporting. Detailed default category list, ordering and parent/child validation will be agreed in the category module.
+- **Income** — Salary, Business, Freelance, Interest, Gifts, Other income.
+- **Expenses** — Food & Dining, Groceries, Transport, Housing & Utilities, Shopping, Health, Education, Entertainment, Travel, Other expenses.
+
+Allow custom categories, renaming, icon/color changes and parent reassignment. Type is immutable. Enforce case-insensitive name uniqueness within each owner, type and parent, including at the root. Allow one level of subcategories. Parent and child must share owner and type. Reject cycles and deeper trees, including moves that would place existing children too deep.
+
+Block archival of a parent with active children. Restore a subcategory only under an active parent. Preserve transaction references on archive. Transactions can select a parent or child. For each parent, count direct transactions and those of its children once each. Use the current hierarchy and names for historical classification without versioning. Budget matching and reporting use these classifications. Reordering and management refinements remain follow-on work.
 <!-- END_SECTION: FEATURE.CATEGORIES.OVERVIEW -->

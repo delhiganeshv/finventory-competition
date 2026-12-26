@@ -4,9 +4,11 @@
 Keywords: transaction, income, expense, transfer, tags, suggestions, search, bulk, upcoming, subscriptions
 Dependencies: FEATURE.TRANSACTIONS.LOGIC
 
-Status: planned. The requested transaction types cover income, expenses, account transfers, upcoming and recurring transactions, subscriptions, borrowed and lent money, refunds and repayments.
+Status: M02-D04 approved and planned. To post income or an expense, enter type, title, amount, account, category, transaction date and optional notes. See FEATURE.TRANSACTIONS.LOGIC for validation. Provide paginated history across accounts and within one account, plus transaction details (ARCH.API).
 
-Create, edit and duplicate transactions with custom titles, categories/subcategories, notes, tags, accounts and optional budget/goal links. Void posted transactions and cancel unposted entries. Suggest previously used titles and categories. Filter by date, account, category, amount, type and tags, with search. Mark upcoming transactions paid and lent transactions collected. Support bulk selection, edit/void or cancellation and mobile swipe/long-press with accessible ordinary actions.
+M03 adds transfers, pending transactions, ordinary edits, voiding, refunds, duplication, tags and advanced filtering. The broader backlog includes recurring transactions, subscriptions, borrowed and lent money and repayments.
+
+Later workflows support optional budget/goal links, cancellation of unposted entries, previously used title and category suggestions, search and filtering by date, account, category, amount, type and tags. Mark upcoming transactions paid and lent transactions collected. Support bulk selection, edit/void or cancellation and mobile swipe/long-press with accessible ordinary actions.
 
 P0 includes posted/upcoming income/expense, transfers, notes/tags, suggestions, search/filter, atomic edits, duplicate entry, void/cancel, refunds, manual budget/goal links and marking paid. Recurrence is P1. Subscription design, bulk operations, mobile gestures and repayment shortcuts are deferred refinements. Recurring generation and debt workflows have their own modules.
 <!-- END_SECTION: FEATURE.TRANSACTIONS.OVERVIEW -->
@@ -17,7 +19,9 @@ P0 includes posted/upcoming income/expense, transfers, notes/tags, suggestions, 
 Keywords: transaction, ledger, posting, pending, transfer, refund, balance, deletion
 Dependencies: CORE.FINANCE, CORE.VALIDATION, CORE.DATES
 
-Status: planned; financial model accepted in D2. A transaction event records kind, status, original amount and currency, business date, title, category, notes, tags and optional links. One or more signed account effects retain the exact amount in the affected account currency and applied conversion. Transfers have two effects, potentially in different currencies.
+Status: planned under D2. A transaction event records kind, status, original amount and currency, business date and applicable fields such as title, category, notes, tags and optional links. One or more signed account effects retain the exact amount in the affected account currency and applied conversion. Transfers have two effects, potentially in different currencies.
+
+M02-D04: the server derives owner, account currency, posted status and signed effect. Never trust client-calculated effects. Require an active account and active category of the matching income/expense type, both owned by the authenticated user. Apply CORE.FINANCE precision and CORE.DATES date checks. Event amounts are non-negative. Income and expense amounts must be positive. Income increases the account position and expenses decrease it. For an opening, record the magnitude (including zero) on the event and the signed opening position on the effect.
 
 Pending and scheduled entries appear in upcoming activity. Posting applies their account effects once. Canceling an unposted event has no effect on balances. Voiding a posted event excludes its financial effects while preserving history. Never physically delete posted events. Editing posted events must atomically update effects and related records. Prevent duplicate posting and effects even on retries. Recalculate affected reporting periods and resolve linked contributions or settlements within the same database transaction. Reject changes that violate remaining holdings or debt constraints.
 

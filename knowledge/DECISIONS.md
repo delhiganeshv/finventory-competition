@@ -185,6 +185,24 @@ Keywords: decision, privacy, sensitive identifiers, minimization, synthetic data
 Related knowledge: CORE.VALIDATION, FEATURE.ACCOUNTS.OVERVIEW, FEATURE.DATA_MANAGEMENT.IMPORT_EXPORT.
 <!-- END_SECTION: DECISION.PRIVACY -->
 
+<!-- SECTION: DECISION.M02 -->
+# M02 — Financial foundation
+
+Keywords: M02, decisions, persistence, accounts, categories, transactions, integrity, Stitch, verification
+Dependencies: DECISION.FINANCIAL_MODEL, DECISION.CURRENCY, DECISION.PRIVACY
+
+**Status:** Owner-approved Stage 3 plan. All five implementation tasks in PROGRESS.ORDER are pending. These decisions refine D1–D10 for M02.
+
+| Decision | Approved scope | Detailed rules |
+| --- | --- | --- |
+| M02-D01 | Financial persistence. Derive balances from posted effects across four core tables. | ARCH.DATABASE, CORE.FINANCE |
+| M02-D02 | Account lifecycle. Create the opening position atomically and preserve archived positions. | FEATURE.ACCOUNTS.OVERVIEW |
+| M02-D03 | Category lifecycle. Initialize defaults once per owner and support one level of subcategories. | FEATURE.CATEGORIES.OVERVIEW |
+| M02-D04 | Basic transactions. Post income and expenses in account currency and expose history. | FEATURE.TRANSACTIONS.OVERVIEW, FEATURE.TRANSACTIONS.LOGIC, CORE.DATES |
+| M02-D05 | Financial integrity. Protect concurrent writes, retries and owner boundaries. | CORE.VALIDATION, ARCH.API, ARCH.DATABASE |
+| M02-D06 | UI and verification. Reuse approved references, group balances by currency and enforce D10. | DESIGN.REVIEW, PROGRESS.ORDER |
+<!-- END_SECTION: DECISION.M02 -->
+
 <!-- SECTION: DECISION.KNOWLEDGE_BASE -->
 # Project knowledge and selective retrieval
 
