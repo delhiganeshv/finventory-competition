@@ -35,9 +35,11 @@ M02-T01 (issue #21) merged in PR #22 at ae3c06a. V3 and V4, JPA mappings and pos
 
 M02-T02 (issue #23) merged in PR #24 at 5ff590f.
 
-M02-T03 (issue #25, feature/m02-t03-category-management) implements one-time defaults, category and subcategory management, archive and restore for owner review. See FEATURE.CATEGORIES.OVERVIEW, ARCH.API and TASK-017 in the external evidence pack. Ordinary posting, history filters and integrated milestone checks remain planned for M02-T04 and M02-T05.
+M02-T03 (issue #25) merged in PR #26 at 462fdf0. See FEATURE.CATEGORIES.OVERVIEW and TASK-017.
 
-Future modules still need general transaction contracts and history filters, currency conversion and precision policy for exchange rates. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
+M02-T04 (issue #29, feature/m02-t04-income-expense-management) implements posted income and expenses, atomic effects, idempotent retries, history, details and the protected transaction UI for owner review. See FEATURE.TRANSACTIONS.OVERVIEW, ARCH.API and TASK-019 in the external evidence pack. Integrated milestone verification remains scheduled for M02-T05.
+
+Future modules still need additional transaction types and advanced history filters, currency conversion and precision policy for exchange rates. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->
@@ -61,7 +63,7 @@ Protect Day 7 for release preparation. If constrained, complete and verify P0 be
 
 ## M02 implementation sequence
 
-M02-T01 and M02-T02 merged. M02-T03 is implemented for review under DECISION.M02. M02-T04 and M02-T05 remain planned. Verify each task before advancing. Apply DESIGN.REVIEW throughout the UI work.
+M02-T01 through M02-T03 merged. M02-T04 is implemented for review under DECISION.M02. M02-T05 remains planned. Verify each task before advancing. Apply DESIGN.REVIEW throughout the UI work.
 
 | Task | Scope | Verification focus |
 | --- | --- | --- |

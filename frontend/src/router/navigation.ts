@@ -3,7 +3,7 @@ import { LayoutDashboard, ReceiptText, Wallet, ChartPie, Flag, TrendingUp, HandC
 // Feature paths are reserved here. Add their route and enable the destination when implemented.
 export const destinations = [
   { name: 'dashboard', label: 'Dashboard', path: '/', icon: LayoutDashboard, mobileGroup: 'Home', enabled: true },
-  { name: 'transactions', label: 'Transactions', path: '/transactions', icon: ReceiptText, mobileGroup: 'Activity', enabled: false },
+  { name: 'transactions', label: 'Transactions', path: '/transactions', icon: ReceiptText, mobileGroup: 'Activity', enabled: true },
   { name: 'accounts', label: 'Accounts', path: '/accounts', icon: Wallet, mobileGroup: 'Accounts', enabled: true },
   { name: 'budgets', label: 'Budgets', path: '/budgets', icon: ChartPie, mobileGroup: 'Plan', enabled: false },
   { name: 'goals', label: 'Goals', path: '/goals', icon: Flag, mobileGroup: 'Plan', enabled: false },

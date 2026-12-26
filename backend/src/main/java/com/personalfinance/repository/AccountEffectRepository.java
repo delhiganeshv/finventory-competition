@@ -77,6 +77,19 @@ public interface AccountEffectRepository extends Repository<AccountEffect, Long>
             """, countQuery = "select count(e) from AccountEffect e where e.userId = :userId and e.account.id = :id")
     Page<AccountEffect> history(long userId, long id, Pageable page);
 
+    String POSTED = """
+            select e from AccountEffect e join fetch e.transaction t
+            join fetch e.account left join fetch t.category
+            where e.userId = :userId and t.status = 'POSTED'
+            """;
+
+    @Query(value = POSTED + " order by t.transactionDate desc, t.id desc",
+            countQuery = "select count(e) from AccountEffect e where e.userId = :userId and e.transaction.status = 'POSTED'")
+    Page<AccountEffect> postedHistory(long userId, Pageable page);
+
+    @Query(POSTED + " and t.id = :id")
+    Optional<AccountEffect> postedDetail(long userId, long id);
+
     Optional<AccountEffect> findByUserIdAndId(Long userId, Long id);
 
     boolean existsByUserIdAndAccountId(Long userId, Long accountId);
