@@ -18,7 +18,7 @@ Related knowledge: CORE.RELEASE_SCOPE, PROGRESS.ORDER.
 
 Keywords: decision, financial model, account effects, transaction ledger, balance
 
-**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
+**Status:** Accepted by the owner in Stage 3. M02-T01 implements the persistence foundation (ARCH.DATABASE). Posting and editing workflows remain planned.
 
 - Use transaction events with signed account effects and derived balances.
 - Store opening balances as special transactions.
@@ -191,7 +191,7 @@ Related knowledge: CORE.VALIDATION, FEATURE.ACCOUNTS.OVERVIEW, FEATURE.DATA_MANA
 Keywords: M02, decisions, persistence, accounts, categories, transactions, integrity, Stitch, verification
 Dependencies: DECISION.FINANCIAL_MODEL, DECISION.CURRENCY, DECISION.PRIVACY
 
-**Status:** Owner-approved Stage 3 plan. All five implementation tasks in PROGRESS.ORDER are pending. These decisions refine D1–D10 for M02.
+**Status:** Owner-approved Stage 3 plan. M02-T01 persistence is implemented for review. M02-T02 through M02-T05 remain planned in PROGRESS.ORDER. These decisions refine D1–D10 for M02.
 
 | Decision | Approved scope | Detailed rules |
 | --- | --- | --- |

@@ -3,7 +3,7 @@
 
 Keywords: categories, subcategories, income, expense, icons, colors, ordering, archive
 
-Status: M02-D03 approved and planned for P0. Initialize defaults once per owner, including existing M01 users. Defaults are ordinary owner-scoped categories. Renaming or archiving them must never trigger reseeding.
+M02-T01 implements category persistence, parent ownership and type checks, and name uniqueness (ARCH.DATABASE). M02-D03 management workflows are planned for P0. Initialize defaults once per owner, including existing M01 users. Defaults are ordinary owner-scoped categories. Renaming or archiving them must never trigger reseeding.
 
 - **Income** — Salary, Business, Freelance, Interest, Gifts, Other income.
 - **Expenses** — Food & Dining, Groceries, Transport, Housing & Utilities, Shopping, Health, Education, Entertainment, Travel, Other expenses.

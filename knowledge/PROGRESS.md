@@ -9,7 +9,7 @@ The previous backend Maven Wrapper build and context-start test passed with Java
 
 Version control: baseline 0bf4dad, workflow commit b4a8bb4 and merge b49e157 are on fetched origin/main. PR #2 merged on 2026-12-23 at 03:54:10 UTC, and issue #1 closed. GitHub reported successful backend, frontend, knowledge and GitGuardian checks for PR #2. The owner-approved public competition repository has main protection and required CI checks. See WORKFLOW.GIT and DECISION.VERSION_CONTROL.
 
-Stage 3: the owner accepted D1–D10 and the seven-day roadmap. Documentation PR #4 merged on 2026-12-23 at 13:12:38 UTC (fb31df1). All business features remain unimplemented.
+Stage 3: the owner accepted D1–D10 and the seven-day roadmap. Documentation PR #4 merged on 2026-12-23 at 13:12:38 UTC (fb31df1).
 
 M01-T01 (issue #5): local PostgreSQL Compose, environment-based datasource, JPA schema validation, Flyway discovery and disposable database integration test merged in PR #6 (`048bc8a`). PostgreSQL 17.12 startup, packaged backend connection, Flyway initialization, persistence across restart and container recreation, and the Testcontainers integration test were verified locally. Frontend build and knowledge checks passed. Business migrations will accompany their respective modules.
 
@@ -29,9 +29,11 @@ Both demo identities completed onboarding independently. Their preferences survi
 
 Chromium checks at 390, 768 and 1440 CSS pixels covered sign-in, onboarding, Dashboard and Settings, keyboard focus, scrolling, navigation, direct access, refresh and light, dark and system themes. Offline saves retained the draft for retry. After idle expiry the next save returned 401 and redirected to sign-in. See TASK-013 in the external competition evidence pack.
 
-M01-T07 merged in PR #18 (`134533c`). M01-T01 through M01-T07 are complete. The owner approved M02-D01 through M02-D06 (DECISION.M02) and the task sequence in PROGRESS.ORDER. M02 implementation has yet to begin. After owner review of this documentation, start M02-T01 under a separate focused prompt.
+M01-T07 merged in PR #18 (`134533c`). M01-T01 through M01-T07 are complete. The owner approved M02-D01 through M02-D06 (DECISION.M02) and the task sequence in PROGRESS.ORDER. The M02 handoff merged in PR #20 (`455b1f0`).
 
-Open M02 contracts include the supported currency list and decimal limits, detailed schema and indexes, API paths, payloads and history sort fields, and retry details (key scope across operations, fingerprint normalization and replay status). Clarify how the mandatory opening event affects type/currency changes and how to correct an opening date that would invalidate existing history. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
+M02-T01 (issue #21, `feature/m02-t01-financial-persistence`): V3 and V4, JPA mappings, repositories and posted balances implemented for owner review. See ARCH.DATABASE and TASK-015 in the external evidence pack. M02-T02 through M02-T05 remain planned.
+
+Open M02 contracts include the product currency list and input policy within CORE.FINANCE storage limits, API paths, payloads and history sort fields, and retry details (key scope across operations, fingerprint normalization and replay status). Clarify how the mandatory opening event affects type/currency changes and how to correct an opening date that would invalidate existing history. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->
@@ -55,7 +57,7 @@ Protect Day 7 for release preparation. If constrained, complete and verify P0 be
 
 ## M02 implementation sequence
 
-All five tasks are planned under DECISION.M02. Verify each task before advancing. Apply DESIGN.REVIEW throughout the UI work.
+M02-T01 is implemented for review under DECISION.M02. Four tasks remain planned. Verify each task before advancing. Apply DESIGN.REVIEW throughout the UI work.
 
 | Task | Scope | Verification focus |
 | --- | --- | --- |
