@@ -18,7 +18,7 @@ Approved shared model under DECISION.FINANCIAL_MODEL and DECISION.INVESTMENT_DEB
 
 Integrity examples: a ₹2,000 INR transfer leaves net worth and cash flow unchanged. A ₹500 credit card purchase and repayment count as ₹500 of ordinary expense. Investment purchase principal and debt principal settlements have their own classifications. A goal-linked transfer produces one cash movement. Retrying a ₹400 bill posting applies its effect once.
 
-M02-T01 stores amounts as NUMERIC(19,4) and BigDecimal. The model validates new values against the Java currency fraction digits, four storage decimals and 15 integer digits before insertion. PostgreSQL enforces amount ranges. AccountEffectRepository sums signed effects only for POSTED events. The grouped query returns one position per owned account with its currency, including archived accounts and zero for missing posted effects. Reporting by currency follows in the UI.
+M02-T01 stores amounts as NUMERIC(19,4) and BigDecimal. The model validates new values against the Java currency fraction digits, four storage decimals and 15 integer digits before insertion. PostgreSQL enforces amount ranges. AccountEffectRepository sums signed effects only for POSTED events. The grouped query returns one position per owned account with its currency, including archived accounts and zero for missing posted effects. M02-T02 groups signed totals by currency across all owner accounts including archived records. The UI displays separate positions without conversion.
 <!-- END_SECTION: CORE.FINANCE -->
 
 <!-- SECTION: CORE.VALIDATION -->
@@ -35,7 +35,7 @@ Use secure server-side web sessions and CSRF protection. Minimize local financia
 
 Mandatory privacy (DECISION.PRIVACY): collect only necessary display names, types, currencies, balances and financial records. Never collect government IDs, bank account or card numbers, PINs, CVVs, OTPs, banking credentials, payment identifiers, demat identifiers or similar sensitive identifiers. Accounts are logical manual tracking records. Exclude unsupported sensitive fields from imports, warn against entering sensitive identifiers in free-text fields, protect financial records, exports, logs and evidence, and use synthetic demo data.
 
-M02-D05: M02-T01 implements owner-scoped foreign keys, creation metadata and optimistic version checks. Future services must use Spring transactions for related writes. Reject stale edits and handle creation retries per ARCH.API. Coordinate archiving and posting so the active-account check and write cannot race with archival. A posting that wins the race remains in history. If archival wins, reject the new posting.
+M02-T01 enforces owner-scoped foreign keys and immutable creation metadata. M02-T02 takes an owner-scoped account row lock before checking versions, archive state or history. Future posting services must call AccountWriteGuard.lockActive as the first account read inside a Spring write transaction. Hold the lock through effect insertion and commit. For multiple accounts, acquire locks in ascending ID order. A posting that wins the race remains in history. If archival wins, the guard rejects posting. Opening corrections use the same lock and check ordinary history after acquisition. See ARCH.API for creation retries.
 <!-- END_SECTION: CORE.VALIDATION -->
 
 <!-- SECTION: CORE.DATES -->

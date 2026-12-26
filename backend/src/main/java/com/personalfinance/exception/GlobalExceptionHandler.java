@@ -29,6 +29,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    @ExceptionHandler(InvalidFieldException.class)
+    public ResponseEntity<Object> invalidField(InvalidFieldException exception, WebRequest request) {
+        return handleExceptionInternal(exception, null, HttpHeaders.EMPTY, HttpStatus.BAD_REQUEST, request);
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Object> resourceNotFound(ResourceNotFoundException exception, WebRequest request) {
         return handleExceptionInternal(exception, null, HttpHeaders.EMPTY, HttpStatus.NOT_FOUND, request);
@@ -74,6 +79,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (status.is5xxServerError()) {
             // Exception messages may contain SQL or private request values.
             log.error("API request failed with {}", exception.getClass().getSimpleName());
+        } else if (exception instanceof InvalidFieldException invalid) {
+            problem = validationProblem(status, List.of(new FieldValidationError(invalid.field(), "INVALID_VALUE")));
         } else if (exception instanceof MethodArgumentNotValidException invalid) {
             problem = validationProblem(status, invalid.getBindingResult().getFieldErrors().stream()
                     .map(GlobalExceptionHandler::fieldError).toList());

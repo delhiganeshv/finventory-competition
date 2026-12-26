@@ -191,7 +191,7 @@ Related knowledge: CORE.VALIDATION, FEATURE.ACCOUNTS.OVERVIEW, FEATURE.DATA_MANA
 Keywords: M02, decisions, persistence, accounts, categories, transactions, integrity, Stitch, verification
 Dependencies: DECISION.FINANCIAL_MODEL, DECISION.CURRENCY, DECISION.PRIVACY
 
-**Status:** Owner-approved Stage 3 plan. M02-T01 persistence is implemented for review. M02-T02 through M02-T05 remain planned in PROGRESS.ORDER. These decisions refine D1–D10 for M02.
+**Status:** Owner-approved Stage 3 plan. M02-T01 merged in PR #22. M02-T02 implements account management for owner review. M02-T03 through M02-T05 remain planned in PROGRESS.ORDER. These decisions refine D1–D10 for M02.
 
 | Decision | Approved scope | Detailed rules |
 | --- | --- | --- |

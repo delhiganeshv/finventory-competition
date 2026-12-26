@@ -1,15 +1,81 @@
 package com.personalfinance.repository;
 
+import com.personalfinance.enums.TransactionKind;
+import com.personalfinance.model.Account;
 import com.personalfinance.model.AccountEffect;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 public interface AccountEffectRepository extends Repository<AccountEffect, Long> {
     AccountEffect save(AccountEffect accountEffect);
+
+    interface Position {
+        Account getAccount();
+        BigDecimal getBalance();
+        BigDecimal getOpeningBalance();
+        LocalDate getOpeningDate();
+        long getOrdinaryCount();
+    }
+
+    String POSITIONS = """
+            select a as account,
+                coalesce(sum(case when t.status = 'POSTED' then e.signedAmount else 0 end), 0) as balance,
+                max(case when t.kind = 'OPENING_BALANCE' then e.signedAmount end) as openingBalance,
+                max(case when t.kind = 'OPENING_BALANCE' then t.transactionDate end) as openingDate,
+                count(case when t.kind <> 'OPENING_BALANCE' then 1 end) as ordinaryCount
+            from Account a left join AccountEffect e on e.account = a left join e.transaction t
+            where a.userId = :userId
+            """;
+
+    @Query(value = POSITIONS + " and a.archived = :archived group by a order by a.id",
+            countQuery = "select count(a) from Account a where a.userId = :userId and a.archived = :archived")
+    Page<Position> positions(long userId, boolean archived, Pageable page);
+
+    @Query(POSITIONS + " and a.id = :id group by a")
+    Optional<Position> position(long userId, long id);
+
+    interface Total {
+        String getCurrency();
+        BigDecimal getBalance();
+    }
+
+    @Query("""
+            select a.currency as currency, coalesce(sum(case when t.status = 'POSTED'
+                   then e.signedAmount else 0 end), 0) as balance
+            from Account a left join AccountEffect e on e.account = a left join e.transaction t
+            where a.userId = :userId group by a.currency order by a.currency
+            """)
+    List<Total> totals(long userId);
+
+    @Query("""
+            select e from AccountEffect e join fetch e.transaction t
+            where e.userId = :userId and e.account.id = :id and t.kind = 'OPENING_BALANCE'
+            """)
+    Optional<AccountEffect> opening(long userId, long id);
+
+    boolean existsByUserIdAndAccountIdAndTransactionKindNot(long userId, long accountId, TransactionKind kind);
+
+    // Keep effects immutable to ordinary JPA edits. Only the locked opening workflow may replace the sign/value.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            update account_effects set signed_amount = :amount
+            where user_id = :userId and account_id = :id and transaction_id = :eventId
+            """, nativeQuery = true)
+    int correctOpening(long userId, long id, long eventId, BigDecimal amount);
+
+    @Query(value = """
+            select e from AccountEffect e join fetch e.transaction t
+            where e.userId = :userId and e.account.id = :id order by t.transactionDate desc, t.id desc
+            """, countQuery = "select count(e) from AccountEffect e where e.userId = :userId and e.account.id = :id")
+    Page<AccountEffect> history(long userId, long id, Pageable page);
 
     Optional<AccountEffect> findByUserIdAndId(Long userId, Long id);
 

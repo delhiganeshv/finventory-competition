@@ -4,7 +4,7 @@ import { LayoutDashboard, ReceiptText, Wallet, ChartPie, Flag, TrendingUp, HandC
 export const destinations = [
   { name: 'dashboard', label: 'Dashboard', path: '/', icon: LayoutDashboard, mobileGroup: 'Home', enabled: true },
   { name: 'transactions', label: 'Transactions', path: '/transactions', icon: ReceiptText, mobileGroup: 'Activity', enabled: false },
-  { name: 'accounts', label: 'Accounts', path: '/accounts', icon: Wallet, mobileGroup: 'Accounts', enabled: false },
+  { name: 'accounts', label: 'Accounts', path: '/accounts', icon: Wallet, mobileGroup: 'Accounts', enabled: true },
   { name: 'budgets', label: 'Budgets', path: '/budgets', icon: ChartPie, mobileGroup: 'Plan', enabled: false },
   { name: 'goals', label: 'Goals', path: '/goals', icon: Flag, mobileGroup: 'Plan', enabled: false },
   { name: 'investments', label: 'Investments', path: '/investments', icon: TrendingUp, mobileGroup: 'More', enabled: false },

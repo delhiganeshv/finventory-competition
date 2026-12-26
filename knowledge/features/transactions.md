@@ -27,5 +27,5 @@ Pending and scheduled entries appear in upcoming activity. Posting applies their
 
 Use separate cash-flow classifications for opening balances, transfers, investment principal, debt principal and goal allocations. A refund linked to its original expense where available is a reversing expense on the refund date, including partial refunds. An INR transfer of ₹2,000 between accounts changes each balance once and leaves income/expense unchanged.
 
-M02-T01 validates the effect currency and signed amount against the event in the JPA model. Posting services and transaction endpoints under ARCH.API are planned.
+M02-T01 validates the effect currency and signed amount against the event in the JPA model. M02-T02 posts openings and exposes account-specific read-only history through AccountService and AccountEffectRepository.history. The signed amount belongs to the requested account. Reuse this query for account filtering in M02-T04. Ordinary posting, overall history and event details remain planned.
 <!-- END_SECTION: FEATURE.TRANSACTIONS.LOGIC -->

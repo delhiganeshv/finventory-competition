@@ -83,8 +83,24 @@ public class Account {
         MonetaryAmount.validate(creditLimit, currency);
     }
 
-    public void archive() { archived = true; }
+    public void edit(String name, String icon, String color, BigDecimal creditLimit) {
+        MonetaryAmount.validate(creditLimit, currency);
+        this.name = name;
+        this.icon = icon;
+        this.color = color;
+        this.creditLimit = creditLimit;
+    }
 
+    public void archive() { archived = true; }
+    public void restore() { archived = false; }
+
+    public void openingCorrected() {
+        // Dirty the aggregate root so a correction also advances its optimistic version.
+        updatedAt = Instant.now();
+    }
+
+    public String getIcon() { return icon; }
+    public String getColor() { return color; }
     public String getName() { return name; }
     public AccountType getType() { return type; }
     public String getCurrency() { return currency; }
