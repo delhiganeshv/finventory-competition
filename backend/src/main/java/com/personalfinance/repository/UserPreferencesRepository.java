@@ -15,6 +15,9 @@ public interface UserPreferencesRepository extends JpaRepository<UserPreferences
             nativeQuery = true)
     void initialize(long userId);
 
+    @Query(value = "SELECT initialize_categories(:userId)", nativeQuery = true)
+    long initializeCategories(long userId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<UserPreferences> findByUserId(long userId);
 }

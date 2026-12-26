@@ -3,12 +3,14 @@
 
 Keywords: categories, subcategories, income, expense, icons, colors, ordering, archive
 
-M02-T01 implements category persistence, parent ownership and type checks, and name uniqueness (ARCH.DATABASE). M02-D03 management workflows are planned for P0. Initialize defaults once per owner, including existing M01 users. Defaults are ordinary owner-scoped categories. Renaming or archiving them must never trigger reseeding.
+M02-T03 implements M02-D03 in CategoryService and frontend/src/features/categories/. Flyway V5 backfills existing preferences. UserIdentityService.provision seeds new users within the sign-in transaction. Each owner can change or archive any default. The private initialization marker survives later sign-ins, even with zero active categories (ARCH.DATABASE).
 
 - **Income** — Salary, Business, Freelance, Interest, Gifts, Other income.
 - **Expenses** — Food & Dining, Groceries, Transport, Housing & Utilities, Shopping, Health, Education, Entertainment, Travel, Other expenses.
 
-Allow custom categories, renaming, icon/color changes and parent reassignment. Type is immutable. Enforce case-insensitive name uniqueness within each owner, type and parent, including at the root. Allow one level of subcategories. Parent and child must share owner and type. Reject cycles and deeper trees, including moves that would place existing children too deep.
+Create income or expense roots and direct subcategories. Names are stripped, limited to 80 characters and unique ignoring case within owner, type and parent, including archived siblings and roots. Type is fixed. Edit name, Lucide icon, colour and parent. Move a leaf to the top level or to an active root of the same owner and type. Any child, even archived, keeps its parent at the top level. Reject self-parenting, cycles and deeper nesting.
 
-Block archival of a parent with active children. Restore a subcategory only under an active parent. Preserve transaction references on archive. Transactions can select a parent or child. For each parent, count direct transactions and those of its children once each. Use the current hierarchy and names for historical classification without versioning. Budget matching and reporting use these classifications. Reordering and management refinements remain follow-on work.
+Archive children before their parent. Restore the parent first or move an archived child to an eligible location before restoration. Archival preserves metadata, identifiers and existing transaction links. The protected Categories destination in the desktop sidebar and mobile More group provides expense and income lists, grouped children, forms, archive confirmation and an archived view with restore. The client reads all pages before grouping and presenting parent choices.
+
+M02-T04 will allow direct classification by an active root or child. Reassignment changes the current classification of historical records. Future budgets and reports must use current names and hierarchy, counting direct parent transactions and each child's transactions exactly once. Reordering, historical versions, bulk actions and merging remain outside M02-T03.
 <!-- END_SECTION: FEATURE.CATEGORIES.OVERVIEW -->

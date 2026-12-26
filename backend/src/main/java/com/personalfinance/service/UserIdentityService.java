@@ -21,6 +21,7 @@ public class UserIdentityService {
         users.upsert(provider, subject, displayName, email);
         User user = find(provider, subject);
         preferences.initialize(user.getId());
+        preferences.initializeCategories(user.getId());
         return user;
     }
 
