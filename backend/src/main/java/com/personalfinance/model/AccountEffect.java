@@ -62,8 +62,8 @@ public class AccountEffect {
         }
         BigDecimal expected = switch (transaction.getKind()) {
             case OPENING_BALANCE, TRANSFER, CREDIT_CARD_REPAYMENT -> signedAmount.abs();
-            case INCOME, REFUND, SELL -> signedAmount;
-            case EXPENSE, BUY -> signedAmount.negate();
+            case INCOME, REFUND, SELL, BORROW, COLLECT -> signedAmount;
+            case EXPENSE, BUY, LEND, REPAY -> signedAmount.negate();
         };
         if (!currency.equals(transaction.getCurrency()) || expected.compareTo(transaction.getAmount()) != 0) {
             throw new IllegalArgumentException("Effect does not match transaction amount or currency");

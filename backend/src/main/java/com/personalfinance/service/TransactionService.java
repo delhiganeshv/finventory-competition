@@ -52,6 +52,7 @@ import static com.personalfinance.pojo.response.AccountResponse.decimal;
 @Service
 public class TransactionService {
     private final CurrencyService fx;
+    private final DebtService debts;
     private final InvestmentService investments;
     private final TagRepository tags;
     private final TransactionHistoryRepository histories;
@@ -68,7 +69,8 @@ public class TransactionService {
                               TransactionEventRepository events, AccountEffectRepository effects,
                               UserPreferencesRepository preferences, PlatformTransactionManager transactions,
                               EntityManager entityManager, TagRepository tags, TransactionHistoryRepository history,
-                              CurrencyService fx, InvestmentService investments) {
+                              CurrencyService fx, InvestmentService investments, DebtService debts) {
+        this.debts = debts;
         this.fx = fx;
         this.investments = investments;
         this.tags = tags;
@@ -352,6 +354,7 @@ public class TransactionService {
             }
         }
         // Both signed effects enter or leave the position together. Negative assets and card credit are valid.
+        if (event.getDebtId() != null) debts.checkVoid(event);
         if (event.getInvestmentId() != null) investments.checkVoid(event);
         event.transition(next, actual);
         if (next == TransactionStatus.POSTED && event.getDestinationAmount() == null) fx.snapshot(event);

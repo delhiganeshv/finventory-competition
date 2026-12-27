@@ -10,7 +10,9 @@ Income, gross expenses, refunds, net expenses and net cash flow use CORE.FINANCE
 
 Budget cards compare each configured limit for every calendar month the selection touches, including all days of partial endpoint months. Overall and exact-category limits are independent comparisons. See FEATURE.BUDGETS.LOGIC. Empty months can still have allocations. Goals affect only their virtual history.
 
-Account-specific filtering, historical net worth, subscriptions and debt analytics remain planned. See DECISION.M04 and ARCH.API.
+Account-specific filtering, historical net worth, subscriptions and advanced debt analytics remain planned. See DECISION.M04 and ARCH.API.
 
 M05-T01 adds an independent reporting-currency summary to Reports and Dashboard. See FEATURE.CURRENCY.LOGIC. Holdings and trade performance appear in Investments. Purchases and sales do not enter ordinary flows or monthly spending.
+
+M05-T02 shares the current consolidated position with Dashboard. Realized investment results are cumulative through today and unrealized gains use current holdings. Neither enters ordinary period income. Period interest paid and received are components of expense and income, converted at the posting snapshot or the applicable dated fallback. The original cash currency, posting date and interest category drive activity charts, reports and monthly budget comparisons. Loan proceeds, principal payments, trade cash and valuation changes are excluded from these flows.
 <!-- END_SECTION: FEATURE.REPORTS.OVERVIEW -->

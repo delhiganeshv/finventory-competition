@@ -55,6 +55,13 @@ public class TransactionEvent {
     private String reportingCurrency;
     @Column(precision = 30, scale = 15)
     private BigDecimal reportingRate;
+    private Long debtId;
+    @Column(precision = 19, scale = 4)
+    private BigDecimal principal;
+    @Column(precision = 19, scale = 4)
+    private BigDecimal interest;
+    @Column(precision = 19, scale = 4)
+    private BigDecimal cashInterest;
     private Long investmentId;
     private String assetCurrency;
     @Column(precision = 30, scale = 12)
@@ -76,6 +83,19 @@ public class TransactionEvent {
         reportingCurrency = target;
         reportingRate = rate;
     }
+
+    public void debt(long id, BigDecimal principal, BigDecimal interest, BigDecimal cashInterest, BigDecimal rate) {
+        debtId = id;
+        this.principal = principal;
+        this.interest = interest;
+        this.cashInterest = cashInterest;
+        appliedRate = rate;
+    }
+
+    public Long getDebtId() { return debtId; }
+    public BigDecimal getPrincipal() { return principal; }
+    public BigDecimal getInterest() { return interest; }
+    public BigDecimal getCashInterest() { return cashInterest; }
 
     public void trade(long asset, String code, BigDecimal units, BigDecimal price, BigDecimal charges,
                       BigDecimal settlement, BigDecimal rate) {
@@ -178,7 +198,7 @@ public class TransactionEvent {
     }
 
     public boolean editable() {
-        return investmentId == null && kind != TransactionKind.OPENING_BALANCE && kind != TransactionKind.REFUND
+        return debtId == null && investmentId == null && kind != TransactionKind.OPENING_BALANCE && kind != TransactionKind.REFUND
                 && (status.outstanding() || status == TransactionStatus.POSTED);
     }
 

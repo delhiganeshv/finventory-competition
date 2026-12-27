@@ -59,7 +59,9 @@ M04-T01 (issue #45, TASK-027) merged in PR #46 at 8c8f136. Flyway V10, monthly b
 
 M04-T02 (issue #47, TASK-028) merged in PR #48 at 5cccace. Posted income of INR 10,000 less 4,000 in purchases plus a 500 refund gave 6,500 net cash flow. January utilization was 4,000 and February expenses were negative 500. See FEATURE.REPORTS.OVERVIEW and ARCH.TESTING.
 
-M05-T01 (issue #49, TASK-029) implements DECISION.M05 on feature/m05-t01-currency-investments. Flyway V11 adds dated rates, preserved conversion details and manual investment tracking. Verification passed 96 Maven tests, 61 Vitest tests, the frontend production build, 63 knowledge sections and 11 context tests. Reporting and ledger checks use synthetic PostgreSQL fixtures. Review and merge pending. M05-T02 retains borrowing, lending, settlements, interest, combined net worth and final milestone reconciliation.
+M05-T01 (issue #49, TASK-029) implements DECISION.M05 on feature/m05-t01-currency-investments. Flyway V11 adds dated rates, preserved conversion details and manual investment tracking. Verification passed 96 Maven tests, 61 Vitest tests, the frontend production build, 63 knowledge sections and 11 context tests. Reporting and ledger checks use synthetic PostgreSQL fixtures. Merged via PR #50 at 07fc65a. Issue #49 closed.
+
+M05-T02 (issue #51, TASK-030) implements M05-D03 and M05-D04 on feature/m05-t02-debt-integration. Flyway V12, Debts, interest-aware reporting and consolidated valuation complete M05 implementation. PostgreSQL fixtures reconcile cash, debt principal, card balances, investment values, budgets and flows. See FEATURE.DEBTS.LOGIC and FEATURE.DASHBOARD.OVERVIEW. Local verification passed 103 Maven tests, 62 Vitest tests, the production Vue build, 63 knowledge sections and 11 context tests. PR review and owner-approved merge pending.
 
 Future decisions include recurrence policies, restore conflicts and the judging timeline. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
@@ -109,7 +111,7 @@ M03-T07 aggregates signed positions and posted reporting activity. M03-T08 expos
 
 ## M05 implementation sequence
 
-M05-T01 covers manual currency conversion, cross-currency account transfers and manual investments. M05-T02 follows with debts and final reconciliation. See DECISION.M05.
+M05-T01 covers manual currency conversion, cross-currency account transfers and manual investments. M05-T02 implements debts and final reconciliation. See DECISION.M05.
 <!-- END_SECTION: PROGRESS.ORDER -->
 
 <!-- SECTION: PROGRESS.DEMO -->

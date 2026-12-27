@@ -16,7 +16,7 @@ M03-T03 uses the reviewed edit dialog for posted entries too. Details offer Edit
 
 M03-T04 uses transaction details to confirm a permanent void and display voided history. Posted expenses display original, refunded and remaining amounts. Add refund accepts amount, actual date and optional notes. Open the original from a refund. A linked expense permits descriptive edits while any posted refund exists.
 
-The broader backlog includes recurring transactions, subscriptions, borrowed and lent money and repayments.
+The broader backlog includes recurring transactions and subscriptions. See FEATURE.DEBTS.LOGIC for manual repayments.
 
 Later workflows support optional budget/goal links and amount ranges. Mark upcoming transactions paid and lent transactions collected. Support bulk selection, edit/void or cancellation and mobile swipe/long-press with accessible ordinary actions.
 
@@ -72,4 +72,6 @@ M03-T05 associates tags under the existing owner and version checks. Preserve as
 M03-T06 uses the same owner and repeatable-read snapshot for the filtered count, ordered event IDs, effect projection and tag batch. Either leg matches a movement. Multiple matching legs and tags still yield one event. Sorting undated pending entries uses the local creation day. A date range excludes entries with neither actual nor expected date. Cancelled, voided, opening and refund rows remain available by status or type.
 
 M05-T01 extends the asset transfer pair to different currencies. Apply FEATURE.CURRENCY.LOGIC to both signed effects. BUY and SELL are posted only through trade execution. Preserve ledger versions, retry identity and void history. Validate holdings on reversal per FEATURE.INVESTMENTS.CALCULATIONS.
+
+M05-T02 adds posted BORROW, LEND, REPAY and COLLECT events through FEATURE.DEBTS.LOGIC. Each event has one signed effect and a frozen debt-to-account rate. The category on a mixed settlement classifies only its cash interest. The ordinary lifecycle permits confirmed versioned voids with debt dependency checks.
 <!-- END_SECTION: FEATURE.TRANSACTIONS.LOGIC -->

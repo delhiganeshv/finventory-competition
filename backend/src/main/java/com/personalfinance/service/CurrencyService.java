@@ -6,7 +6,9 @@ import com.personalfinance.exception.ResourceNotFoundException;
 import com.personalfinance.model.MonetaryAmount;
 import com.personalfinance.model.TransactionEvent;
 import com.personalfinance.pojo.request.MarketRequest.Quote;
-import com.personalfinance.repository.AccountEffectRepository;
+import com.personalfinance.pojo.response.Portfolio;
+import com.personalfinance.repository.AccountEffectRepository.Position;
+import com.personalfinance.repository.DebtRepository;
 import com.personalfinance.repository.MarketRepository;
 import com.personalfinance.repository.UserPreferencesRepository;
 import com.personalfinance.security.AuthenticatedUser;
@@ -32,17 +34,16 @@ public class CurrencyService {
     private final MarketRepository market;
     private final UserPreferencesRepository preferences;
     private final AuthenticatedUser owner;
-    private final AccountEffectRepository effects;
 
-    public CurrencyService(MarketRepository market, UserPreferencesRepository preferences, AuthenticatedUser owner,
-                           AccountEffectRepository effects) {
+    public CurrencyService(MarketRepository market, UserPreferencesRepository preferences, AuthenticatedUser owner) {
         this.market = market;
         this.preferences = preferences;
         this.owner = owner;
-        this.effects = effects;
     }
 
-    public record Summary(String currency, String cash, String income, String expenses, List<String> missing) {}
+    public record Summary(String currency, String cash, String income, String expenses, List<String> missing,
+                          String assets, String liabilities, String netWorth, String borrowed, String lent,
+                          String portfolio, String realized, String unrealized, String interestPaid, String interestReceived) {}
 
     LocalDate today() {
         return LocalDate.now(ZoneId.of(preferences.findById(owner.id()).orElseThrow(ResourceNotFoundException::new).getTimezone()));
@@ -133,17 +134,68 @@ public class CurrencyService {
     }
 
     // Keep original-currency charts and budgets independent of conversion coverage.
-    Summary summary(LocalDate start, LocalDate end, String target, LocalDate today) {
+    Summary summary(LocalDate start, LocalDate end, String target, LocalDate today, Portfolio portfolio,
+                    List<Position> accounts, List<DebtRepository.Position> loans) {
         var rates = observations(target);
         var missing = new TreeSet<String>();
-        var cash = ZERO;
-        for (var position : effects.totals(owner.id())) {
-            if (position.getBalance().signum() == 0) continue;
-            var rate = rates.at(position.getCurrency(), today);
-            if (rate == null) missing.add(position.getCurrency() + " → " + target + " · " + today);
-            else cash = cash.add(round(position.getBalance().multiply(rate), target));
+        var assets = ZERO;
+        var liabilities = ZERO;
+        boolean assetsKnown = true;
+        boolean liabilitiesKnown = true;
+        // Preserve grouped account cash while classifying each signed position before netting.
+        var balances = new TreeMap<String, BigDecimal>();
+        for (var account : accounts) {
+            balances.merge(account.getAccount().getCurrency(), account.getBalance(), BigDecimal::add);
+            var signed = account.getBalance();
+            if (signed.signum() == 0) continue;
+            var rate = rates.at(account.getAccount().getCurrency(), today);
+            if (rate == null) {
+                missing.add(account.getAccount().getCurrency() + " → " + target + " · " + today);
+                if (signed.signum() > 0) assetsKnown = false;
+                else liabilitiesKnown = false;
+            } else if (signed.signum() > 0) assets = assets.add(round(signed.multiply(rate), target));
+            else liabilities = liabilities.subtract(round(signed.multiply(rate), target));
         }
-        var balance = missing.isEmpty() ? decimal(cash) : null;
+        var cash = ZERO;
+        for (var position : balances.entrySet()) {
+            if (position.getValue().signum() == 0) continue;
+            var rate = rates.at(position.getKey(), today);
+            if (rate == null) missing.add(position.getKey() + " → " + target + " · " + today);
+            else cash = cash.add(round(position.getValue().multiply(rate), target));
+        }
+        var balance = assetsKnown && liabilitiesKnown ? decimal(cash) : null;
+        var borrowed = ZERO;
+        var lent = ZERO;
+        boolean borrowedKnown = true;
+        boolean lentKnown = true;
+        for (var debt : loans) {
+            if (debt.getOutstanding().signum() == 0) continue;
+            var rate = rates.at(debt.getCurrency(), today);
+            if (rate == null) {
+                missing.add(debt.getCurrency() + " → " + target + " · " + today);
+                if (debt.getBorrowed()) borrowedKnown = false;
+                else lentKnown = false;
+            } else {
+                var principal = round(debt.getOutstanding().multiply(rate), target);
+                if (debt.getBorrowed()) borrowed = borrowed.add(principal);
+                else lent = lent.add(principal);
+            }
+        }
+        assetsKnown &= lentKnown && portfolio.value() != null;
+        liabilitiesKnown &= borrowedKnown;
+        liabilities = liabilities.add(borrowed);
+        assets = assets.add(lent);
+        if (portfolio.value() != null) assets = assets.add(new BigDecimal(portfolio.value()));
+        if (portfolio.realized() == null) missing.add("Historical rates for investment sales");
+        for (var holding : portfolio.holdings()) {
+            if (holding.converted() == null && new BigDecimal(holding.quantity()).signum() > 0) {
+                if (holding.price() == null) missing.add("Price: " + holding.name());
+                if (holding.rate() == null) missing.add(holding.currency() + " → " + target + " · " + today);
+            }
+        }
+        var paid = ZERO;
+        var received = ZERO;
+        boolean interestComplete = true;
         var income = ZERO;
         var expenses = ZERO;
         boolean complete = true;
@@ -152,11 +204,21 @@ public class CurrencyService {
             if (rate == null) rate = rates.at(event.getCurrency(), event.getTransactionDate());
             if (rate == null) {
                 missing.add(event.getCurrency() + " → " + target + " · " + event.getTransactionDate());
+                if (event.getDebtId() != null) interestComplete = false;
                 complete = false;
                 continue;
             }
-            var amount = round(event.getAmount().multiply(rate), target);
+            var flow = event.getDebtId() == null ? event.getAmount() : event.getCashInterest();
+            var amount = round(flow.multiply(rate), target);
             switch (event.getKind()) {
+                case REPAY -> {
+                    paid = paid.add(amount);
+                    expenses = expenses.add(amount);
+                }
+                case COLLECT -> {
+                    received = received.add(amount);
+                    income = income.add(amount);
+                }
                 case INCOME -> income = income.add(amount);
                 case EXPENSE -> expenses = expenses.add(amount);
                 case REFUND -> expenses = expenses.subtract(amount);
@@ -164,6 +226,11 @@ public class CurrencyService {
             }
         }
         return new Summary(target, balance, complete ? decimal(income) : null,
-                complete ? decimal(expenses) : null, List.copyOf(missing));
+                complete ? decimal(expenses) : null, List.copyOf(missing),
+                assetsKnown ? decimal(assets) : null, liabilitiesKnown ? decimal(liabilities) : null,
+                assetsKnown && liabilitiesKnown ? decimal(assets.subtract(liabilities)) : null,
+                borrowedKnown ? decimal(borrowed) : null, lentKnown ? decimal(lent) : null,
+                portfolio.value(), portfolio.realized(), portfolio.unrealized(),
+                interestComplete ? decimal(paid) : null, interestComplete ? decimal(received) : null);
     }
 }

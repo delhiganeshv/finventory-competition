@@ -184,6 +184,11 @@ public class InvestmentService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Portfolio portfolio() {
+        return valuation(true);
+    }
+
+    // Dashboard and reports need the same replay and valuation, without serializing trade history.
+    Portfolio valuation(boolean historyRequested) {
         var user = owner.id();
         var target = preferences.findById(user).orElseThrow(ResourceNotFoundException::new).getReportingCurrency();
         var today = fx.today();
@@ -233,7 +238,7 @@ public class InvestmentService {
                     decimal(holding.quantity()), decimal(cost), decimal(holding.average()), decimal(gain),
                     price == null ? null : decimal(price.getPrice()), price == null ? null : price.getDate(),
                     decimal(value), value == null ? null : decimal(value.subtract(cost)), decimal(rate), decimal(base),
-                    trades.reversed().stream().map(this::entry).toList()));
+                    historyRequested ? trades.reversed().stream().map(this::entry).toList() : List.of()));
         }
         var shares = new TreeMap<String, String>();
         if (priced && total.signum() > 0) {

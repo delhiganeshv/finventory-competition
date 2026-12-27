@@ -10,6 +10,7 @@ import ReportsView from '../features/reports/ReportsView.vue'
 import DashboardView from '../features/dashboard/DashboardView.vue'
 import CategoriesView from '../features/categories/CategoriesView.vue'
 import BudgetsView from '../features/planning/BudgetsView.vue'
+import DebtsView from '../features/debts/DebtsView.vue'
 import InvestmentsView from '../features/investments/InvestmentsView.vue'
 import GoalsView from '../features/planning/GoalsView.vue'
 import TransactionsView from '../features/transactions/TransactionsView.vue'
@@ -45,6 +46,7 @@ export function createAppRouter(pinia: Pinia, history: RouterHistory = createWeb
         { path: 'accounts/:id(\\d+)?', name: 'accounts', component: AccountsView, meta: { title: 'Accounts' } },
         { path: 'categories', name: 'categories', component: CategoriesView, meta: { title: 'Categories' } },
         { path: 'budgets', name: 'budgets', component: BudgetsView, meta: { title: 'Budgets' } },
+        { path: 'debts', name: 'debts', component: DebtsView, meta: { title: 'Debts' } },
         { path: 'investments', name: 'investments', component: InvestmentsView, meta: { title: 'Investments' } },
         { path: 'goals', name: 'goals', component: GoalsView, meta: { title: 'Goals' } },
         { path: 'settings', name: 'settings', component: PreferencesView, meta: { title: 'Settings' } },

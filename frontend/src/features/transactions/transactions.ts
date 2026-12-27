@@ -35,7 +35,7 @@ export type Posting = (
 export interface Entry {
   tags: Tag[]
   id: number
-  type: Posting['type'] | 'BUY' | 'SELL' | 'OPENING_BALANCE' | 'REFUND'
+  type: Posting['type'] | 'BORROW' | 'LEND' | 'REPAY' | 'COLLECT' | 'BUY' | 'SELL' | 'OPENING_BALANCE' | 'REFUND'
   originalExpenseId: number | null
   canRefund: boolean
   refundedAmount: string | null
@@ -67,7 +67,10 @@ export interface History { items: Entry[]; page: number; size: number; totalElem
 export const postingTypes = {
   EXPENSE: 'Expense', INCOME: 'Income', TRANSFER: 'Transfer', CREDIT_CARD_REPAYMENT: 'Card repayment',
 }
-export const labels = { BUY: 'Investment purchase', SELL: 'Investment sale', OPENING_BALANCE: 'Opening balance', REFUND: 'Refund', ...postingTypes }
+export const labels = {
+  BORROW: 'Borrowing', LEND: 'Lending', REPAY: 'Loan payment', COLLECT: 'Loan collection',
+  BUY: 'Investment purchase', SELL: 'Investment sale', OPENING_BALANCE: 'Opening balance', REFUND: 'Refund', ...postingTypes,
+}
 export function invalidAmount(amount: string, digits: number) {
   return !/^\d{1,15}(\.\d{1,4})?$/.test(amount) || !/[1-9]/.test(amount)
     || (amount.split('.')[1]?.length ?? 0) > digits

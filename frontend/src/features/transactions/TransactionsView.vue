@@ -13,10 +13,11 @@ import { formatBusinessDate, formatCurrency, formatTimestamp } from '../../utils
 import { accounts } from '../accounts/accounts'
 import TransactionFilters from './TransactionFilters.vue'
 import TransactionDialog from './TransactionDialog.vue'
-import { invalidAmount, actions, statuses, labels, transactions, type Action, type Entry, type History } from './transactions'
+import { postingTypes, invalidAmount, actions, statuses, labels, transactions, type Action, type Entry, type History } from './transactions'
 
 const timezone = usePreferencesStore().current!.timezone
-const icons = { BUY: ArrowUpRight, SELL: ArrowDownLeft, REFUND: ArrowDownLeft, EXPENSE: ArrowUpRight, INCOME: ArrowDownLeft, OPENING_BALANCE: Landmark,
+const icons = { BORROW: ArrowDownLeft, LEND: ArrowUpRight, REPAY: ArrowUpRight, COLLECT: ArrowDownLeft,
+  BUY: ArrowUpRight, SELL: ArrowDownLeft, REFUND: ArrowDownLeft, EXPENSE: ArrowUpRight, INCOME: ArrowDownLeft, OPENING_BALANCE: Landmark,
   TRANSFER: ArrowRightLeft, CREDIT_CARD_REPAYMENT: CreditCard }
 const history = ref<History>()
 const page = ref(0)
@@ -295,7 +296,7 @@ async function saved(entry: Entry) {
           </template>
           <dt>Recorded</dt><dd>{{ formatTimestamp(detail.createdAt, timezone) }}</dd>
         </dl>
-        <button v-if="!action && detail.type !== 'OPENING_BALANCE' && detail.type !== 'REFUND' && detail.type !== 'BUY' && detail.type !== 'SELL'"
+        <button v-if="!action && detail.type in postingTypes"
           class="btn btn-outline-secondary mt-3" @click="duplicate = detail; detailOpen = false; adding = true">
           Duplicate transaction
         </button>
@@ -305,7 +306,7 @@ async function saved(entry: Entry) {
             <button v-if="outstanding" class="btn btn-primary" @click="confirmAction('post')">Post transaction</button>
             <button v-if="detail.status === 'UPCOMING'" class="btn btn-outline-primary"
               @click="confirmAction('mark-pending')">Mark pending</button>
-            <button v-if="detail.type !== 'REFUND' && detail.type !== 'BUY' && detail.type !== 'SELL'" class="btn btn-outline-primary" @click="edit(detail)">Edit</button>
+            <button v-if="detail.type in postingTypes" class="btn btn-outline-primary" @click="edit(detail)">Edit</button>
             <button v-if="outstanding" class="btn btn-outline-danger" @click="confirmAction('cancel')">Cancel transaction</button>
             <button v-if="posted && detail.canRefund"
               class="btn btn-primary" @click="confirmAction('refund')">Add refund</button>
