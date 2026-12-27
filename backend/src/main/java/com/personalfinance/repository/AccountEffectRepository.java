@@ -105,11 +105,15 @@ public interface AccountEffectRepository extends Repository<AccountEffect, Long>
     interface Posting {
         AccountEffect getSource();
         AccountEffect getDestination();
+        BigDecimal getRefunded();
     }
 
     // Only the debit represents a two-account event in the consolidated page.
     String ACTIVITY = """
-            select e as source, d as destination from AccountEffect e join fetch e.transaction t
+            select e as source, d as destination,
+                (select sum(r.amount) from TransactionEvent r where r.userId = t.userId
+                    and r.originalExpenseId = t.id and r.status = 'POSTED') as refunded
+            from AccountEffect e join fetch e.transaction t
             join fetch e.account left join fetch t.category
             left join AccountEffect d on d.transaction = t and d.signedAmount > 0 and d.id <> e.id
             left join fetch d.account

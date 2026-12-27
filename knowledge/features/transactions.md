@@ -14,7 +14,9 @@ M03-T02 adds a status selector and expected date for unposted activity. Details 
 
 M03-T03 uses the reviewed edit dialog for posted entries too. Details offer Edit for eligible transactions. The form displays the fixed type and status and loads the actual date for posted entries. A failed save keeps the draft open. Reopen details for the current version after a conflict. Saving refreshes history and the distinct old and new accounts.
 
-Later M03 work includes voiding, refunds, duplication, tags and advanced filtering. The broader backlog includes recurring transactions, subscriptions, borrowed and lent money and repayments.
+M03-T04 uses transaction details to confirm a permanent void and display voided history. Posted expenses display original, refunded and remaining amounts. Add refund accepts amount, actual date and optional notes. Open the original from a refund. A linked expense permits descriptive edits while any posted refund exists.
+
+Later M03 work includes duplication, tags and advanced filtering. The broader backlog includes recurring transactions, subscriptions, borrowed and lent money and repayments.
 
 Later workflows support optional budget/goal links, previously used title and category suggestions, search and filtering by date, account, category, amount, type and tags. Mark upcoming transactions paid and lent transactions collected. Support bulk selection, edit/void or cancellation and mobile swipe/long-press with accessible ordinary actions.
 
@@ -39,9 +41,13 @@ Actual and projected positions derive from the committed rows. Each affected acc
 
 Lock the owned event before checking version and eligibility. Each edit advances the version, including an account-only change. Marking pending and cancellation retain effects. Posting locks active accounts in ID order then the applicable active category. Recheck ownership, pair, currency, precision and opening dates. Commit the actual date and POSTED state together to activate both sides without inserting effects again. Rollback preserves the prior state and projections. A second writer with the old version conflicts. Creation retries use the original request and source currency even after edits and return current details.
 
-Future voiding excludes posted effects while preserving history. Never physically delete posted events. Editing posted events must atomically update effects and related records. Prevent duplicate posting and effects even on retries. Recalculate affected reporting periods and resolve linked contributions or settlements within the same database transaction. Reject changes that violate remaining holdings or debt constraints.
+M03-T04 applies M03-D07 and M03-D08. The owner-scoped versioned event lock protects void, edit and refund creation. Void retains the signed rows and business date. Actual and projected queries skip every leg at commit. Negative assets and card credit remain valid.
 
-Use separate cash-flow classifications for opening balances, transfers, investment principal, debt principal and goal allocations. A refund linked to its original expense where available is a reversing expense on the refund date, including partial refunds. An INR transfer of ₹2,000 between accounts changes each balance once and leaves income/expense unchanged.
+Lock the expense before summing posted refunds. Require a posted expense, positive amount within currency precision and remaining capacity, and an actual date from the expense date through owner-local today. Lock the original active account and expense category. Save the linked REFUND and positive effect together. Its date determines the period of the expense reduction, including on cards. Count income only for INCOME. Both posting and voiding a refund update the expense version under its lock. A matching creation retry returns current details even after a void. Active refunds block changes to the account, amount, category, type or dates and block expense voids. Void all refunds to restore the full capacity and edit eligibility.
+
+Never physically delete posted events. Editing posted events must atomically update effects and related records. Prevent duplicate posting and effects even on retries. Recalculate affected reporting periods and resolve linked contributions or settlements within the same database transaction. Reject changes that violate remaining holdings or debt constraints.
+
+Use separate cash-flow classifications for opening balances, transfers, investment principal, debt principal and goal allocations. A refund linked to its original expense is a reversing expense on the refund date, including partial refunds. An INR transfer of ₹2,000 between accounts changes each balance once and leaves income/expense unchanged.
 
 M02-T01 validates the effect currency and signed amount against the event in the JPA model. M02-T02 posts openings and exposes account-specific read-only history through AccountService and AccountEffectRepository.history. The signed amount belongs to the requested account. M03-T02 uses AccountEffectRepository.activity and detail for consolidated reads. Openings, income and expenses retain one effect. M03-T01 pages one row per event using the negative effect for transfers, joining its positive partner by event. The count includes all owned statuses. Detail and replay use the same projection.
 

@@ -3,6 +3,7 @@ package com.personalfinance.controller;
 import com.personalfinance.enums.TransactionStatus;
 import com.personalfinance.exception.InvalidFieldException;
 import com.personalfinance.pojo.request.CreateTransactionRequest;
+import com.personalfinance.pojo.request.RefundRequest;
 import com.personalfinance.pojo.request.TransactionActionRequest;
 import com.personalfinance.pojo.response.TransactionResponse;
 import com.personalfinance.service.TransactionService;
@@ -54,7 +55,26 @@ public class TransactionController {
     public ResponseEntity<TransactionResponse> create(
             @RequestHeader("Idempotency-Key") @Pattern(regexp = "[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}") String key,
             @Valid @RequestBody CreateTransactionRequest request) {
-        var result = service.create(UUID.fromString(key), request);
+        return created(service.create(UUID.fromString(key), request));
+    }
+
+    @PostMapping("/{id}/refunds")
+    @Operation(summary = "Post a linked expense refund",
+            description = "Supply current expense version, positive decimal string within the remaining amount, "
+                    + "date from expense date through today and optional notes. Reuse the UUID only for identical retries. "
+                    + "The account, currency and expense category are inherited. Void to correct a refund.")
+    @ApiResponse(responseCode = "201", description = "Posted refund with Location",
+            content = @Content(schema = @Schema(implementation = TransactionResponse.class)))
+    @ApiResponse(responseCode = "200", description = "Identical replay",
+            content = @Content(schema = @Schema(implementation = TransactionResponse.class)))
+    @ApiResponse(responseCode = "409", description = "Ineligible expense, stale version, changed retry or excess amount")
+    public ResponseEntity<TransactionResponse> refund(@PathVariable long id,
+            @RequestHeader("Idempotency-Key") @Pattern(regexp = "[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}") String key,
+            @Valid @RequestBody RefundRequest request) {
+        return created(service.refund(id, UUID.fromString(key), request));
+    }
+
+    private ResponseEntity<TransactionResponse> created(TransactionService.Creation result) {
         if (result.replay()) return ResponseEntity.ok(result.transaction());
         return ResponseEntity.created(URI.create("/api/v1/transactions/" + result.transaction().id()))
                 .body(result.transaction());
@@ -66,10 +86,19 @@ public class TransactionController {
                     + "Identity, creation time and status are fixed. POSTED requires date through today and "
                     + "retains any prior expected date. Otherwise omit date and provide expectedDate for UPCOMING "
                     + "or optionally PENDING. Use active accounts and a matching active category or eligible pair. "
-                    + "Openings and terminal entries are ineligible. Reload before resolving a version conflict.")
+                    + "Only title and notes may change for refunded expenses. Refunds, openings and terminal entries are ineligible. Reload before resolving a version conflict.")
     @ApiResponse(responseCode = "409", description = "Stale version, ineligible status or unavailable selection")
     public TransactionResponse edit(@PathVariable long id, @Valid @RequestBody CreateTransactionRequest request) {
         return service.edit(id, request);
+    }
+
+    @PostMapping("/{id}/void")
+    @Operation(summary = "Void a posted transaction using its current version",
+            description = "Retains history and excludes every effect from actual and projected balances. "
+                    + "Void active refunds before voiding their expense. Opening balances are ineligible.")
+    @ApiResponse(responseCode = "409", description = "Stale version, ineligible event or active refunds")
+    public TransactionResponse voidTransaction(@PathVariable long id, @Valid @RequestBody TransactionActionRequest request) {
+        return service.transition(id, request, TransactionStatus.VOIDED);
     }
 
     @PostMapping("/{id}/post")

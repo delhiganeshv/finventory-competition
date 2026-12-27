@@ -206,7 +206,7 @@ Dependencies: DECISION.FINANCIAL_MODEL, DECISION.CURRENCY, DECISION.PRIVACY
 <!-- SECTION: DECISION.M03 -->
 # M03 — Transfers, credit card repayments and transaction lifecycle
 
-Keywords: M03, M03-D01, M03-D02, M03-D03, M03-D04, M03-D05, M03-D06, editing, lifecycle, transfer, repayment, overpayment
+Keywords: M03, M03-D01, M03-D02, M03-D03, M03-D04, M03-D05, M03-D06, M03-D07, M03-D08, editing, lifecycle, transfer, repayment, overpayment
 Dependencies: DECISION.M02, CORE.FINANCE
 
 The owner approved both decisions in the M03-T01 handoff. Issue #33 tracks implementation. See FEATURE.TRANSACTIONS.LOGIC for posting and history.
@@ -217,10 +217,15 @@ The owner approved both decisions in the M03-T01 handoff. Issue #33 tracks imple
 Both kinds preserve the signed position and ordinary cash flow. Conversion, split transfers and card billing remain outside M03-T01.
 The owner approved M03-D03 through M03-D05 for M03-T02 (issue #35).
 
-- M03-D03 permits creation as UPCOMING, PENDING or POSTED. UPCOMING can become PENDING, POSTED or CANCELLED. PENDING can become POSTED or CANCELLED. POSTED to VOIDED is reserved for M03-T04. CANCELLED and VOIDED are terminal. Keep history and preserve status on later posted edits. Refunds will be separate linked events.
+- M03-D03 permits creation as UPCOMING, PENDING or POSTED. UPCOMING can become PENDING, POSTED or CANCELLED. PENDING can become POSTED or CANCELLED. Posted entries follow M03-D07. CANCELLED and VOIDED are terminal. Keep history and preserve status on later posted edits.
 - M03-D04 distinguishes plans from initiated activity. Only the former require an expected date and can become overdue. Both contribute once to projections and remain editable after posting under M03-D06. Cancellation ends editing.
 - M03-D05 requires an explicit actual date and fresh validation before atomic posting. Cancellation removes the projection and retains the entry. Competing actions must have a single winner.
-- M03-D06 (owner approved, issue #37) permits atomic edits of UPCOMING, PENDING and POSTED income, expenses, transfers and card repayments. Preserve identity, creation time, kind and state. Validate the final combined account effects and keep metadata-only changes on the event. Require the current version and roll back every change together on failure. Linked refund policy follows separately.
+- M03-D06 (owner approved, issue #37) permits atomic edits of UPCOMING, PENDING and POSTED income, expenses, transfers and card repayments. Preserve identity, creation time, kind and state. Validate the final combined account effects and keep metadata-only changes on the event. Require the current version and roll back every change together on failure.
+
+The owner specified M03-D07 and M03-D08 in M03-T04 (issue #39).
+
+- M03-D07 allows a single POSTED to VOIDED transition for ordinary transactions and refunds. Preserve identity, dates and signed effects. Exclude all sides from actual and projected balances at commit. An expense with posted refunds must have those refunds voided first. Opening corrections use the account workflow.
+- M03-D08 posts each partial or full refund as a separate linked expense reversal on its own date, inheriting account, currency and category. Serialize the cap check and write on the expense row. Only title and notes remain editable while posted refunds exist. Correct a refund by voiding and re-entering it. A void releases capacity and retains the link.
 
 <!-- END_SECTION: DECISION.M03 -->
 

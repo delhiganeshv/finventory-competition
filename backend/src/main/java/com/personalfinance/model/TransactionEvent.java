@@ -58,6 +58,9 @@ public class TransactionEvent {
 
     private String notes;
 
+    @Column(updatable = false)
+    private Long originalExpenseId;
+
     @Column(nullable = false, updatable = false)
     private UUID operationId;
 
@@ -105,8 +108,26 @@ public class TransactionEvent {
         this.notes = notes;
     }
 
+    public TransactionEvent refund(BigDecimal value, LocalDate date, UUID key, String fingerprint, String notes) {
+        if (kind != TransactionKind.EXPENSE || status != TransactionStatus.POSTED) {
+            throw new IllegalStateException("Expected a posted expense");
+        }
+        var refund = new TransactionEvent(userId, TransactionKind.REFUND, TransactionStatus.POSTED,
+                value, currency, date, category, key, fingerprint, title, notes);
+        refund.originalExpenseId = id;
+        return refund;
+    }
+
+    public Long getOriginalExpenseId() { return originalExpenseId; }
+
+    public void refundsChanged() {
+        // Invalidate stale expense actions when the refundable amount changes.
+        updatedAt = Instant.now();
+    }
+
     public boolean editable() {
-        return kind != TransactionKind.OPENING_BALANCE && (status.outstanding() || status == TransactionStatus.POSTED);
+        return kind != TransactionKind.OPENING_BALANCE && kind != TransactionKind.REFUND
+                && (status.outstanding() || status == TransactionStatus.POSTED);
     }
 
     public void revise(BigDecimal amount, String currency, Category category,
@@ -124,9 +145,9 @@ public class TransactionEvent {
     }
 
     public void transition(TransactionStatus next, LocalDate actualDate) {
-        if (!status.outstanding() || !status.allows(next)) throw new IllegalStateException("Invalid transition");
+        if (kind == TransactionKind.OPENING_BALANCE || !status.allows(next)) throw new IllegalStateException("Invalid transition");
         status = next;
-        transactionDate = actualDate;
+        if (next != TransactionStatus.VOIDED) transactionDate = actualDate;
     }
 
     public LocalDate getExpectedDate() { return expectedDate; }

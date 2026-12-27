@@ -29,6 +29,22 @@ class TransactionEventTest {
     }
 
     @Test
+    void voidingRetainsThePostingDateAndIsTerminal() {
+        var expense = new TransactionEvent(1L, TransactionKind.EXPENSE, TransactionStatus.POSTED,
+                BigDecimal.TEN, "INR", LocalDate.EPOCH, null, UUID.randomUUID(), "original");
+        var refund = expense.refund(BigDecimal.ONE, LocalDate.EPOCH.plusDays(1), UUID.randomUUID(), "refund", null);
+        assertThat(refund.editable()).isFalse();
+        refund.transition(TransactionStatus.VOIDED, null);
+        assertThat(refund.getTransactionDate()).isEqualTo(LocalDate.EPOCH.plusDays(1));
+        for (var next : TransactionStatus.values()) {
+            assertThatIllegalStateException().isThrownBy(() -> refund.transition(next, null));
+        }
+        expense.transition(TransactionStatus.VOIDED, null);
+        assertThatIllegalStateException().isThrownBy(() ->
+                expense.refund(BigDecimal.ONE, LocalDate.EPOCH, UUID.randomUUID(), "late", null));
+    }
+
+    @Test
     void terminalEventsAndOpeningsRejectOrdinaryEdits() {
         for (var status : List.of(TransactionStatus.POSTED, TransactionStatus.CANCELLED, TransactionStatus.VOIDED)) {
             var kind = status == TransactionStatus.POSTED ? TransactionKind.OPENING_BALANCE : TransactionKind.TRANSFER;

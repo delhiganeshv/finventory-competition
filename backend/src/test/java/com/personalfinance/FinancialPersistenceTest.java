@@ -87,7 +87,7 @@ class FinancialPersistenceTest {
 
     @Test
     void validatesFreshInstallAndUpgradesPopulatedV2() {
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("7");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("8");
         flyway.validate();
         var config = Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .schemas("financial_upgrade");
@@ -131,6 +131,7 @@ class FinancialPersistenceTest {
                 FROM financial_upgrade.categories WHERE type='INCOME' GROUP BY user_id
                 """);
         assertThat(config.target("7").load().migrate().migrationsExecuted).isOne();
+        assertThat(config.target("8").load().migrate().migrationsExecuted).isOne();
         assertThat(upgrade.queryForObject("""
                 SELECT count(*) FROM financial_upgrade.transaction_events
                 WHERE status='UPCOMING' AND expected_date='2026-01-01' AND transaction_date IS NULL
