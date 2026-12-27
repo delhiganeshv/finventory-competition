@@ -8,7 +8,7 @@ import type { Activity } from './dashboard'
 
 defineProps<{ entries: Activity[]; currency: string; outstanding?: boolean }>()
 function incoming(item: Activity) {
-  return item.type === 'INCOME' || item.type === 'REFUND'
+  return item.type === 'SELL' || item.type === 'INCOME' || item.type === 'REFUND'
 }
 </script>
 

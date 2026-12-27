@@ -82,6 +82,18 @@ function money(amount: string) {
       <p v-if="currencies.length > 1" class="small text-body-secondary">
         Showing {{ data.currency }} only. Select another currency to see its totals.
       </p>
+      <section v-if="data.converted && data.currencies.length > 1" class="card p-3 mb-3">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <h2 class="h6 mb-0 me-auto">All currencies · {{ data.converted.currency }}</h2>
+          <RouterLink to="/investments?rates=1">Exchange rates</RouterLink>
+        </div>
+        <div class="d-flex flex-wrap gap-3 mt-2">
+          <span v-for="(label, key) in { cash: 'Account position today', income: 'Income', expenses: 'Net expenses' }" :key="key">
+            {{ label }} <strong>{{ data.converted[key] == null ? 'Unavailable' : formatCurrency(data.converted[key], data.converted.currency) }}</strong>
+          </span>
+        </div>
+        <small v-if="data.converted.missing.length" role="status">Missing rates · {{ data.converted.missing.join(', ') }}</small>
+      </section>
       <slot :data="data" :money="money" />
     </template>
   </div>

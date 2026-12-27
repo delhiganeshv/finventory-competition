@@ -6,7 +6,12 @@ import { apiRequest, ApiError } from '../src/api/client'
 import { usePreferencesStore } from '../src/stores/preferences'
 import { categories } from '../src/features/categories/categories'
 import BudgetsView from '../src/features/planning/BudgetsView.vue'
+import InvestmentsView from '../src/features/investments/InvestmentsView.vue'
 import GoalsView from '../src/features/planning/GoalsView.vue'
+
+vi.mock('vue-router', async actual => ({
+  ...await actual<typeof import('vue-router')>(), useRoute: () => ({ query: {} }),
+}))
 
 vi.mock('../src/api/client', async original => ({
   ...await original<typeof import('../src/api/client')>(), apiRequest: vi.fn(),
@@ -123,4 +128,36 @@ it('shows archived history with read-only controls and handles a retryable failu
   await vi.waitFor(() => expect(host.querySelector('[role=alert]')).toBeTruthy())
   click('Try again')
   await vi.waitFor(() => expect(host.textContent).toContain('Withdrawal'))
+})
+
+it('shows incomplete positions and sends exact fractional trade strings with a stable retry key', async () => {
+  const asset = { id: 8, type: 'ETF', name: 'Example', currency: 'USD', quantity: '0.25',
+    cost: '0', realized: '0', average: '0', value: null, price: null, rate: null, history: [] }
+  request.mockResolvedValueOnce({ currency: 'INR', holdings: [asset], allocation: {}, value: null })
+    .mockResolvedValueOnce([]).mockResolvedValueOnce({ items: [{ id: 9, type: 'BANK', name: 'Cash', balance: '100', currency: 'INR' }], totalElements: 1 })
+    .mockRejectedValue(new Error('offline'))
+  mount(InvestmentsView)
+  await vi.waitFor(() => expect(host.textContent).toContain('Example'))
+  expect(host.textContent).toContain('Missing price')
+  expect(host.textContent).toContain('Missing rate')
+  click('Buy')
+  await nextTick()
+  const select = host.querySelector<HTMLSelectElement>('dialog select')!
+  select.value = '9'
+  select.dispatchEvent(new Event('change'))
+  await nextTick()
+  const fields = host.querySelectorAll<HTMLInputElement>('dialog input[inputmode=decimal]')
+  for (const [i, value] of ['0.000000000125', '0', '81.125', '12345678.987654321123'].entries()) {
+    fields[i]!.value = value
+    fields[i]!.dispatchEvent(new Event('input'))
+  }
+  submit()
+  await vi.waitFor(() => expect(host.querySelector('[role=alert]')).toBeTruthy())
+  submit()
+  await nextTick()
+  const writes = request.mock.calls.filter(([url]) => url.endsWith('/trades'))
+  expect(writes).toHaveLength(2)
+  expect(writes[0]).toEqual(writes[1])
+  expect(writes[0]![1]?.json).toMatchObject({ side: 'BUY', accountId: 9, quantity: '0.000000000125',
+    rate: '81.125', unitPrice: '12345678.987654321123', fees: '0' })
 })
