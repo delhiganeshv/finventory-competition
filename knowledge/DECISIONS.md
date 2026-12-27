@@ -276,3 +276,17 @@ Keywords: decision, GitHub, version control, repository, branch protection, CI, 
 - **Selected approach** — preserve the existing repository, initialize a baseline for the local scaffold in `delhiganeshv/finventory-competition`, and use short-lived task branches and owner-reviewed PRs to main. The owner initially selected private visibility and then explicitly approved public visibility to enable branch protection on the current plan. Establish lightweight CI checks and traceable issue, commit and PR references under WORKFLOW.GIT, WORKFLOW.PULL_REQUESTS and WORKFLOW.CI.
 - **Reasoning and trade-offs** — keeping histories independent prevents unintended overwrites. Public visibility permits protection under GitHub Free and makes the competition repository source, issue and PR contents public. The evidence pack remains external. Required checks depend on successful CI execution and verified GitHub configuration.
 <!-- END_SECTION: DECISION.VERSION_CONTROL -->
+
+<!-- SECTION: DECISION.M04 -->
+# M04 — Monthly budgets and virtual financial goals
+
+Keywords: M04-T01, budget, category, refund, goal, contribution, withdrawal, archive
+Dependencies: DECISION.CURRENCY, DECISION.M03, CORE.FINANCE
+
+The owner approved M04-D01 and M04-D02 in the M04-T01 request for issue #45.
+
+- M04-D01 permits one overall and one per expense category each calendar month. Derive usage from eligible posted spending less applicable refunds. Allow overspending and amounts above 100%. Budget changes affect only the monthly plan. See FEATURE.BUDGETS.LOGIC.
+- M04-D02 derives virtual savings from immutable contributions and withdrawals. Require positive amounts, reject excess withdrawals under concurrent use and retain history on archive. Reevaluate completion against the current target. All account and ledger aggregates exclude these allocations. See FEATURE.GOALS.LOGIC.
+
+Implementation follows the original-currency dashboard policy. Capture the reporting currency at creation and match exact category IDs. M04-T02 reports remain pending.
+<!-- END_SECTION: DECISION.M04 -->

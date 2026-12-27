@@ -98,6 +98,8 @@ M03-T04 Flyway V8 adds REFUND, an owner-scoped original_expense_id foreign key a
 
 
 M03-T05 Flyway V9 adds tags and transaction_tags with composite owner foreign keys. The association primary key prevents duplicate links. Deleting a tag cascades only to its links. A unique index on owner and lower(name) resolves concurrent name collisions. M03-T06 indexes reverse tag lookups, amount and creation ordering. The query binds values and selects ordering from fixed columns.
+
+M04-T01 Flyway V10 adds budgets, savings_goals and goal_entries. PostgreSQL UNIQUE NULLS NOT DISTINCT enforces one limit per owner, month and nullable category. Composite foreign keys constrain category ownership and expense type and preserve entry ownership. NUMERIC(19,4) holds positive inputs. A goal row lock serializes changes, including append-only allocations. Balances and usage are derived. The history index orders by owner, goal, date and ID.
 <!-- END_SECTION: ARCH.DATABASE -->
 
 <!-- SECTION: ARCH.API -->
@@ -163,6 +165,13 @@ Transaction create and edit accept optional tagIds (distinct positive IDs). Omis
 Repeat accountId (either side), categoryId or tagId with positive IDs, type with a transaction kind or status with a lifecycle status. Match any value per group and all supplied groups together. Foreign IDs match no owned rows. sort accepts date, amount or createdAt. direction accepts asc or desc. Defaults are date and desc. Break ties by ID in the same direction. Amount compares stored decimal magnitudes in original currencies. Unknown parameters, unsupported values, inverted ranges and repeated scalar keys return 400. Return {items, page, size, totalElements} counting each logical event once.
 
 **M03-T07 and M03-T08.** Authenticated GET /api/v1/dashboard returns DashboardResponse. Optional period is CURRENT_MONTH (default), PREVIOUS_MONTH, CURRENT_YEAR or CUSTOM. Only CUSTOM accepts and requires both from and to (inclusive ISO dates, years 0001–9999, from ≤ to). Optional currency is the reporting currency or an original account currency. Reject unknown, empty, repeated or incompatible fields with 400. The server resolves owner and timezone. See FEATURE.DASHBOARD.OVERVIEW for response semantics. OpenApiDevelopmentTest checks the four parameters and generated 200 schema.
+
+**M04-T01.** Use authenticated /api/v1 routes, CSRF on writes and positive decimal strings in amount. A plan retains its creation currency. Creation omits version. Supply the current version on subsequent writes. Invalid fields return 400, inaccessible resources 404 and duplicate scopes, stale versions, archived writes, insufficient savings and changed retries 409. See DECISION.M04.
+
+- GET /budgets requires month (YYYY-MM), ordered by overall first, then category ID and budget ID. GET /budgets/{id} reads one. POST /budgets and PUT /budgets/{id} accept month, nullable categoryId and amount. DELETE /budgets/{id}?version=N returns 204. Read allocated amount, signed usage, remaining, overspending and percentage.
+- GET /goals accepts archived=false (default) or true, ordered by lowercase name and ID. GET /goals/{id} includes computed savings and completion. POST /goals and PUT /goals/{id} take name, optional description, amount and optional targetDate. POST /goals/{id}/archive takes version.
+- GET /goals/{id}/entries returns retained history by descending date then ID. POST there accepts kind (CONTRIBUTION or WITHDRAWAL), amount, date and version. Supply a UUID Idempotency-Key for goal creation and entry creation. An identical retry returns 200. A successful new creation returns 201.
+- Lists return {items, page, size, totalElements} with page default 0, size default 20, maximum 100. The monthly view gathers all budget pages. Use decimal strings for uncapped ratios and monetary values.
 <!-- END_SECTION: ARCH.API -->
 
 <!-- SECTION: ARCH.FRONTEND -->
@@ -282,4 +291,6 @@ M03-T03 adds TransactionEventTest for edit eligibility and date retention. Trans
 
 M03-T05 and M03-T06 extend TransactionManagementTest and the Vue transaction suite. Check literal search, both movement legs, tag ownership, rollback and balance neutrality, stable paging, lifecycle dates and fresh duplicate drafts. See TASK-025 for synthetic captures.
 M03-T09 exercises real Spring Security, controllers, services, Flyway and PostgreSQL in TransactionManagementTest. The INR acceptance run reconciles 27,500 assets less 3,000 liabilities against 18,000 opening net worth plus 10,000 income less 3,500 net expenses. Check cross-period negative refunds, both card signs, archived cash, separate USD, cancellation, one-time posting, account reassignment, stale requests, voids, restored refund capacity and a second identity. DashboardServiceTest checks leap and year boundaries. OpenApiDevelopmentTest verifies the generated route. The Vue dashboard test checks retry, custom ranges, aborted responses, currencies, links and negative categories.
+
+M04-T01 extends PostgreSQL transaction integration checks with monthly usage, cross-month refunds, owner isolation, immutable history, concurrent withdrawals and ledger reconciliation. The development OpenAPI test checks planning schemas. Vue planning tests cover month changes, over-limit amounts, confirmation, precision, retry identity and read-only history.
 <!-- END_SECTION: ARCH.TESTING -->

@@ -122,6 +122,123 @@ class TransactionManagementTest {
     }
 
     private static final String DASHBOARD = "/api/v1/dashboard";
+    private static final String BUDGETS = "/api/v1/budgets";
+    private static final String GOALS = "/api/v1/goals";
+
+    private ResultActions createPlan(String path, String body, UUID operation) throws Exception {
+        return mvc.perform(post(path).with(user(subject)).with(csrf()).header("Idempotency-Key", operation)
+                .contentType("application/json").content(body));
+    }
+
+    private ResultActions budgets(String month) throws Exception {
+        return mvc.perform(get(BUDGETS).param("month", month).with(user(subject))).andExpect(status().isOk());
+    }
+
+    @Test
+    void monthlyBudgetsTrackPostingEditsVoidsAndRefundDatesWithoutChangingPositions() throws Exception {
+        long bank = openInr("Bank", "BANK", "1000");
+        String overall = "{\"month\":\"2025-01\",\"amount\":\"10.01\"}";
+        String scoped = overall.replace("{", "{\"categoryId\":" + expense + ",");
+        long limit = id(createPlan(BUDGETS, overall, key).andExpect(status().isCreated()));
+        mvc.perform(get(BUDGETS + "/" + limit).with(user(subject))).andExpect(status().isOk());
+        mvc.perform(get(BUDGETS + "/" + limit).with(user(other))).andExpect(status().isNotFound());
+        mvc.perform(get(BUDGETS).param("month", "2025-13").with(user(subject))).andExpect(status().isBadRequest());
+        createPlan(BUDGETS, overall, UUID.randomUUID()).andExpect(status().isConflict());
+        createPlan(BUDGETS, scoped, UUID.randomUUID()).andExpect(status().isCreated());
+        mvc.perform(get(BUDGETS).param("month", "2025-01").param("size", "1").with(user(subject)))
+                .andExpect(jsonPath("$.totalElements").value(2)).andExpect(jsonPath("$.items[0].id").value(limit));
+        mvc.perform(get(BUDGETS).param("month", "2025-01").param("page", "1").param("size", "1").with(user(subject)))
+                .andExpect(jsonPath("$.items[0].categoryId").value(expense));
+        createPlan(BUDGETS, scoped, UUID.randomUUID()).andExpect(status().isConflict());
+        createPlan(BUDGETS, scoped.replace("2025-01", "2025-02"), UUID.randomUUID()).andExpect(status().isCreated());
+        createPlan(BUDGETS, scoped.replace(":" + expense + ",", ":" + income + ","), key).andExpect(status().isConflict());
+        for (String amount : List.of("0", "-1", "1.001", "1e3")) {
+            createPlan(BUDGETS, overall.replace("10.01", amount), key).andExpect(status().isBadRequest());
+        }
+        mvc.perform(post(BUDGETS).with(user(other)).with(csrf()).contentType("application/json").content(scoped))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete(BUDGETS + "/" + limit + "?version=0").with(user(other)).with(csrf()))
+                .andExpect(status().isNotFound());
+        long pending = id(postEntry(key, outstanding(inrDraft(bank, expense, "12.51"), "PENDING"))
+                .andExpect(status().isCreated()));
+        postEntry(UUID.randomUUID(), inrDraft(bank, income, "100")).andExpect(status().isCreated());
+        postEntry(UUID.randomUUID(), body(expense, "100")).andExpect(status().isCreated());
+        budgets("2025-01").andExpect(jsonPath("$.items[0].utilized").value("0"));
+        action(pending, "post", 0).andExpect(status().isOk());
+        budgets("2025-01").andExpect(jsonPath("$.items[0].remaining").value("-2.5"))
+                .andExpect(jsonPath("$.items[1].overspent").value("2.5")).andExpect(jsonPath("$.items[1].percentage").value("124.98"));
+        long posted = id(postEntry(UUID.randomUUID(), inrDraft(bank, expense, "5")).andExpect(status().isCreated()));
+        edit(posted, 0, inrDraft(bank, expense, "3")).andExpect(status().isOk());
+        budgets("2025-01").andExpect(jsonPath("$.items[0].utilized").value("15.51"));
+        action(posted, "void", 1).andExpect(status().isOk());
+        refund(pending, 1, "2.01", UUID.randomUUID()).andExpect(status().isCreated());
+        budgets("2025-02").andExpect(jsonPath("$.items[0].utilized").value("-2.01"));
+        budgets("2025-01").andExpect(jsonPath("$.items[0].utilized").value("12.51"));
+        long different = jdbc.queryForObject("select max(id) from categories where user_id=? and type='EXPENSE'",
+                Long.class, owner);
+        postEntry(UUID.randomUUID(), inrDraft(bank, different, "1.01")).andExpect(status().isCreated());
+        budgets("2025-01").andExpect(jsonPath("$.items[0].utilized").value("13.52"))
+                .andExpect(jsonPath("$.items[1].utilized").value("12.51"));
+        mvc.perform(get(BUDGETS + "/" + limit).with(user(subject))).andExpect(jsonPath("$.utilized").value("13.52"));
+        mvc.perform(put(BUDGETS + "/" + limit).with(user(subject)).with(csrf()).contentType("application/json")
+                .content("{\"month\":\"2025-01\",\"amount\":\"20\",\"version\":0}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.remaining").value("6.48"));
+        mvc.perform(delete(BUDGETS + "/" + limit + "?version=1").with(user(subject)).with(csrf()))
+                .andExpect(status().isNoContent());
+        budgets("2025-01").andExpect(jsonPath("$.items.length()").value(1));
+        position(bank, "1088.49", "1088.49");
+        january().andExpect(jsonPath("$.netExpenses").value("13.52"));
+    }
+
+    @Test
+    void virtualSavingsPreserveHistoryAcrossTargetChangesWithdrawalsAndArchive() throws Exception {
+        String draft = "{\"name\":\"Trip\",\"amount\":\"10\",\"targetDate\":\"2027-10-01\"}";
+        long id = id(createPlan(GOALS, draft, key).andExpect(status().isCreated()));
+        mvc.perform(get(GOALS + "/" + id).with(user(other))).andExpect(status().isNotFound());
+        mvc.perform(get(GOALS + "/" + id).with(user(subject))).andExpect(jsonPath("$.saved").value("0"));
+        createPlan(GOALS, draft.replace("Trip", "Changed"), key).andExpect(status().isConflict());
+        createPlan(GOALS, draft, key).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+        String path = GOALS + "/" + id;
+        String history = path + "/entries";
+        String deposit = "{\"kind\":\"CONTRIBUTION\",\"amount\":\"12.25\",\"date\":\"2025-01-01\",\"version\":0}";
+        mvc.perform(post(history).with(user(other)).with(csrf()).header("Idempotency-Key", key)
+                .contentType("application/json").content(deposit)).andExpect(status().isNotFound());
+        mvc.perform(get(history).with(user(other))).andExpect(status().isNotFound());
+        for (String value : List.of("0", "0.001", "-5")) {
+            createPlan(history, deposit.replace("12.25", value), key).andExpect(status().isBadRequest());
+        }
+        createPlan(history, deposit.replace("2025-01-01", "9999-12-31"), key).andExpect(status().isBadRequest());
+        createPlan(history, deposit, key).andExpect(status().isCreated());
+        createPlan(history, deposit, key).andExpect(status().isOk());
+        mvc.perform(get(GOALS).with(user(subject))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].percentage").value("122.5"))
+                .andExpect(jsonPath("$.items[0].completed").value(true)).andExpect(jsonPath("$.items[0].remaining").value("0"));
+        mvc.perform(put(path).with(user(subject)).with(csrf()).contentType("application/json")
+                .content("{\"version\":1,\"name\":\"Holiday\",\"amount\":\"15\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.completed").value(false))
+                .andExpect(jsonPath("$.remaining").value("2.75"));
+        String withdrawal = "{\"kind\":\"WITHDRAWAL\",\"amount\":\"10\",\"date\":\"2025-01-02\",\"version\":2}";
+        createPlan(history, withdrawal.replace("\"10\"", "\"12.26\""), UUID.randomUUID()).andExpect(status().isConflict());
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var gate = new CountDownLatch(2);
+            Callable<Integer> withdraw = () -> {
+                gate.countDown();
+                assertThat(gate.await(5, TimeUnit.SECONDS)).isTrue();
+                return createPlan(history, withdrawal, UUID.randomUUID()).andReturn().getResponse().getStatus();
+            };
+            var results = pool.invokeAll(List.of(withdraw, withdraw));
+            assertThat(List.of(results.getFirst().get(), results.getLast().get())).containsExactlyInAnyOrder(201, 409);
+        }
+        createPlan(path + "/archive", "{\"version\":3}", key).andExpect(status().isOk())
+                .andExpect(jsonPath("$.saved").value("2.25"));
+        createPlan(history, deposit.replace(":0}", ":4}"), UUID.randomUUID()).andExpect(status().isConflict());
+        mvc.perform(get(history).with(user(subject))).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.items[0].kind").value("WITHDRAWAL"));
+        mvc.perform(get(GOALS + "?archived=true").with(user(subject))).andExpect(jsonPath("$.items[0].name").value("Holiday"));
+        position(account, "-21.5", "-21.5");
+        january().andExpect(jsonPath("$.netExpenses").value("0")).andExpect(jsonPath("$.income").value("0"));
+        assertThat(jdbc.queryForObject("select count(*) from transaction_events where user_id=?", Long.class, owner)).isOne();
+    }
 
     private ResultActions dashboard(String from, String to) throws Exception {
         return mvc.perform(get(DASHBOARD).with(user(subject)).param("period", "CUSTOM")
@@ -141,6 +258,8 @@ class TransactionManagementTest {
         long bank = openInr("Bank", "BANK", "20000");
         long cash = openInr("Cash", "CASH", "2000");
         long card = openInr("Card", "CREDIT_CARD", "-4000");
+        createPlan(BUDGETS, "{\"month\":\"2025-01\",\"amount\":\"1000\"}", UUID.randomUUID())
+                .andExpect(status().isCreated());
         january().andExpect(jsonPath("$.netWorth").value("18000"))
                 .andExpect(jsonPath("$.income").value("0")).andExpect(jsonPath("$.grossExpenses").value("0"))
                 .andExpect(jsonPath("$.recent").isEmpty());
@@ -158,6 +277,7 @@ class TransactionManagementTest {
         postEntry(UUID.randomUUID(), movement("CREDIT_CARD_REPAYMENT", bank, card, "2000")).andExpect(status().isCreated());
         position(bank, "23000", "23000");
         position(card, "-3000", "-3000");
+        budgets("2025-01").andExpect(jsonPath("$.items[0].percentage").value("400"));
         january().andExpect(jsonPath("$.netWorth").value("24000"));
         long reversal = id(refund(purchase, 0, "500", UUID.randomUUID()).andExpect(status().isCreated()));
         position(bank, "23500", "23500");
@@ -188,6 +308,7 @@ class TransactionManagementTest {
                 .andExpect(jsonPath("$.netExpenses").value("4000")).andExpect(jsonPath("$.accounts[0].projectedBalance").value("22000"))
                 .andExpect(jsonPath("$.outstanding[0].id").value(upcoming));
         action(upcoming, "cancel", 0).andExpect(status().isOk());
+        budgets("2025-01").andExpect(jsonPath("$.items[0].utilized").value("4000"));
         position(bank, "23500", "23500");
         january().andExpect(jsonPath("$.accounts[0].projectedBalance").value("23500"))
                 .andExpect(jsonPath("$.outstanding").isEmpty());

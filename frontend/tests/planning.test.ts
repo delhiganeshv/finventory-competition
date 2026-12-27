@@ -1,0 +1,126 @@
+import { webcrypto } from 'node:crypto'
+import { createApp, nextTick, type App, type Component } from 'vue'
+import { createPinia } from 'pinia'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { apiRequest, ApiError } from '../src/api/client'
+import { usePreferencesStore } from '../src/stores/preferences'
+import { categories } from '../src/features/categories/categories'
+import BudgetsView from '../src/features/planning/BudgetsView.vue'
+import GoalsView from '../src/features/planning/GoalsView.vue'
+
+vi.mock('../src/api/client', async original => ({
+  ...await original<typeof import('../src/api/client')>(), apiRequest: vi.fn(),
+}))
+
+const request = vi.mocked(apiRequest)
+const host = document.createElement('div')
+let app: App
+
+beforeEach(() => {
+  vi.stubGlobal('crypto', webcrypto)
+  document.body.appendChild(host)
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false }
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  app.unmount()
+  host.remove()
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
+  vi.restoreAllMocks()
+  vi.resetAllMocks()
+})
+
+function mount(view: Component) {
+  const pinia = createPinia()
+  usePreferencesStore(pinia).current = { reportingCurrency: 'INR', timezone: 'Asia/Kolkata',
+    appearance: 'SYSTEM', accent: '#005151', language: 'en', locale: 'en-IN', onboardingCompleted: true }
+  app = createApp(view).use(pinia)
+  app.mount(host)
+}
+
+function click(label: string) {
+  const button = [...host.querySelectorAll('button')].find(item => item.textContent.trim() === label && !item.disabled)
+  if (!button) throw Error('Missing action ' + label)
+  button.click()
+}
+
+function input(selector: string, value: string) {
+  const field = host.querySelector<HTMLInputElement>(selector)!
+  field.value = value
+  field.dispatchEvent(new Event('input'))
+}
+
+const submit = () => host.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+const amount = '[inputmode=decimal]'
+
+it('loads the selected month, renders uncapped usage and confirms versioned deletion', async () => {
+  const expenses = vi.spyOn(categories, 'list').mockResolvedValue([])
+  const budget = { id: 1, month: '2025-02', version: 3, amount: '20', currency: 'INR', categoryName: 'Dining',
+    categoryId: 2, utilized: '25.01', overspent: '5.01', remaining: '-5.01', percentage: '125.05' }
+  request.mockResolvedValueOnce({ items: [], totalElements: 0 }).mockResolvedValueOnce({ items: [budget], totalElements: 1 }).mockResolvedValueOnce(undefined).mockResolvedValueOnce({ items: [], totalElements: 0 })
+  mount(BudgetsView)
+  await vi.waitFor(() => expect(host.textContent).toContain('No budgets'))
+  input('input[type=month]', '2025-02')
+  await vi.waitFor(() => expect(host.textContent).toContain('125.05%'))
+  expect(request).toHaveBeenCalledWith('/budgets?month=2025-02&page=0&size=100', expect.anything())
+  expect(expenses).toHaveBeenCalledWith('EXPENSE', false, expect.any(AbortSignal))
+  expect(host.textContent).toContain('Overspent')
+  click('Delete')
+  await nextTick()
+  expect(request).toHaveBeenCalledTimes(2)
+  submit()
+  await vi.waitFor(() => expect(request).toHaveBeenCalledWith('/budgets/1?version=3', { method: 'DELETE' }))
+})
+
+it('rejects excessive precision and preserves decimal strings and retry identity after an uncertain contribution', async () => {
+  const goal = { id: 11, version: 1, name: 'Holiday', currency: 'INR', target: '10', saved: '0',
+    percentage: '0', remaining: '10', completed: false, archived: false }
+  const page = { items: [goal], page: 0, size: 20, totalElements: 1 }
+  request.mockResolvedValueOnce(page).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({})
+    .mockResolvedValueOnce({ ...page, items: [{ ...goal, completed: true, saved: '12.5', percentage: '125', remaining: '0' }] })
+  mount(GoalsView)
+  await vi.waitFor(() => expect(host.textContent).toContain('Holiday'))
+  click('Contribute')
+  await nextTick()
+  input(amount, '12.501')
+  await nextTick()
+  submit()
+  await nextTick()
+  expect(host.querySelector('[role=alert]')).toBeTruthy()
+  expect(request).toHaveBeenCalledTimes(1)
+  input(amount, '12.50')
+  await nextTick()
+  submit()
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2))
+  await vi.waitFor(() => expect(host.textContent).toContain('Refresh'))
+  submit()
+  await vi.waitFor(() => expect(host.textContent).toContain('125%'))
+  expect(request.mock.calls[1]![0]).toBe('/goals/11/entries')
+  const attempt = request.mock.calls[1]![1]!
+  expect(attempt.json).toMatchObject({ amount: '12.50', kind: 'CONTRIBUTION', version: 1 })
+  expect(attempt.headers).toEqual({ 'Idempotency-Key': expect.any(String) })
+  expect(request.mock.calls[2]![1]).toEqual(attempt)
+})
+
+it('shows archived history with read-only controls and handles a retryable failure', async () => {
+  const goal = { id: 5, name: 'Course', currency: 'INR', target: '15', saved: '5', percentage: '33.33',
+    remaining: '10', archived: true }
+  request.mockResolvedValueOnce({ items: [], totalElements: 0 })
+    .mockResolvedValueOnce({ items: [goal], totalElements: 1 })
+    .mockRejectedValueOnce(new ApiError({ status: 500 }))
+    .mockResolvedValueOnce({ items: [{ id: 2, date: '2025-02-01', amount: '1', kind: 'WITHDRAWAL' }], totalElements: 1 })
+  mount(GoalsView)
+  await vi.waitFor(() => expect(host.querySelector('.spinner-border')).toBeNull())
+  const filter = host.querySelector('select')!
+  filter.selectedIndex = 1
+  filter.dispatchEvent(new Event('change'))
+  await vi.waitFor(() => expect(host.textContent).toContain('Course'))
+  expect(host.textContent).not.toMatch(/Contribute|Withdraw|Edit/)
+  click('History')
+  await vi.waitFor(() => expect(host.querySelector('[role=alert]')).toBeTruthy())
+  click('Try again')
+  await vi.waitFor(() => expect(host.textContent).toContain('Withdrawal'))
+})

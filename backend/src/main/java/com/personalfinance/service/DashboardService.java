@@ -112,7 +112,7 @@ public class DashboardService {
 
     private record CategoryTotal(long id, String name, Totals totals) {}
 
-    private static class Totals {
+    static class Totals {
         BigDecimal income = ZERO;
         BigDecimal expenses = ZERO;
         BigDecimal refunds = ZERO;
