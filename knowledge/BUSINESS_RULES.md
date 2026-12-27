@@ -23,6 +23,12 @@ M02-T04 posts an exact positive event amount with a single signed effect in acco
 
 M03-T02 adds per-account projectedBalance. Add each UPCOMING and PENDING signed amount to the posted balance once. Posting moves the amount into actuals without changing the projection. Cancellation drops it from projections. Currency totals and ordinary income and expense calculations remain posted-only.
 
+
+**M03-T07 / M03-D13.** Current assets sum positive posted positions, including credit card overpayments. Liabilities sum the magnitudes of negative positions. Account net worth = assets − liabilities = sum of signed posted balances. Include archived accounts. A paired movement contributes equal and opposite amounts. Each projection adds only outstanding effects to that account's actual balance. Report each currency separately.
+
+For the inclusive period, aggregate POSTED events by actual date once per event. Income = INCOME. Gross expenses = EXPENSE. Refunds = REFUND on the refund date in the linked category. Net expenses = gross expenses − refunds. Net Income = income − net expenses. Opening balances, transfers, repayments and all other statuses contribute zero to these flows. Apply the same classification to each chart bucket and expense category. Retain negative and zero totals. A refund exceeding period expenses raises Net Income without increasing income.
+
+**M03-T09 / M03-D15.** Reconcile signed opening plus effective ordinary effects per account against the posted position. Verify the consolidated identity above independently of period activity. After edits, posting, cancellation, voids, failed operations and retries, check both stored positions and reporting results. Refund capacity equals the original amount less still-posted linked refunds. These are test assertions.
 <!-- END_SECTION: CORE.FINANCE -->
 
 <!-- SECTION: CORE.VALIDATION -->
@@ -53,4 +59,6 @@ M02-D04 (implemented in M02-T04): accept posted income and expenses from the acc
 M03-T01 applies the same inclusive window to both accounts using the later opening date.
 M03-T02 requires expectedDate for UPCOMING and permits it for PENDING. When present it starts at the latest applicable opening and can be in the future. Only UPCOMING with expectedDate before the owner's local today is overdue. Time alone never changes status. Posting requires a separate actual date in the posted window and retains the expected date.
 
+
+M03-T07 resolves calendar months and years in the owner's timezone. Include the first and last dates in each preset and custom range. CURRENT_YEAR spans January through December. Use transaction dates for posted events, including refunds. Expected dates only order outstanding work.
 <!-- END_SECTION: CORE.DATES -->

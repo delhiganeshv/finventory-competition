@@ -35,7 +35,8 @@ export function createAppRouter(pinia: Pinia, history: RouterHistory = createWeb
       ] },
       { path: '/', component: AppLayout, meta: { requiresAuth: true }, children: [
         { path: '', name: 'dashboard', component: DashboardView, meta: { title: 'Dashboard' } },
-        { path: 'transactions', name: 'transactions', component: TransactionsView, meta: { title: 'Transactions' } },
+        { path: 'transactions', name: 'transactions', component: TransactionsView, meta: { title: 'Transactions' },
+          props: route => ({ entryId: Number(route.query.entry) }) },
         { path: 'accounts/:id(\\d+)?', name: 'accounts', component: AccountsView, meta: { title: 'Accounts' } },
         { path: 'categories', name: 'categories', component: CategoriesView, meta: { title: 'Categories' } },
         { path: 'settings', name: 'settings', component: PreferencesView, meta: { title: 'Settings' } },

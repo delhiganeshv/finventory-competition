@@ -161,6 +161,8 @@ Transaction create and edit accept optional tagIds (distinct positive IDs). Omis
 **M03-T06.** GET /api/v1/transactions accepts page (zero-based, default 0), size (default 20, 1–100), search (case-insensitive literal substring of title or notes up to 1000 characters, blank ignored), from and to (inclusive ISO business dates). Use actual date when present, otherwise expected date. Undated entries sort by owner-local creation day and fall outside explicit ranges.
 
 Repeat accountId (either side), categoryId or tagId with positive IDs, type with a transaction kind or status with a lifecycle status. Match any value per group and all supplied groups together. Foreign IDs match no owned rows. sort accepts date, amount or createdAt. direction accepts asc or desc. Defaults are date and desc. Break ties by ID in the same direction. Amount compares stored decimal magnitudes in original currencies. Unknown parameters, unsupported values, inverted ranges and repeated scalar keys return 400. Return {items, page, size, totalElements} counting each logical event once.
+
+**M03-T07 and M03-T08.** Authenticated GET /api/v1/dashboard returns DashboardResponse. Optional period is CURRENT_MONTH (default), PREVIOUS_MONTH, CURRENT_YEAR or CUSTOM. Only CUSTOM accepts and requires both from and to (inclusive ISO dates, years 0001–9999, from ≤ to). Optional currency is the reporting currency or an original account currency. Reject unknown, empty, repeated or incompatible fields with 400. The server resolves owner and timezone. See FEATURE.DASHBOARD.OVERVIEW for response semantics. OpenApiDevelopmentTest checks the four parameters and generated 200 schema.
 <!-- END_SECTION: ARCH.API -->
 
 <!-- SECTION: ARCH.FRONTEND -->
@@ -279,4 +281,5 @@ M03-T03 adds TransactionEventTest for edit eligibility and date retention. Trans
 
 
 M03-T05 and M03-T06 extend TransactionManagementTest and the Vue transaction suite. Check literal search, both movement legs, tag ownership, rollback and balance neutrality, stable paging, lifecycle dates and fresh duplicate drafts. See TASK-025 for synthetic captures.
+M03-T09 exercises real Spring Security, controllers, services, Flyway and PostgreSQL in TransactionManagementTest. The INR acceptance run reconciles 27,500 assets less 3,000 liabilities against 18,000 opening net worth plus 10,000 income less 3,500 net expenses. Check cross-period negative refunds, both card signs, archived cash, separate USD, cancellation, one-time posting, account reassignment, stale requests, voids, restored refund capacity and a second identity. DashboardServiceTest checks leap and year boundaries. OpenApiDevelopmentTest verifies the generated route. The Vue dashboard test checks retry, custom ranges, aborted responses, currencies, links and negative categories.
 <!-- END_SECTION: ARCH.TESTING -->
