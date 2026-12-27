@@ -43,7 +43,7 @@ public interface MarketRepository extends Repository<TransactionEvent, Long> {
 
     @Query("""
             select t from TransactionEvent t where t.userId = :owner and t.status = 'POSTED'
-                and t.kind in ('INCOME','EXPENSE','REFUND') and t.transactionDate between :start and :end
+                and (t.kind in ('INCOME','EXPENSE','REFUND') or t.cashInterest > 0) and t.transactionDate between :start and :end
             """)
     List<TransactionEvent> ordinary(long owner, LocalDate start, LocalDate end);
 }

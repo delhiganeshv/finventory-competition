@@ -5,8 +5,9 @@ import com.personalfinance.exception.ResourceNotFoundException;
 import com.personalfinance.pojo.response.BudgetResponse;
 import com.personalfinance.pojo.response.DashboardResponse.Bucket;
 import com.personalfinance.pojo.response.ReportResponse;
-import com.personalfinance.repository.AccountRepository;
 import com.personalfinance.repository.BudgetRepository;
+import com.personalfinance.repository.AccountEffectRepository;
+import com.personalfinance.repository.DebtRepository;
 import com.personalfinance.repository.DashboardRepository;
 import com.personalfinance.repository.UserPreferencesRepository;
 import com.personalfinance.security.AuthenticatedUser;
@@ -24,15 +25,20 @@ import static com.personalfinance.pojo.response.AccountResponse.decimal;
 
 @Service
 public class ReportService {
+    private final InvestmentService investments;
     private final CurrencyService fx;
     private final AuthenticatedUser owner;
     private final UserPreferencesRepository preferences;
-    private final AccountRepository accounts;
+    private final AccountEffectRepository accounts;
+    private final DebtRepository debts;
     private final DashboardRepository events;
     private final BudgetRepository budgets;
 
-    public ReportService(AuthenticatedUser owner, UserPreferencesRepository preferences, AccountRepository accounts,
-                         DashboardRepository events, BudgetRepository budgets, CurrencyService fx) {
+    public ReportService(AuthenticatedUser owner, UserPreferencesRepository preferences, AccountEffectRepository accounts,
+                         DashboardRepository events, BudgetRepository budgets, CurrencyService fx, InvestmentService investments,
+                         DebtRepository debts) {
+        this.debts = debts;
+        this.investments = investments;
         this.fx = fx;
         this.owner = owner;
         this.preferences = preferences;
@@ -50,8 +56,13 @@ public class ReportService {
         var last = YearMonth.from(range.to()).atEndOfMonth();
         var currencies = new LinkedHashSet<String>();
         currencies.add(settings.getReportingCurrency());
-        currencies.addAll(accounts.currencies(userId));
+        var positions = accounts.allPositions(userId);
+        var outstanding = debts.positions(userId, null);
+        positions.forEach(p -> currencies.add(p.getAccount().getCurrency()));
+        outstanding.forEach(d -> currencies.add(d.getCurrency()));
         currencies.addAll(budgets.currencies(userId, first, last));
+        var portfolio = investments.valuation(false);
+        portfolio.holdings().forEach(h -> currencies.add(h.currency()));
         var currency = requestedCurrency == null ? settings.getReportingCurrency() : requestedCurrency;
         if (!currencies.contains(currency)) throw new InvalidFieldException("currency");
 
@@ -81,7 +92,8 @@ public class ReportService {
         }
         var performance = limits.stream().map(limit -> BudgetService.response(limit,
                 usage.getOrDefault(limit.getMonthStart(), Collections.emptyMap()))).toList();
-        return new ReportResponse(fx.summary(range.from(), range.to(), settings.getReportingCurrency(), fx.today()),
+        return new ReportResponse(fx.summary(range.from(), range.to(), settings.getReportingCurrency(), fx.today(),
+                        portfolio, positions, outstanding),
                 currency, List.copyOf(currencies), range.from(), range.to(),
                 decimal(totals.income), decimal(totals.expenses), decimal(totals.refunds), decimal(net),
                 decimal(totals.income.subtract(net)), series, categories, performance);

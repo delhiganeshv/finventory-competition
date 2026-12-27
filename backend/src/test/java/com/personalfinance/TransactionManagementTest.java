@@ -1592,4 +1592,221 @@ class TransactionManagementTest {
         mvc.perform(get(PORTFOLIO).with(user(subject))).andExpect(jsonPath("$.holdings[0].symbol").value("ABC"))
                 .andExpect(jsonPath("$.holdings[0].version").value(1));
     }
+
+    private static final String DEBTS = "/api/v1/debts";
+
+    private String debt(long bank, String type, String principal) {
+        return """
+                {"details":{"title":"Example","dueDate":"2025-01-15"},"type":"%s","currency":"INR",
+                 "payment":{"accountId":%d,"date":"2025-01-02","principal":"%s","interest":"0"}}
+                """.formatted(type, bank, principal);
+    }
+
+    private String payment(long bank, String principal, String interest, Long category) {
+        return """
+                {"accountId":%d,"date":"2025-01-03","principal":"%s","interest":"%s","categoryId":%s}
+                """.formatted(bank, principal, interest, category);
+    }
+
+    private ResultActions debtList() throws Exception {
+        return mvc.perform(get(DEBTS).with(user(subject))).andExpect(status().isOk());
+    }
+
+    @Test
+    void borrowedPrincipalAndInterestReconcileThroughBudgetSettlementAndVoid() throws Exception {
+        var bank = openInr("Debt bank", "BANK", "1000");
+        quote("80").andExpect(status().isOk());
+        createPlan(BUDGETS, """
+                {"month":"2025-01","amount":"10","categoryId":%d}
+                """.formatted(expense), UUID.randomUUID()).andExpect(status().isCreated());
+        january().andExpect(jsonPath("$.converted.netWorth").value("-720"));
+        String draft = debt(bank, "BORROWED", "500");
+        long loan = id(createPlan(DEBTS, draft, key).andExpect(status().isCreated()));
+        createPlan(DEBTS, draft, key).andExpect(status().isOk());
+        balance(bank, "1500");
+        january().andExpect(jsonPath("$.converted.liabilities").value("2220"))
+                .andExpect(jsonPath("$.converted.netWorth").value("-720"))
+                .andExpect(jsonPath("$.income").value("0"));
+        var path = DEBTS + "/" + loan + "/settlements";
+        var origin = jdbc.queryForObject("select id from transaction_events where debt_id=?", Long.class, loan);
+        var operation = UUID.randomUUID();
+        var partial = payment(bank, "200", "0", null);
+        createPlan(path, partial, operation).andExpect(status().isCreated());
+        createPlan(path, partial, operation).andExpect(status().isOk());
+        createPlan(path, payment(bank, "201", "0", null), operation).andExpect(status().isConflict());
+        action(origin, "void", 0).andExpect(status().isConflict());
+        balance(bank, "1300");
+        january().andExpect(jsonPath("$.converted.borrowed").value("300"))
+                .andExpect(jsonPath("$.converted.netWorth").value("-720"));
+        debtList().andExpect(jsonPath("$.items[0].progress").value("40")).andExpect(jsonPath("$.items[0].status").value("OVERDUE"));
+        var full = payment(bank, "300", "5.25", expense);
+        createPlan(path, payment(bank, "301", "0", null), UUID.randomUUID()).andExpect(status().isConflict());
+        createPlan(path, payment(bank, "0", "0", null), UUID.randomUUID()).andExpect(status().isBadRequest());
+        createPlan(path, payment(bank, "-1", "0", null), UUID.randomUUID()).andExpect(status().isBadRequest());
+        createPlan(path, payment(bank, "300", "5", income), UUID.randomUUID()).andExpect(status().isConflict());
+        mvc.perform(post(path).with(user(other)).with(csrf()).contentType("application/json")
+                .header("Idempotency-Key", UUID.randomUUID()).content(full)).andExpect(status().isNotFound());
+        mvc.perform(get(DEBTS).with(user(other))).andExpect(jsonPath("$.items.length()").value(0));
+        var result = createPlan(path, full, UUID.randomUUID()).andExpect(status().isCreated());
+        var posting = json.readTree(result.andReturn().getResponse().getContentAsString()).get("transactionId").asLong();
+        debtList().andExpect(jsonPath("$.items[0].status").value("SETTLED")).andExpect(jsonPath("$.items[0].interest").value("5.25"));
+        january().andExpect(jsonPath("$.converted.interestPaid").value("5.25"))
+                .andExpect(jsonPath("$.converted.netWorth").value("-725.25"))
+                .andExpect(jsonPath("$.netExpenses").value("5.25"));
+        budgets("2025-01").andExpect(jsonPath("$.items[0].utilized").value("5.25"));
+        report("2025-01-01", "2025-01-31").andExpect(jsonPath("$.netCashFlow").value("-5.25"));
+        action(posting, "void", 0).andExpect(status().isOk());
+        balance(bank, "1300");
+        debtList().andExpect(jsonPath("$.items[0].outstanding").value("300")).andExpect(jsonPath("$.items[0].interest").value("0"));
+        budgets("2025-01").andExpect(jsonPath("$.items[0].utilized").value("0"));
+        createPlan(path, payment(bank, "0", "2", expense), UUID.randomUUID()).andExpect(status().isCreated());
+        january().andExpect(jsonPath("$.converted.netWorth").value("-722")).andExpect(jsonPath("$.liabilities").value("300"));
+    }
+
+    @Test
+    void lendingAndCollectionsPreservePrincipalAndRecognizeOnlyInterest() throws Exception {
+        var bank = openInr("Loan bank", "BANK", "100");
+        createPlan(DEBTS, debt(bank, "LENT", "101"), key).andExpect(status().isConflict());
+        debtList().andExpect(jsonPath("$.items.length()").value(0));
+        var loan = id(createPlan(DEBTS, debt(bank, "LENT", "100").replace(",\"dueDate\":\"2025-01-15\"", ""), key)
+                .andExpect(status().isCreated()));
+        balance(bank, "0");
+        debtList().andExpect(jsonPath("$.items[0].status").value("ACTIVE"));
+        january().andExpect(jsonPath("$.netWorth").value("100")).andExpect(jsonPath("$.netExpenses").value("0"));
+        var path = DEBTS + "/" + loan + "/settlements";
+        createPlan(path, payment(bank, "0", "2", income), UUID.randomUUID()).andExpect(status().isCreated());
+        debtList().andExpect(jsonPath("$.items[0].outstanding").value("100"));
+        january().andExpect(jsonPath("$.netWorth").value("102"));
+        createPlan(path, payment(bank, "100", "1", income), UUID.randomUUID()).andExpect(status().isCreated());
+        balance(bank, "103");
+        january().andExpect(jsonPath("$.netWorth").value("103")).andExpect(jsonPath("$.income").value("3"))
+                .andExpect(jsonPath("$.converted.interestReceived").value("3"));
+        createPlan(path, payment(bank, "1", "0", null), UUID.randomUUID()).andExpect(status().isConflict());
+    }
+
+    @Test
+    void debtFxPreservesExecutedCashAndReportsInterestAtPostingRate() throws Exception {
+        var bank = openInr("Cross currency", "BANK", "2000");
+        var draft = debt(bank, "BORROWED", "10").replace("INR", "USD");
+        createPlan(DEBTS, draft, key).andExpect(status().isConflict());
+        quote("80").andExpect(status().isOk());
+        var loan = id(createPlan(DEBTS, draft, key).andExpect(status().isCreated()));
+        balance(bank, "2800");
+        var path = DEBTS + "/" + loan + "/settlements";
+        createPlan(path, payment(bank, "4", "0.5", expense), UUID.randomUUID()).andExpect(status().isCreated());
+        quote("85").andExpect(status().isOk());
+        balance(bank, "2440");
+        debtList().andExpect(jsonPath("$.items[0].history[0].rate").value("80"))
+                .andExpect(jsonPath("$.items[0].outstanding").value("6"));
+        january().andExpect(jsonPath("$.converted.borrowed").value("510"))
+                .andExpect(jsonPath("$.converted.interestPaid").value("40"))
+                .andExpect(jsonPath("$.converted.netWorth").value("102.5"));
+    }
+
+    @Test
+    void investmentsAndAccountLiabilitiesReconcileAtCurrentPricesExactlyOnce() throws Exception {
+        var bank = openInr("Investing", "BANK", "1000");
+        var holding = id(createPlan(PORTFOLIO, """
+                {"name":"Synthetic fund","type":"ETF","currency":"INR"}
+                """, key).andExpect(status().isCreated()));
+        january().andExpect(jsonPath("$.converted.netWorth").isEmpty())
+                .andExpect(jsonPath("$.converted.missing").isNotEmpty());
+        quote("80").andExpect(status().isOk());
+        january().andExpect(jsonPath("$.converted.netWorth").value("-720"));
+        trade(holding, bank, "BUY", "2", "125", UUID.randomUUID()).andExpect(status().isCreated());
+        balance(bank, "750");
+        january().andExpect(jsonPath("$.netWorth").isEmpty()).andExpect(jsonPath("$.converted.netWorth").isEmpty())
+                .andExpect(jsonPath("$.converted.missing").isNotEmpty());
+        var price = PORTFOLIO + "/" + holding + "/prices";
+        for (var value : List.of("125", "150")) {
+            mvc.perform(put(price).with(user(subject)).with(csrf()).contentType("application/json")
+                    .content("{\"date\":\"2025-01-03\",\"price\":\"" + value + "\"}")).andExpect(status().isOk());
+            balance(bank, "750");
+            var worth = value.equals("125") ? "-720" : "-670";
+            january().andExpect(jsonPath("$.converted.netWorth").value(worth))
+                    .andExpect(jsonPath("$.converted.liabilities").value("1720"))
+                    .andExpect(jsonPath("$.netExpenses").value("0")).andExpect(jsonPath("$.income").value("0"));
+            report("2025-01-01", "2025-01-31").andExpect(jsonPath("$.converted.netWorth").value(worth));
+        }
+        january().andExpect(jsonPath("$.converted.unrealized").value("50"))
+                .andExpect(jsonPath("$.assets").value("1050"));
+        var otherBank = openInr("Transfer", "BANK", "0");
+        postEntry(UUID.randomUUID(), movement("TRANSFER", bank, otherBank, "200")).andExpect(status().isCreated());
+        january().andExpect(jsonPath("$.converted.netWorth").value("-670"));
+    }
+
+    @Test
+    void debtMetadataIsVersionedAndFailedAndForeignPostingsLeaveNoCashOrPrincipal() throws Exception {
+        var bank = openInr("Wallet", "BANK", "500");
+        var request = debt(bank, "BORROWED", "333.33");
+        var loan = id(createPlan(DEBTS, request, key).andExpect(status().isCreated()));
+        var path = DEBTS + "/" + loan;
+        var edit = """
+                {"title":"Revised","dueDate":null,"counterparty":"Example","version":0}
+                """;
+        mvc.perform(put(path).with(user(subject)).with(csrf()).contentType("application/json").content(edit))
+                .andExpect(status().isNoContent());
+        mvc.perform(put(path).with(user(subject)).with(csrf()).contentType("application/json").content(edit))
+                .andExpect(status().isConflict());
+        mvc.perform(put(path).with(user(subject)).with(csrf()).contentType("application/json")
+                .content(edit.replace("{", "{\"principal\":\"3\","))).andExpect(status().isBadRequest());
+        var settlement = path + "/settlements";
+        var op = UUID.randomUUID();
+        var body = payment(bank, "100", "1.11", expense);
+        jdbc.execute("alter table account_effects add constraint fail_debt check (signed_amount <> -101.11)");
+        try {
+            createPlan(settlement, body, op).andExpect(status().isConflict());
+        } finally {
+            jdbc.execute("alter table account_effects drop constraint fail_debt");
+        }
+        balance(bank, "833.33");
+        debtList().andExpect(jsonPath("$.items[0].title").value("Revised"))
+                .andExpect(jsonPath("$.items[0].history.length()").value(1))
+                .andExpect(jsonPath("$.totals[0].borrowed").value("333.33"));
+        createPlan(settlement, body, op).andExpect(status().isCreated());
+        balance(bank, "732.22");
+        var origin = jdbc.queryForObject("select id from transaction_events where debt_id=? and kind='BORROW'", Long.class, loan);
+        var paymentId = jdbc.queryForObject("select id from transaction_events where debt_id=? and kind='REPAY'", Long.class, loan);
+        action(paymentId, "void", 0).andExpect(status().isOk());
+        action(origin, "void", 0).andExpect(status().isOk());
+        balance(bank, "500");
+        debtList().andExpect(jsonPath("$.items.length()").value(0));
+        createPlan(DEBTS, debt(account, "BORROWED", "500"), UUID.randomUUID()).andExpect(status().isConflict());
+    }
+
+    @Test
+    void simultaneousFinalPaymentsCanOnlySettleTheSamePrincipalOnce() throws Exception {
+        var bank = openInr("Concurrency", "BANK", "1000");
+        var loan = id(createPlan(DEBTS, debt(bank, "BORROWED", "125"), key).andExpect(status().isCreated()));
+        var path = DEBTS + "/" + loan + "/settlements";
+        var start = new CountDownLatch(2);
+        Callable<Integer> settle = () -> {
+            start.countDown();
+            if (!start.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Timed out at start gate");
+            return createPlan(path, payment(bank, "125", "0", null), UUID.randomUUID())
+                    .andReturn().getResponse().getStatus();
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var calls = pool.invokeAll(List.of(settle, settle), 15, TimeUnit.SECONDS);
+            assertThat(List.of(calls.getFirst().get(), calls.getLast().get())).containsExactlyInAnyOrder(201, 409);
+        }
+        balance(bank, "1000");
+        debtList().andExpect(jsonPath("$.items[0].history.length()").value(2))
+                .andExpect(jsonPath("$.totals[0].borrowed").value("0"));
+    }
+
+    @Test
+    void foreignDebtRequiresCurrentCoverageEvenWhenExecutionRateIsKnown() throws Exception {
+        var bank = openInr("Converted proceeds", "BANK", "100");
+        var draft = debt(bank, "BORROWED", "2").replace("INR", "EUR")
+                .replace("\"interest\":\"0\"", "\"interest\":\"0\",\"rate\":\"85.55\"");
+        createPlan(DEBTS, draft, key).andExpect(status().isCreated());
+        balance(bank, "271.1");
+        quote("80").andExpect(status().isOk());
+        january().andExpect(jsonPath("$.converted.netWorth").isEmpty())
+                .andExpect(jsonPath("$.converted.liabilities").isEmpty())
+                .andExpect(jsonPath("$.converted.borrowed").isEmpty())
+                .andExpect(jsonPath("$.converted.assets").value("271.1"))
+                .andExpect(jsonPath("$.converted.missing.length()").value(1));
+    }
 }

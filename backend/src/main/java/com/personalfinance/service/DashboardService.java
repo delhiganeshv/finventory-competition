@@ -7,6 +7,7 @@ import com.personalfinance.pojo.response.DashboardResponse;
 import com.personalfinance.pojo.response.DashboardResponse.*;
 import com.personalfinance.repository.AccountEffectRepository;
 import com.personalfinance.repository.DashboardRepository;
+import com.personalfinance.repository.DebtRepository;
 import com.personalfinance.repository.UserPreferencesRepository;
 import com.personalfinance.security.AuthenticatedUser;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,8 @@ import static java.math.BigDecimal.ZERO;
 public class DashboardService {
     public enum Period { CURRENT_MONTH, PREVIOUS_MONTH, CURRENT_YEAR, CUSTOM }
 
+    private final DebtRepository debts;
+    private final InvestmentService investments;
     private final CurrencyService fx;
     private final AuthenticatedUser owner;
     private final UserPreferencesRepository preferences;
@@ -33,7 +36,10 @@ public class DashboardService {
     private final DashboardRepository events;
 
     public DashboardService(AuthenticatedUser owner, UserPreferencesRepository preferences,
-                            AccountEffectRepository effects, DashboardRepository events, CurrencyService fx) {
+                            AccountEffectRepository effects, DashboardRepository events, CurrencyService fx,
+                            InvestmentService investments, DebtRepository debts) {
+        this.debts = debts;
+        this.investments = investments;
         this.fx = fx;
         this.owner = owner;
         this.preferences = preferences;
@@ -73,6 +79,10 @@ public class DashboardService {
         var currencies = new LinkedHashSet<String>();
         currencies.add(settings.getReportingCurrency());
         positions.forEach(p -> currencies.add(p.getAccount().getCurrency()));
+        var portfolio = investments.valuation(false);
+        var outstanding = debts.positions(userId, null);
+        outstanding.forEach(d -> currencies.add(d.getCurrency()));
+        portfolio.holdings().forEach(h -> currencies.add(h.currency()));
         var currency = requestedCurrency == null ? settings.getReportingCurrency() : requestedCurrency;
         if (!currencies.contains(currency)) throw new InvalidFieldException("currency");
 
@@ -89,11 +99,24 @@ public class DashboardService {
                     decimal(balance), decimal(position.getProjectedBalance())));
         }
 
+        for (var debt : outstanding) {
+            if (!currency.equals(debt.getCurrency())) continue;
+            if (debt.getBorrowed()) liabilities = liabilities.add(debt.getOutstanding());
+            else assets = assets.add(debt.getOutstanding());
+        }
+        boolean priced = true;
+        for (var holding : portfolio.holdings()) {
+            if (!currency.equals(holding.currency())) continue;
+            if (holding.value() == null) priced = false;
+            else assets = assets.add(new BigDecimal(holding.value()));
+        }
+
         var flows = aggregate(events.flows(userId, currency, range.from(), range.to(), range.grouping()));
         var totals = flows.totals();
-        return new DashboardResponse(fx.summary(range.from(), range.to(), settings.getReportingCurrency(), fx.today()),
+        return new DashboardResponse(fx.summary(range.from(), range.to(), settings.getReportingCurrency(), fx.today(),
+                        portfolio, positions, outstanding),
                 currency, List.copyOf(currencies), range.from(), range.to(), range.grouping(),
-                decimal(assets), decimal(liabilities), decimal(assets.subtract(liabilities)),
+                priced ? decimal(assets) : null, decimal(liabilities), priced ? decimal(assets.subtract(liabilities)) : null,
                 decimal(totals.income), decimal(totals.expenses), decimal(totals.refunds), decimal(totals.netExpenses()),
                 decimal(totals.income.subtract(totals.netExpenses())),
                 flows.series().entrySet().stream().map(e -> new Bucket(e.getKey(), decimal(e.getValue().income),
