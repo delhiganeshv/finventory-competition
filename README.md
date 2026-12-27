@@ -8,7 +8,9 @@ Finventory is a personal finance web app for tracking accounts and organizing in
 2. **Manage accounts.** Set opening balances, view balances by currency, and archive or restore accounts.
 3. **Organize categories.** Start with default income and expense categories, add subcategories and restore archived entries.
 4. **Review your finances.** Compare posted income and spending, explore monthly trends and category shares, and check budget usage in Reports.
-5. **Try a second profile.** Switch demo users to see separate accounts, categories and settings.
+5. **Manage currencies.** Open Investments > Exchange rates to enter a dated pair. Transfer between two accounts and inspect the amount received.
+6. **Track investments.** Add an asset, record a buy or sale against cash, then update its manual price to review cost, gains and allocation.
+7. **Try a second profile.** Switch demo users to see separate accounts, categories and settings.
 
 ## Technology stack
 

@@ -156,4 +156,6 @@ M03-T08 implements the reviewed dashboard desktop and mobile hierarchy in the pr
 
 M04-T01 adapts the reviewed account cards and activity history under Plan. Monthly limits and savings targets share currency formatting, labelled progress, responsive cards and modal forms. Archived savings history stays accessible. Synthetic mobile, tablet and desktop captures are in TASK-027.
 M04-T02 adapts the reviewed Reports mobile and desktop controls, summary cards and chart grid to the approved cash flow and budget scope. Shared signed bars, the expandable amounts table and budget cards expose exact amounts. See TASK-028 for responsive checks.
+
+M05-T01 adapts the reviewed Investments desktop and mobile examples to the protected application shell, manual KPI cards, accessible allocation, holding details and history. Reuse the shared dialog, posting picker and amount formatters. See TASK-029 for synthetic viewport evidence.
 <!-- END_SECTION: DESIGN.REVIEW -->

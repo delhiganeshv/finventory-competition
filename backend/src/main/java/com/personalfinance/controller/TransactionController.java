@@ -41,8 +41,10 @@ public class TransactionController {
     @PostMapping
     @Operation(summary = "Create income, expense, transfer or credit card repayment",
             description = "For INCOME and EXPENSE supply categoryId. For TRANSFER and CREDIT_CARD_REPAYMENT "
-                    + "supply destinationAccountId instead. Use distinct active accounts in one currency, "
-                    + "from an asset to another asset or to a card respectively. accountId and signedAmount "
+                    + "supply destinationAccountId instead. Use distinct active accounts, "
+                    + "from an asset to another asset or to a same-currency card respectively. "
+                    + "For FX transfers provide a positive destination-per-source rate or save a dated direct quote. "
+                    + "Optional destinationAmount must equal the rounded credit. accountId and signedAmount "
                     + "describe the source. POSTED (default) requires actual date through today. UPCOMING requires "
                     + "expectedDate and PENDING accepts an optional expectedDate. Omit date until posting and omit version. "
                     + "Use a new UUID per operation. Retry an identical request with its original key.")

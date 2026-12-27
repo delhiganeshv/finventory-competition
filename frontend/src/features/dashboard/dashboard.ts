@@ -3,6 +3,7 @@ import type { Entry } from '../transactions/transactions'
 export type Activity = Pick<Entry, 'id' | 'type' | 'status' | 'title' | 'date' | 'amount'>
 
 export interface Dashboard {
+  converted?: { currency: string; cash: string | null; income: string | null; expenses: string | null; missing: string[] }
   currency: string
   currencies: string[]
   from: string

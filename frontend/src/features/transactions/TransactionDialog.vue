@@ -17,7 +17,7 @@ const today = new Intl.DateTimeFormat('sv-SE', { timeZone: settings.timezone }).
 const source = existing ?? duplicate
 const tagIds = ref(source?.tags?.map(tag => tag.id) ?? [])
 const managing = ref(false)
-const type = ref<Posting['type']>(source && source.type !== 'OPENING_BALANCE' && source.type !== 'REFUND' ? source.type : 'EXPENSE')
+const type = ref<Posting['type']>(source && source.type !== 'OPENING_BALANCE' && source.type !== 'REFUND' && source.type !== 'BUY' && source.type !== 'SELL' ? source.type : 'EXPENSE')
 const locked = !!existing?.refundedAmount && existing.refundedAmount !== '0'
 const status = ref<InitialStatus>(existing?.status === 'UPCOMING' || existing?.status === 'PENDING' ? existing.status : 'POSTED')
 const title = ref(source?.title ?? '')
@@ -34,8 +34,13 @@ const choices = ref<Category[]>([])
 const sources = computed(() => moving.value ? available.value.filter(a => a.type !== 'CREDIT_CARD') : available.value)
 const account = computed(() => sources.value.find(item => item.id === accountId.value))
 const destinations = computed(() => available.value.filter(a => a.id !== accountId.value
-  && a.currency === account.value?.currency && (a.type === 'CREDIT_CARD') === (type.value === 'CREDIT_CARD_REPAYMENT')))
+  && (type.value === 'TRANSFER' || a.currency === account.value?.currency) && (a.type === 'CREDIT_CARD') === (type.value === 'CREDIT_CARD_REPAYMENT')))
 const destination = computed(() => destinations.value.find(item => item.id === destinationId.value))
+const cross = computed(() => type.value === 'TRANSFER' && !!destination.value && destination.value.currency !== account.value?.currency)
+const rate = ref(source?.rate ?? '')
+const received = ref(existing?.rate ? existing.destinationSignedAmount ?? '' : '')
+watch(amount, () => { received.value = '' })
+watch([accountId, destinationId], () => { rate.value = ''; received.value = '' })
 const earliest = computed(() => {
   const start = account.value?.openingDate ?? '0001-01-01'
   return destination.value && destination.value.openingDate > start ? destination.value.openingDate : start
@@ -130,7 +135,8 @@ async function submit() {
       error.value = 'Choose a destination account.'
       return
     }
-    request = { ...fields, type: type.value, destinationAccountId: destination.value.id }
+    request = { ...fields, type: type.value, destinationAccountId: destination.value.id,
+      ...(cross.value ? { rate: rate.value || undefined, destinationAmount: received.value || undefined } : {}) }
   } else {
     if (!categoryId.value) {
       error.value = 'Choose a category.'
@@ -153,7 +159,9 @@ async function submit() {
     if (signal.aborted) return
     saving.value = false
     const status = failure instanceof ApiError ? failure.problem.status : undefined
-    if (status === 400) error.value = 'Check the title, amount, currency precision and date.'
+    if (cross.value && status === 409) error.value = 'Check the account versions and supply a rate or save one for this date.'
+    else if (cross.value && status === 400) error.value = 'Check both amounts and the rate. The received amount must match the rounded conversion.'
+    else if (status === 400) error.value = 'Check the title, amount, currency precision and date.'
     else if (status === 404 && tagIds.value.length) {
       error.value = 'A tag or selection is unavailable. Reopen the form to refresh your choices.'
     } else if (status === 409 || status === 404) {
@@ -195,9 +203,19 @@ async function submit() {
         </label>
         <div v-else-if="moving" role="status">
           <p v-if="!sources.length">Choose a bank, cash, wallet or investment cash account to pay from.</p>
-          <p v-else>Choose another source or add {{ type === 'TRANSFER' ? 'a second asset account' : 'a credit card' }} in {{ account?.currency }}.</p>
+          <p v-else>Choose another source or add {{ type === 'TRANSFER' ? 'a second asset account' : 'a credit card in ' + account?.currency }}.</p>
           <RouterLink class="btn btn-outline-primary" to="/accounts">Manage accounts</RouterLink>
         </div>
+        <template v-if="cross">
+          <label>Rate · {{ destination?.currency }} per {{ account?.currency }}
+            <input v-model.trim="rate" inputmode="decimal" class="form-control" maxlength="31" placeholder="Use dated rate" />
+            <small>Leave blank to use the latest saved rate on or before the transaction date.</small>
+          </label>
+          <label>Received ({{ destination?.currency }})
+            <input v-model.trim="received" inputmode="decimal" class="form-control" maxlength="20" placeholder="Calculate on save" />
+            <small>Optional. Checked against the applied rate.</small>
+          </label>
+        </template>
         <label>Amount ({{ account?.currency ?? source?.currency }})
           <input v-model="amount" :disabled="locked" inputmode="decimal" class="form-control fs-4 numeric" required maxlength="20" autocomplete="off"
             placeholder="0" aria-describedby="precision" :aria-invalid="!!amountError" />

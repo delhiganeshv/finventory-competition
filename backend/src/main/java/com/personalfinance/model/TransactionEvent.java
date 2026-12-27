@@ -47,6 +47,58 @@ public class TransactionEvent {
     @Column(nullable = false, length = 3)
     private String currency;
 
+    @Column(precision = 19, scale = 4)
+    private BigDecimal destinationAmount;
+    private String destinationCurrency;
+    @Column(precision = 30, scale = 15)
+    private BigDecimal appliedRate;
+    private String reportingCurrency;
+    @Column(precision = 30, scale = 15)
+    private BigDecimal reportingRate;
+    private Long investmentId;
+    private String assetCurrency;
+    @Column(precision = 30, scale = 12)
+    private BigDecimal quantity;
+    @Column(precision = 27, scale = 12)
+    private BigDecimal unitPrice;
+    @Column(precision = 19, scale = 4)
+    private BigDecimal fees;
+    @Column(precision = 19, scale = 4)
+    private BigDecimal tradeAmount;
+
+    public void conversion(String target, BigDecimal received, BigDecimal rate) {
+        destinationCurrency = target;
+        destinationAmount = received;
+        appliedRate = rate;
+    }
+
+    public void reportIn(String target, BigDecimal rate) {
+        reportingCurrency = target;
+        reportingRate = rate;
+    }
+
+    public void trade(long asset, String code, BigDecimal units, BigDecimal price, BigDecimal charges,
+                      BigDecimal settlement, BigDecimal rate) {
+        investmentId = asset;
+        assetCurrency = code;
+        quantity = units;
+        unitPrice = price;
+        fees = charges;
+        tradeAmount = settlement;
+        appliedRate = rate;
+    }
+
+    public BigDecimal getDestinationAmount() { return destinationAmount; }
+    public String getDestinationCurrency() { return destinationCurrency; }
+    public BigDecimal getAppliedRate() { return appliedRate; }
+    public String getReportingCurrency() { return reportingCurrency; }
+    public BigDecimal getReportingRate() { return reportingRate; }
+    public Long getInvestmentId() { return investmentId; }
+    public BigDecimal getQuantity() { return quantity; }
+    public BigDecimal getUnitPrice() { return unitPrice; }
+    public BigDecimal getFees() { return fees; }
+    public BigDecimal getTradeAmount() { return tradeAmount; }
+
     private LocalDate transactionDate;
     private LocalDate expectedDate;
 
@@ -126,7 +178,7 @@ public class TransactionEvent {
     }
 
     public boolean editable() {
-        return kind != TransactionKind.OPENING_BALANCE && kind != TransactionKind.REFUND
+        return investmentId == null && kind != TransactionKind.OPENING_BALANCE && kind != TransactionKind.REFUND
                 && (status.outstanding() || status == TransactionStatus.POSTED);
     }
 

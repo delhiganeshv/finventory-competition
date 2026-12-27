@@ -1397,4 +1397,199 @@ class TransactionManagementTest {
         mvc.perform(get(PATH + "?size=100&page=1").with(user(subject)))
                 .andExpect(jsonPath("$.items").isEmpty()).andExpect(jsonPath("$.totalElements").value(4));
     }
+
+    private static final String PORTFOLIO = "/api/v1/investments";
+    private static final String RATES = "/api/v1/exchange-rates";
+
+    private ResultActions quote(String rate) throws Exception {
+        return mvc.perform(put(RATES).with(user(subject)).with(csrf()).contentType("application/json").content("""
+                {"source":"USD","target":"INR","date":"2025-01-01","rate":"%s"}
+                """.formatted(rate)));
+    }
+
+    private long dollars() throws Exception {
+        return id(createPlan("/api/v1/accounts", """
+                {"name":"FX wallet","type":"BANK","currency":"USD","openingBalance":"100","openingDate":"2025-01-01"}
+                """, UUID.randomUUID()).andExpect(status().isCreated()));
+    }
+
+    @Test
+    void convertedTransferRetainsBothLegsAcrossCorrectionsEditsAndVoid() throws Exception {
+        var usd = dollars();
+        var inr = openInr("Savings", "BANK", "0");
+        var transfer = movement("TRANSFER", usd, inr, "10.01");
+        postEntry(key, transfer).andExpect(status().isConflict());
+        quote("0").andExpect(status().isBadRequest());
+        quote("-1").andExpect(status().isBadRequest());
+        quote("80.123").andExpect(status().isOk());
+        postEntry(key, transfer.replace("{", "{\"destinationAmount\":\"801\"," )).andExpect(status().isBadRequest());
+        var event = id(postEntry(key, transfer).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.destinationSignedAmount").value("802.03"))
+                .andExpect(jsonPath("$.destinationCurrency").value("INR")));
+        quote("85").andExpect(status().isOk());
+        postEntry(key, transfer).andExpect(status().isOk()).andExpect(jsonPath("$.rate").value("80.123"));
+        balance(usd, "89.99");
+        balance(inr, "802.03");
+        mvc.perform(get(RATES).with(user(other))).andExpect(jsonPath("$.length()").value(0));
+        edit(event, 0, transfer.replace("{", "{\"rate\":\"80\",\"destinationAmount\":\"800.8\","))
+                .andExpect(status().isOk());
+        balance(inr, "800.8");
+        action(event, "void", 1).andExpect(status().isOk());
+        balance(usd, "100");
+        balance(inr, "0");
+    }
+
+    private ResultActions trade(long asset, long bank, String side, String units, String price, UUID operation) throws Exception {
+        return createPlan(PORTFOLIO + "/" + asset + "/trades", """
+                {"accountId":%d,"side":"%s","date":"2025-01-02","quantity":"%s","unitPrice":"%s","fees":"0"}
+                """.formatted(bank, side, units, price), operation);
+    }
+
+    @Test
+    void tradesReconcilePositionsWithoutOrdinaryFlowsAndReplayCorrections() throws Exception {
+        long bank = openInr("Funding", "BANK", "1000");
+        var asset = id(createPlan(PORTFOLIO, """
+                {"name":"Synthetic","type":"ETF","currency":"USD"}
+                """, key).andExpect(status().isCreated()));
+        var path = PORTFOLIO + "/" + asset + "/prices";
+        var price = "{\"date\":\"2025-01-03\",\"price\":\"11.5\"}";
+        mvc.perform(put(path).with(user(other)).with(csrf()).contentType("application/json").content(price))
+                .andExpect(status().isNotFound());
+        trade(asset, bank, "BUY", "0.25", "10", UUID.randomUUID()).andExpect(status().isConflict());
+        quote("80").andExpect(status().isOk());
+        trade(asset, bank, "BUY", "2", "10", UUID.randomUUID()).andExpect(status().isConflict());
+        long first = id(trade(asset, bank, "BUY", "0.25", "10", key).andExpect(status().isCreated()));
+        trade(asset, bank, "BUY", "0.25", "10", key).andExpect(status().isOk());
+        trade(asset, bank, "BUY", "0.25", "14", UUID.randomUUID()).andExpect(status().isCreated());
+        balance(bank, "520");
+        mvc.perform(get(PORTFOLIO).with(user(subject))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.value").isEmpty()).andExpect(jsonPath("$.holdings[0].average").value("12"));
+        trade(asset, bank, "SELL", "0.500000000001", "16", UUID.randomUUID()).andExpect(status().isConflict());
+        long sale = id(trade(asset, bank, "SELL", "0.125", "16", UUID.randomUUID()).andExpect(status().isCreated()));
+        mvc.perform(put(path).with(user(subject)).with(csrf()).contentType("application/json").content(price))
+                .andExpect(status().isOk());
+        balance(bank, "680");
+        mvc.perform(get(PORTFOLIO).with(user(subject))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.value").value("344.8")).andExpect(jsonPath("$.realized").value("40"))
+                .andExpect(jsonPath("$.holdings[0].cost").value("4.5"))
+                .andExpect(jsonPath("$.holdings[0].average").value("12"))
+                .andExpect(jsonPath("$.holdings[0].unrealized").value("-0.19"));
+        mvc.perform(get(PORTFOLIO).with(user(other))).andExpect(jsonPath("$.holdings.length()").value(0));
+        mvc.perform(put(path).with(user(subject)).with(csrf()).contentType("application/json")
+                .content(price.replace("2025-01-03", "2025-01-02").replace("11.5", "20"))).andExpect(status().isOk());
+        quote("90").andExpect(status().isOk());
+        mvc.perform(get(PORTFOLIO).with(user(subject))).andExpect(jsonPath("$.value").value("387.9"))
+                .andExpect(jsonPath("$.realized").value("40"))
+                .andExpect(jsonPath("$.holdings[0].history[0].rate").value("80"));
+        action(first, "void", 0).andExpect(status().isOk());
+        balance(bank, "880");
+        trade(asset, bank, "BUY", "0.25", "10", UUID.randomUUID()).andExpect(status().isCreated());
+        balance(bank, "655");
+        action(sale, "void", 0).andExpect(status().isOk());
+        balance(bank, "495");
+        trade(asset, bank, "SELL", "0.5", "13", UUID.randomUUID()).andExpect(status().isCreated());
+        balance(bank, "1080");
+        mvc.perform(get(PORTFOLIO).with(user(subject))).andExpect(jsonPath("$.cost").value("0"))
+                .andExpect(jsonPath("$.value").value("0")).andExpect(jsonPath("$.holdings[0].quantity").value("0"));
+        mvc.perform(get("/api/v1/reports?period=CUSTOM&from=2025-01-01&to=2025-01-31").with(user(subject)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.netCashFlow").value("0"))
+                .andExpect(jsonPath("$.converted.expenses").value("0"));
+    }
+
+    @Test
+    void reportingUsesPostingSnapshotsAndCurrentPositionsIndependently() throws Exception {
+        var usd = dollars();
+        var range = REPORTS + "?period=CUSTOM&from=2025-01-01&to=2025-01-31";
+        mvc.perform(get(range).with(user(subject))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.converted.cash").isEmpty()).andExpect(jsonPath("$.converted.missing").isNotEmpty());
+        quote("80").andExpect(status().isOk());
+        var draft = body(income, "1.01").replace("\"accountId\":" + account, "\"accountId\":" + usd);
+        postEntry(key, draft).andExpect(status().isCreated());
+        quote("82").andExpect(status().isOk());
+        mvc.perform(get(RATES).with(user(subject))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].rate").value("82")).andExpect(jsonPath("$[0].date").value("2025-01-01"));
+        mvc.perform(get(range).with(user(subject))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.converted.cash").value("6519.82"))
+                .andExpect(jsonPath("$.converted.income").value("80.8"))
+                .andExpect(jsonPath("$.converted.missing.length()").value(0));
+    }
+
+    @Test
+    void highPrecisionFeesAndFailedCashWriteLeaveRecoverableTradeKey() throws Exception {
+        long bank = openInr("Trading cash", "BANK", "120");
+        var asset = id(createPlan(PORTFOLIO, """
+                {"name":"Decimal asset","type":"CRYPTOCURRENCY","currency":"INR"}
+                """, key).andExpect(status().isCreated()));
+        var path = PORTFOLIO + "/" + asset + "/trades";
+        var buy = """
+                {"accountId":%d,"side":"BUY","date":"2025-01-02","quantity":"0.000000000125",
+                 "unitPrice":"800000000000","fees":"1.01"}
+                """.formatted(bank);
+        var operation = UUID.randomUUID();
+        jdbc.execute("alter table account_effects add constraint test_trade check (signed_amount <> -101.01)");
+        try {
+            createPlan(path, buy, operation).andExpect(status().isConflict());
+        } finally {
+            jdbc.execute("alter table account_effects drop constraint test_trade");
+        }
+        position(bank, "120", "120");
+        mvc.perform(get(PORTFOLIO).with(user(subject))).andExpect(jsonPath("$.holdings[0].history").isEmpty());
+        long purchase = id(createPlan(path, buy, operation).andExpect(status().isCreated()));
+        balance(bank, "18.99");
+        mvc.perform(get(PORTFOLIO).with(user(subject))).andExpect(jsonPath("$.cost").value("101.01"))
+                .andExpect(jsonPath("$.holdings[0].quantity").value("0.000000000125"));
+        createPlan(path, buy.replace("BUY", "SELL"), UUID.randomUUID()).andExpect(status().isCreated());
+        action(purchase, "void", 0).andExpect(status().isConflict());
+        balance(bank, "117.98");
+        mvc.perform(get(PORTFOLIO).with(user(subject))).andExpect(jsonPath("$.realized").value("-2.02"))
+                .andExpect(jsonPath("$.cost").value("0"));
+    }
+
+
+    @Test
+    void plannedConversionPostsExactlyTheAgreedAmountsAndRollsBackARejectedCredit() throws Exception {
+        var usd = dollars();
+        var savings = openInr("Foreign credit", "BANK", "0");
+        var transfer = movement("TRANSFER", usd, savings, "2.5");
+        var agreed = outstanding(transfer, "PENDING").replace("{", "{\"rate\":\"81.001\",\"destinationAmount\":\"202.5\",");
+        long id = id(postEntry(key, agreed).andExpect(status().isCreated()));
+        position(usd, "100", "97.5");
+        position(savings, "0", "202.5");
+        quote("90").andExpect(status().isOk());
+        action(id, "post", 0).andExpect(status().isOk()).andExpect(jsonPath("$.rate").value("81.001"));
+        balance(usd, "97.5");
+        balance(savings, "202.5");
+        jdbc.execute("alter table account_effects add constraint fx_rollback check (signed_amount <> 225)");
+        try {
+            edit(id, 1, transfer.replace("{", "{\"rate\":\"90\",")).andExpect(status().isInternalServerError());
+        } finally {
+            jdbc.execute("alter table account_effects drop constraint fx_rollback");
+        }
+        balance(usd, "97.5");
+        balance(savings, "202.5");
+        action(id, "void", 1).andExpect(status().isOk());
+        balance(usd, "100");
+        balance(savings, "0");
+    }
+
+    @Test
+    void assetMetadataIsVersionedAndCannotRedenominateHistoryOrCrossUsers() throws Exception {
+        var asset = id(createPlan(PORTFOLIO, """
+                {"name":"Example asset","type":"OTHER","currency":"INR"}
+                """, key).andExpect(status().isCreated()));
+        var path = PORTFOLIO + "/" + asset;
+        var update = """
+                {"name":"Updated","symbol":"ABC","type":"BOND","currency":"INR","version":0}
+                """;
+        mvc.perform(put(path).with(user(other)).with(csrf()).contentType("application/json").content(update))
+                .andExpect(status().isNotFound());
+        mvc.perform(put(path).with(user(subject)).with(csrf()).contentType("application/json").content(update.replace("INR","USD")))
+                .andExpect(status().isConflict());
+        mvc.perform(put(path).with(user(subject)).with(csrf()).contentType("application/json").content(update))
+                .andExpect(status().isNoContent());
+        mvc.perform(put(path).with(user(subject)).with(csrf()).contentType("application/json").content(update))
+                .andExpect(status().isConflict());
+        mvc.perform(get(PORTFOLIO).with(user(subject))).andExpect(jsonPath("$.holdings[0].symbol").value("ABC"))
+                .andExpect(jsonPath("$.holdings[0].version").value(1));
+    }
 }

@@ -24,6 +24,7 @@ import static com.personalfinance.pojo.response.AccountResponse.decimal;
 
 @Service
 public class ReportService {
+    private final CurrencyService fx;
     private final AuthenticatedUser owner;
     private final UserPreferencesRepository preferences;
     private final AccountRepository accounts;
@@ -31,7 +32,8 @@ public class ReportService {
     private final BudgetRepository budgets;
 
     public ReportService(AuthenticatedUser owner, UserPreferencesRepository preferences, AccountRepository accounts,
-                         DashboardRepository events, BudgetRepository budgets) {
+                         DashboardRepository events, BudgetRepository budgets, CurrencyService fx) {
+        this.fx = fx;
         this.owner = owner;
         this.preferences = preferences;
         this.accounts = accounts;
@@ -79,7 +81,8 @@ public class ReportService {
         }
         var performance = limits.stream().map(limit -> BudgetService.response(limit,
                 usage.getOrDefault(limit.getMonthStart(), Collections.emptyMap()))).toList();
-        return new ReportResponse(currency, List.copyOf(currencies), range.from(), range.to(),
+        return new ReportResponse(fx.summary(range.from(), range.to(), settings.getReportingCurrency(), fx.today()),
+                currency, List.copyOf(currencies), range.from(), range.to(),
                 decimal(totals.income), decimal(totals.expenses), decimal(totals.refunds), decimal(net),
                 decimal(totals.income.subtract(net)), series, categories, performance);
     }

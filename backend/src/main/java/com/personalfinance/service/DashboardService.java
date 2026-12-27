@@ -26,13 +26,15 @@ import static java.math.BigDecimal.ZERO;
 public class DashboardService {
     public enum Period { CURRENT_MONTH, PREVIOUS_MONTH, CURRENT_YEAR, CUSTOM }
 
+    private final CurrencyService fx;
     private final AuthenticatedUser owner;
     private final UserPreferencesRepository preferences;
     private final AccountEffectRepository effects;
     private final DashboardRepository events;
 
     public DashboardService(AuthenticatedUser owner, UserPreferencesRepository preferences,
-                            AccountEffectRepository effects, DashboardRepository events) {
+                            AccountEffectRepository effects, DashboardRepository events, CurrencyService fx) {
+        this.fx = fx;
         this.owner = owner;
         this.preferences = preferences;
         this.effects = effects;
@@ -89,7 +91,8 @@ public class DashboardService {
 
         var flows = aggregate(events.flows(userId, currency, range.from(), range.to(), range.grouping()));
         var totals = flows.totals();
-        return new DashboardResponse(currency, List.copyOf(currencies), range.from(), range.to(), range.grouping(),
+        return new DashboardResponse(fx.summary(range.from(), range.to(), settings.getReportingCurrency(), fx.today()),
+                currency, List.copyOf(currencies), range.from(), range.to(), range.grouping(),
                 decimal(assets), decimal(liabilities), decimal(assets.subtract(liabilities)),
                 decimal(totals.income), decimal(totals.expenses), decimal(totals.refunds), decimal(totals.netExpenses()),
                 decimal(totals.income.subtract(totals.netExpenses())),

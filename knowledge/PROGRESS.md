@@ -57,9 +57,11 @@ M03-T07, M03-T08 and M03-T09 (issue #43, TASK-026) merged in PR #44 at bb4c72b. 
 
 M04-T01 (issue #45, TASK-027) merged in PR #46 at 8c8f136. Flyway V10, monthly budget management and virtual goal history implement DECISION.M04. See FEATURE.BUDGETS.LOGIC and FEATURE.GOALS.LOGIC.
 
-M04-T02 (issue #47, TASK-028) implements DECISION.M04 on feature/m04-t02-financial-reports. M04 implementation and local reconciliation are complete, with review and merge pending. Posted income of INR 10,000 less 4,000 in purchases plus a 500 refund gave 6,500 net cash flow. January utilization was 4,000 and February expenses were negative 500. See FEATURE.REPORTS.OVERVIEW and ARCH.TESTING.
+M04-T02 (issue #47, TASK-028) merged in PR #48 at 5cccace. Posted income of INR 10,000 less 4,000 in purchases plus a 500 refund gave 6,500 net cash flow. January utilization was 4,000 and February expenses were negative 500. See FEATURE.REPORTS.OVERVIEW and ARCH.TESTING.
 
-Future modules still need additional transaction types, currency conversion and precision policy for exchange rates. Later decisions include rounding for conversions, recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
+M05-T01 (issue #49, TASK-029) implements DECISION.M05 on feature/m05-t01-currency-investments. Flyway V11 adds dated rates, preserved conversion details and manual investment tracking. Verification passed 96 Maven tests, 61 Vitest tests, the frontend production build, 63 knowledge sections and 11 context tests. Reporting and ledger checks use synthetic PostgreSQL fixtures. Review and merge pending. M05-T02 retains borrowing, lending, settlements, interest, combined net worth and final milestone reconciliation.
+
+Future decisions include recurrence policies, restore conflicts and the judging timeline. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->
@@ -105,6 +107,9 @@ M03-T05 covers duplication and tags. Check cancellation, independent posting, el
 
 M03-T07 aggregates signed positions and posted reporting activity. M03-T08 exposes the consolidated API and responsive widgets. M03-T09 reconciles each mutation and reruns the financial regression suites.
 
+## M05 implementation sequence
+
+M05-T01 covers manual currency conversion, cross-currency account transfers and manual investments. M05-T02 follows with debts and final reconciliation. See DECISION.M05.
 <!-- END_SECTION: PROGRESS.ORDER -->
 
 <!-- SECTION: PROGRESS.DEMO -->

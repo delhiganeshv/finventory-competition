@@ -16,7 +16,7 @@ import TransactionDialog from './TransactionDialog.vue'
 import { invalidAmount, actions, statuses, labels, transactions, type Action, type Entry, type History } from './transactions'
 
 const timezone = usePreferencesStore().current!.timezone
-const icons = { REFUND: ArrowDownLeft, EXPENSE: ArrowUpRight, INCOME: ArrowDownLeft, OPENING_BALANCE: Landmark,
+const icons = { BUY: ArrowUpRight, SELL: ArrowDownLeft, REFUND: ArrowDownLeft, EXPENSE: ArrowUpRight, INCOME: ArrowDownLeft, OPENING_BALANCE: Landmark,
   TRANSFER: ArrowRightLeft, CREDIT_CARD_REPAYMENT: CreditCard }
 const history = ref<History>()
 const page = ref(0)
@@ -272,9 +272,12 @@ async function saved(entry: Entry) {
           <template v-if="detail.expectedDate"><dt>Expected date</dt><dd>{{ formatBusinessDate(detail.expectedDate) }}</dd></template>
           <template v-if="detail.destinationSignedAmount">
             <dt>From</dt><dd>{{ detail.accountName }} · <UiCurrencyAmount :amount="detail.signedAmount" :currency="detail.currency" signed /></dd>
-            <dt>To</dt><dd>{{ detail.destinationAccountName }} · <UiCurrencyAmount :amount="detail.destinationSignedAmount" :currency="detail.currency" signed /></dd>
+            <dt>To</dt><dd>{{ detail.destinationAccountName }} · <UiCurrencyAmount :amount="detail.destinationSignedAmount" :currency="detail.destinationCurrency ?? detail.currency" signed /></dd>
           </template>
           <template v-else><dt>Account</dt><dd>{{ detail.accountName }}</dd></template>
+          <template v-if="detail.rate && detail.destinationCurrency">
+            <dt>Applied rate</dt><dd>1 {{ detail.currency }} = {{ detail.rate }} {{ detail.destinationCurrency }}</dd>
+          </template>
           <template v-if="detail.categoryName"><dt>Category</dt><dd>{{ detail.categoryName }}</dd></template>
           <template v-if="!detail.destinationAccountId">
             <dt>Original amount</dt><dd><UiCurrencyAmount :amount="detail.amount" :currency="detail.currency" /></dd>
@@ -292,7 +295,7 @@ async function saved(entry: Entry) {
           </template>
           <dt>Recorded</dt><dd>{{ formatTimestamp(detail.createdAt, timezone) }}</dd>
         </dl>
-        <button v-if="!action && detail.type !== 'OPENING_BALANCE' && detail.type !== 'REFUND'"
+        <button v-if="!action && detail.type !== 'OPENING_BALANCE' && detail.type !== 'REFUND' && detail.type !== 'BUY' && detail.type !== 'SELL'"
           class="btn btn-outline-secondary mt-3" @click="duplicate = detail; detailOpen = false; adding = true">
           Duplicate transaction
         </button>
@@ -302,7 +305,7 @@ async function saved(entry: Entry) {
             <button v-if="outstanding" class="btn btn-primary" @click="confirmAction('post')">Post transaction</button>
             <button v-if="detail.status === 'UPCOMING'" class="btn btn-outline-primary"
               @click="confirmAction('mark-pending')">Mark pending</button>
-            <button v-if="detail.type !== 'REFUND'" class="btn btn-outline-primary" @click="edit(detail)">Edit</button>
+            <button v-if="detail.type !== 'REFUND' && detail.type !== 'BUY' && detail.type !== 'SELL'" class="btn btn-outline-primary" @click="edit(detail)">Edit</button>
             <button v-if="outstanding" class="btn btn-outline-danger" @click="confirmAction('cancel')">Cancel transaction</button>
             <button v-if="posted && detail.canRefund"
               class="btn btn-primary" @click="confirmAction('refund')">Add refund</button>
