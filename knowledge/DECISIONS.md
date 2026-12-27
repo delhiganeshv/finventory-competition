@@ -206,7 +206,7 @@ Dependencies: DECISION.FINANCIAL_MODEL, DECISION.CURRENCY, DECISION.PRIVACY
 <!-- SECTION: DECISION.M03 -->
 # M03 — Transfers, credit card repayments and transaction lifecycle
 
-Keywords: M03, M03-D01, M03-D02, M03-D03, M03-D04, M03-D05, M03-D06, M03-D07, M03-D08, M03-D09, M03-D10, M03-D11, M03-D12, editing, lifecycle, transfer, repayment, overpayment
+Keywords: M03, M03-D01, M03-D02, M03-D03, M03-D04, M03-D05, M03-D06, M03-D07, M03-D08, M03-D09, M03-D10, M03-D11, M03-D12, M03-D13, M03-D14, M03-D15, editing, lifecycle, transfer, repayment, overpayment
 Dependencies: DECISION.M02, CORE.FINANCE
 
 The owner approved both decisions in the M03-T01 handoff. Issue #33 tracks implementation. See FEATURE.TRANSACTIONS.LOGIC for posting and history.
@@ -233,6 +233,12 @@ The owner specified M03-D09 through M03-D12 in M03-T05 and M03-T06 (issue #41).
 - M03-D10 uses reusable, case-insensitively unique owner tags. Apply transaction associations atomically on eligible saves. Global rename and deletion take effect immediately across the owner's history. Deletion removes only the tag and links.
 - M03-D11 defers transaction suggestions, historical prediction and AI recommendations until after the competition.
 - M03-D12 consolidates activity by event before pagination. Search title and notes. Intersect filter groups and accept any selected option within each. Use actual dates first, then expected dates. Posted reporting uses actual dates exclusively.
+
+The owner supplied M03-D13 through M03-D15 for issue #43.
+
+- M03-D13 derives Net Income from posted income less signed net expenses. Recognize refunds on their own dates. Keep current balances and outstanding projections independent of the period. See CORE.FINANCE.
+- M03-D14 provides one authenticated dashboard snapshot. Use reporting periods and separate original currencies, signed charts, account previews and logical activity. See FEATURE.DASHBOARD.OVERVIEW.
+- M03-D15 verifies reconciliation with repeatable tests over real writes and read models. Corrections use existing versioned actions. No automated adjustments or reconciliation UI.
 <!-- END_SECTION: DECISION.M03 -->
 
 <!-- SECTION: DECISION.KNOWLEDGE_BASE -->

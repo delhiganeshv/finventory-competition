@@ -102,6 +102,11 @@ async function show(id: number) {
 }
 watch(detailOpen, visible => { if (!visible) detailRequest?.abort() })
 
+const props = defineProps<{ entryId?: number }>()
+watch(() => props.entryId, id => {
+  if (id && Number.isSafeInteger(id) && id > 0) show(id)
+}, { immediate: true })
+
 function confirmAction(next: Action | 'refund') {
   action.value = next
   actionError.value = ''

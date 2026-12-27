@@ -45,6 +45,9 @@ public interface AccountEffectRepository extends Repository<AccountEffect, Long>
     @Query(POSITIONS + " and a.id = :id group by a")
     Optional<Position> position(long userId, long id);
 
+    @Query(POSITIONS + " group by a order by a.archived, a.id")
+    List<Position> allPositions(long userId);
+
     interface Total {
         String getCurrency();
         BigDecimal getBalance();
