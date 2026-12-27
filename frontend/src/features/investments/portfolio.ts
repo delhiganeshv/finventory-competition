@@ -50,7 +50,7 @@ export interface Portfolio extends Totals {
   allocation: Partial<Record<keyof typeof assetTypes, string>>
 }
 
-async function fundingAccounts(signal: AbortSignal) {
+export async function fundingAccounts(signal: AbortSignal) {
   const items: Account[] = []
   for (let page = 0; ; page++) {
     const list = await accounts.list(false, page, signal)

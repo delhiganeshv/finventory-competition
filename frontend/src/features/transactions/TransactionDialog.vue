@@ -17,7 +17,8 @@ const today = new Intl.DateTimeFormat('sv-SE', { timeZone: settings.timezone }).
 const source = existing ?? duplicate
 const tagIds = ref(source?.tags?.map(tag => tag.id) ?? [])
 const managing = ref(false)
-const type = ref<Posting['type']>(source && source.type !== 'OPENING_BALANCE' && source.type !== 'REFUND' && source.type !== 'BUY' && source.type !== 'SELL' ? source.type : 'EXPENSE')
+const type = ref<Posting['type']>(source && source.type in postingTypes
+  ? source.type as Posting['type'] : 'EXPENSE')
 const locked = !!existing?.refundedAmount && existing.refundedAmount !== '0'
 const status = ref<InitialStatus>(existing?.status === 'UPCOMING' || existing?.status === 'PENDING' ? existing.status : 'POSTED')
 const title = ref(source?.title ?? '')

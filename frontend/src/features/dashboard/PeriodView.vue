@@ -51,7 +51,14 @@ async function load() {
 watch([period, from, to, currency], load, { immediate: true })
 onUnmounted(() => request?.abort())
 
-function money(amount: string) {
+const positions = {
+  netWorth: 'Net worth', assets: 'Assets', liabilities: 'Liabilities', cash: 'Account position',
+  portfolio: 'Investments', borrowed: 'Borrowed', lent: 'Lent',
+}
+const flows = { income: 'Income', expenses: 'Net expenses', interestPaid: 'Interest paid', interestReceived: 'Interest received' }
+
+function money(amount: string | null) {
+  if (amount == null) return 'Unavailable'
   return formatCurrency(amount, data.value?.currency)
 }
 </script>
@@ -79,21 +86,34 @@ function money(amount: string) {
     <UiLoadingState v-else-if="loading" :message="'Loading ' + resource + '...'" />
     <UiErrorState v-else-if="failed" :title="'Could not load ' + resource" retryable @retry="load" />
     <template v-else-if="data">
-      <p v-if="currencies.length > 1" class="small text-body-secondary">
-        Showing {{ data.currency }} only. Select another currency to see its totals.
-      </p>
-      <section v-if="data.converted && data.currencies.length > 1" class="card p-3 mb-3">
+      <section v-if="data.converted" class="card p-3 mb-3">
         <div class="d-flex flex-wrap gap-2 align-items-center">
-          <h2 class="h6 mb-0 me-auto">All currencies · {{ data.converted.currency }}</h2>
+          <h2 class="h6 mb-0 me-auto">Consolidated today · {{ data.converted.currency }}</h2>
+          <RouterLink to="/debts">Debts</RouterLink>
           <RouterLink to="/investments?rates=1">Exchange rates</RouterLink>
         </div>
-        <div class="d-flex flex-wrap gap-3 mt-2">
-          <span v-for="(label, key) in { cash: 'Account position today', income: 'Income', expenses: 'Net expenses' }" :key="key">
+        <div class="d-flex flex-wrap gap-3 mt-2 align-items-baseline">
+          <span v-for="(label, key) in positions" :class="{ 'h5 mb-0': key === 'netWorth' }" :key="key">
             {{ label }} <strong>{{ data.converted[key] == null ? 'Unavailable' : formatCurrency(data.converted[key], data.converted.currency) }}</strong>
           </span>
         </div>
-        <small v-if="data.converted.missing.length" role="status">Missing rates · {{ data.converted.missing.join(', ') }}</small>
+        <div class="d-flex flex-wrap gap-3 mt-2 small">
+          <RouterLink to="/investments">Investment returns</RouterLink>
+          <span v-for="(label, key) in { realized: 'Realized to date', unrealized: 'Unrealized today' }" :key="key">
+            {{ label }} <strong>{{ data.converted[key] == null ? 'Unavailable' : formatCurrency(data.converted[key], data.converted.currency) }}</strong>
+          </span>
+        </div>
+        <div class="d-flex flex-wrap gap-3 mt-2 pt-2 border-top small">
+          <span>Selected period · interest included in income and expenses</span>
+          <span v-for="(label, key) in flows" :key="key">
+            {{ label }} <strong>{{ data.converted[key] == null ? 'Unavailable' : formatCurrency(data.converted[key], data.converted.currency) }}</strong>
+          </span>
+        </div>
+        <small v-if="data.converted.missing.length" role="status">Incomplete valuation · {{ data.converted.missing.join(', ') }}</small>
       </section>
+      <p v-if="currencies.length > 1" class="small text-body-secondary">
+        Breakdown in {{ data.currency }} only
+      </p>
       <slot :data="data" :money="money" />
     </template>
   </div>

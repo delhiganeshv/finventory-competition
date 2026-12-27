@@ -6,6 +6,7 @@ import { apiRequest, ApiError } from '../src/api/client'
 import { usePreferencesStore } from '../src/stores/preferences'
 import { categories } from '../src/features/categories/categories'
 import BudgetsView from '../src/features/planning/BudgetsView.vue'
+import DebtsView from '../src/features/debts/DebtsView.vue'
 import InvestmentsView from '../src/features/investments/InvestmentsView.vue'
 import GoalsView from '../src/features/planning/GoalsView.vue'
 
@@ -160,4 +161,44 @@ it('shows incomplete positions and sends exact fractional trade strings with a s
   expect(writes[0]).toEqual(writes[1])
   expect(writes[0]![1]?.json).toMatchObject({ side: 'BUY', accountId: 9, quantity: '0.000000000125',
     rate: '81.125', unitPrice: '12345678.987654321123', fees: '0' })
+})
+
+it('filters borrowed and lent debts and posts interest without changing principal on retry', async () => {
+  const debt = { id: 4, version: 0, title: 'Sample loan', type: 'BORROWED', currency: 'INR',
+    principal: '500', outstanding: '300', interest: '2', progress: '40', status: 'OVERDUE',
+    date: '2025-01-01', dueDate: '2025-02-01', history: [] }
+  const book = { items: [debt, { ...debt, id: 8, title: 'Receivable', type: 'LENT', status: 'SETTLED',
+    outstanding: '0', progress: '100' }], totals: [{ currency: 'INR', borrowed: '300', lent: '0' }] }
+  const post = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined)
+  request.mockImplementation(async (url, init) => {
+    if (init?.method === 'POST') return post()
+    if (url === '/debts') return book
+    if (url.startsWith('/accounts')) return { items: [{ id: 1, name: 'Cash', currency: 'INR', balance: '900' }], totalElements: 1 }
+    if (url.startsWith('/categories')) return { items: [{ id: 21, name: 'Interest charge' }], totalElements: 1 }
+    return []
+  })
+  mount(DebtsView)
+  await vi.waitFor(() => expect(host.textContent).toContain('Receivable'))
+  const status = host.querySelector<HTMLSelectElement>('[aria-label="Debt status"]')!
+  status.value = 'OVERDUE'
+  status.dispatchEvent(new Event('change'))
+  await nextTick()
+  expect(host.textContent).not.toContain('Receivable')
+  click('Record payment')
+  await nextTick()
+  input('form input[inputmode=decimal]', '0')
+  input('form label:nth-of-type(4) input', '2.05')
+  await nextTick()
+  const category = host.querySelector<HTMLOptionElement>('form option[value="21"]')!.closest('select')!
+  category.value = '21'
+  category.dispatchEvent(new Event('change'))
+  await nextTick()
+  submit()
+  await vi.waitFor(() => expect(host.querySelector('[role=alert]')).toBeTruthy())
+  submit()
+  await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+  const writes = request.mock.calls.filter(([path]) => path.endsWith('/settlements'))
+  expect(writes[0][0]).toBe('/debts/4/settlements')
+  expect(writes[0][1]?.json).toMatchObject({ accountId: 1, categoryId: 21, principal: '0', interest: '2.05' })
+  expect(writes[0][1]?.headers).toEqual(writes[1][1]?.headers)
 })
