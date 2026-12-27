@@ -7,6 +7,16 @@ export type Action = 'mark-pending' | 'post' | 'cancel' | 'void'
 export const statuses = { UPCOMING: 'Upcoming', PENDING: 'Pending', POSTED: 'Posted', CANCELLED: 'Cancelled', VOIDED: 'Voided' }
 export const actions = { 'mark-pending': 'Mark pending', post: 'Post transaction', cancel: 'Cancel transaction', void: 'Void transaction', refund: 'Record refund' }
 
+export interface Tag { id: number; name: string }
+
+export const tags = {
+  list: (signal: AbortSignal) => apiRequest<Tag[]>('/tags', { cache: 'no-store', signal }),
+  create: (name: string, signal: AbortSignal) => apiRequest<Tag>('/tags', { method: 'POST', json: { name }, signal }),
+  rename: (id: number, name: string, signal: AbortSignal) =>
+    apiRequest<Tag>(`/tags/${id}`, { method: 'PUT', json: { name }, signal }),
+  remove: (id: number, signal: AbortSignal) => apiRequest<void>(`/tags/${id}`, { method: 'DELETE', signal }),
+}
+
 export type Posting = (
   | { type: CategoryType; categoryId: number }
   | { type: Movement; destinationAccountId: number }
@@ -19,9 +29,11 @@ export type Posting = (
   status?: InitialStatus
   version?: number
   notes: string | null
+  tagIds?: number[]
 }
 
 export interface Entry {
+  tags: Tag[]
   id: number
   type: Posting['type'] | 'OPENING_BALANCE' | 'REFUND'
   originalExpenseId: number | null
@@ -63,8 +75,8 @@ export const transactions = {
   refund: (id: number, json: { version: number; amount: string; date: string; notes: string | null },
     key: string, signal: AbortSignal) =>
     apiRequest<Entry>(`/transactions/${id}/refunds`, { method: 'POST', json, headers: { 'Idempotency-Key': key }, signal }),
-  list: (page: number, signal: AbortSignal) =>
-    apiRequest<History>(`/transactions?page=${page}&size=20`, { cache: 'no-store', signal }),
+  list: (page: number, signal: AbortSignal, query = '') =>
+    apiRequest<History>(`/transactions?page=${page}&size=20${query ? '&' + query : ''}`, { cache: 'no-store', signal }),
   get: (id: number, signal: AbortSignal) =>
     apiRequest<Entry>(`/transactions/${id}`, { cache: 'no-store', signal }),
   edit: (id: number, json: Posting, signal: AbortSignal) =>

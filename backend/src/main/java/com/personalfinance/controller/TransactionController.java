@@ -1,7 +1,7 @@
 package com.personalfinance.controller;
 
 import com.personalfinance.enums.TransactionStatus;
-import com.personalfinance.exception.InvalidFieldException;
+import com.personalfinance.pojo.request.TransactionFilter;
 import com.personalfinance.pojo.request.CreateTransactionRequest;
 import com.personalfinance.pojo.request.RefundRequest;
 import com.personalfinance.pojo.request.TransactionActionRequest;
@@ -9,6 +9,7 @@ import com.personalfinance.pojo.response.TransactionResponse;
 import com.personalfinance.service.TransactionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -22,7 +23,6 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
-import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -123,17 +123,24 @@ public class TransactionController {
     }
 
     @GetMapping
-    @Operation(summary = "Activity across statuses by descending actual, expected or fallback creation date then ID")
+    @Operation(summary = "Search owned transaction history",
+            description = "Literal search over title and notes. Inclusive from/to dates. Repeat accountId, categoryId, "
+                    + "type, status or tagId for alternatives. Sort by date (default), amount or createdAt with direction desc (default) or asc.")
+    @Parameter(name = "search", in = ParameterIn.QUERY, description = "Literal title or notes substring")
+    @Parameter(name = "from", in = ParameterIn.QUERY, description = "Inclusive YYYY-MM-DD")
+    @Parameter(name = "to", in = ParameterIn.QUERY, description = "Inclusive YYYY-MM-DD")
+    @Parameter(name = "accountId", in = ParameterIn.QUERY, description = "Either account, repeat for alternatives")
+    @Parameter(name = "categoryId", in = ParameterIn.QUERY, description = "Category, repeat for alternatives")
+    @Parameter(name = "type", in = ParameterIn.QUERY, description = "Transaction kind, repeat for alternatives")
+    @Parameter(name = "status", in = ParameterIn.QUERY, description = "Lifecycle status, repeat for alternatives")
+    @Parameter(name = "tagId", in = ParameterIn.QUERY, description = "Tag, repeat for alternatives")
+    @Parameter(name = "sort", in = ParameterIn.QUERY, description = "date, amount or createdAt")
+    @Parameter(name = "direction", in = ParameterIn.QUERY, description = "asc or desc")
     public TransactionResponse.History list(
             @RequestParam(defaultValue = "0") @Min(0) @Max(Integer.MAX_VALUE / 100) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> params) {
-        params.forEach((field, values) -> {
-            if (!Set.of("page", "size").contains(field) || values.size() != 1 || values.getFirst().isBlank()) {
-                throw new InvalidFieldException("query");
-            }
-        });
-        return service.history(PageRequest.of(page, size));
+        return service.history(PageRequest.of(page, size), TransactionFilter.parse(params));
     }
 
     @GetMapping("/{id}")

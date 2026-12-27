@@ -4,7 +4,7 @@
 Keywords: recurrence, subscriptions, automation, notification, reminders, upcoming, deep links, suggestions
 Dependencies: FEATURE.TRANSACTIONS.LOGIC, CORE.DATES
 
-Status: planned. Support upcoming payment reminders, budget-limit warnings, subscription renewals, goal reminders, recurring transaction creation, category suggestions and deep links/Android App Links for prefilled transactions. Require user confirmation before saving externally prefilled transactions.
+Status: planned. Transaction suggestions are deferred until after the competition under M03-D11. Support upcoming payment reminders, budget-limit warnings, subscription renewals, goal reminders, recurring transaction creation, and deep links/Android App Links for prefilled transactions. Require user confirmation before saving externally prefilled transactions.
 
 P0 includes upcoming transactions. Basic recurring generation and reminders are P1; budget warnings are part of P0 budgets. Subscription/goal reminders, OS notifications and App Links are requested follow-on work.
 

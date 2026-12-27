@@ -149,4 +149,6 @@ M03-T01 uses the reviewed mobile and desktop transaction type controls and histo
 M02-D06 (remaining screens): reuse the reviewed desktop and mobile Accounts, Transactions and Add/Edit Transaction references. Derive supporting screens from these patterns. Use the responsive shell, shared components and Bootstrap radii. Enable navigation and actions only as their workflows ship, including editing in M03.
 
 Verify accessible loading, empty, validation, error and retry states at 390, 768 and 1440 CSS pixels in light, dark and system modes. Check currency grouping per CORE.FINANCE. Apply DECISION.PRIVACY to forms, captures and evidence. Use synthetic data for demos and verification.
+
+M03-T05 and M03-T06 reuse the reviewed Transactions search and filters and Add/Edit Transaction tags in the existing responsive view and dialog. Duplicate opens the creation form with editable fields. Inline tag management uses a separate delete confirmation. See TASK-025 for synthetic viewport checks. M03-D11 supersedes suggestions in the original design prompt.
 <!-- END_SECTION: DESIGN.REVIEW -->

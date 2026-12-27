@@ -121,9 +121,8 @@ public interface AccountEffectRepository extends Repository<AccountEffect, Long>
               and (t.kind not in ('TRANSFER', 'CREDIT_CARD_REPAYMENT') or e.signedAmount < 0)
             """;
 
-    @Query(value = ACTIVITY + " order by coalesce(t.transactionDate, t.expectedDate, cast(t.createdAt as LocalDate)) desc, t.id desc",
-            countQuery = "select count(t) from TransactionEvent t where t.userId = :userId")
-    Page<Posting> activity(long userId, Pageable page);
+    @Query(ACTIVITY + " and t.id in :ids")
+    List<Posting> activity(long userId, List<Long> ids);
 
     @Query(ACTIVITY + " and t.id = :id")
     Optional<Posting> detail(long userId, long id);

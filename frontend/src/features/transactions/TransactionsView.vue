@@ -11,6 +11,7 @@ import UiDialog from '../../components/ui/UiDialog.vue'
 import { usePreferencesStore } from '../../stores/preferences'
 import { formatBusinessDate, formatCurrency, formatTimestamp } from '../../utils/formatters'
 import { accounts } from '../accounts/accounts'
+import TransactionFilters from './TransactionFilters.vue'
 import TransactionDialog from './TransactionDialog.vue'
 import { invalidAmount, actions, statuses, labels, transactions, type Action, type Entry, type History } from './transactions'
 
@@ -23,6 +24,19 @@ const loading = ref(true)
 const failed = ref(false)
 const adding = ref(false)
 const editing = ref<Entry>()
+const duplicate = ref<Entry>()
+const query = ref('')
+const tagRevision = ref(0)
+
+function filter(value: string) {
+  query.value = value
+  page.value = 0
+}
+
+function tagsChanged() {
+  tagRevision.value++
+  load()
+}
 const action = ref<Action | 'refund'>()
 const refundAmount = ref('')
 const refundNotes = ref('')
@@ -56,7 +70,7 @@ async function load() {
   loading.value = true
   failed.value = false
   try {
-    const result = await transactions.list(page.value, signal)
+    const result = await transactions.list(page.value, signal, query.value)
     if (signal.aborted) return
     if (page.value && !result.items.length) page.value = 0
     else history.value = result
@@ -66,7 +80,7 @@ async function load() {
     if (!signal.aborted) loading.value = false
   }
 }
-watch(page, load, { immediate: true })
+watch([page, query], load, { immediate: true })
 
 async function show(id: number) {
   refundKeys.clear()
@@ -149,6 +163,7 @@ function edit(entry: Entry) {
 
 async function saved(entry: Entry) {
   detailOpen.value = false
+  duplicate.value = undefined
   const previous = editing.value
   editing.value = undefined
   balanceRequest?.abort()
@@ -190,11 +205,12 @@ async function saved(entry: Entry) {
         <UiIcon :icon="Plus" /><span class="d-none d-sm-inline">Add transaction</span>
       </button>
     </div>
+    <TransactionFilters :revision="tagRevision" @change="filter" />
     <UiToast v-if="message" class="mb-3 mw-100" :message="message" @dismiss="message = ''" />
     <UiLoadingState v-if="loading" message="Loading transactions…" />
     <UiErrorState v-else-if="failed" title="Could not load transactions" retryable @retry="load" />
-    <UiEmptyState v-else-if="!history?.items.length" title="No transactions yet"
-      description="Add a transaction to start your history." />
+    <UiEmptyState v-else-if="!history?.items.length" :title="query ? 'No matching transactions' : 'No transactions yet'"
+      :description="query ? 'Try another search or clear filters.' : 'Add a transaction to start your history.'" />
     <div v-else class="card overflow-hidden">
       <div aria-hidden="true" class="columns heading small fw-semibold text-body-secondary">
         <span>Transaction</span><span>Category</span><span>Account</span><span>Date</span><span class="text-end">Amount</span>
@@ -206,6 +222,7 @@ async function saved(entry: Entry) {
               <span class="symbol"><UiIcon :icon="icons[entry.type]" /></span>
               <span class="text-break">
                 <strong>{{ entry.title ?? labels[entry.type] }}</strong>
+                <small v-if="entry.tags?.length" class="d-block text-primary">{{ entry.tags.map(tag => '#' + tag.name).join(' ') }}</small>
                 <small v-if="entry.title" class="d-block text-body-secondary">{{ labels[entry.type] }}</small>
                 <small class="d-block" :class="entry.overdue ? 'text-danger fw-semibold' : 'text-body-secondary'">
                   {{ statuses[entry.status] }}{{ entry.overdue ? ' · Overdue' : '' }}
@@ -233,7 +250,8 @@ async function saved(entry: Entry) {
         <button class="btn btn-outline-primary" :disabled="page + 1 >= pageCount" @click="page++">Next</button>
       </nav>
     </div>
-    <TransactionDialog v-if="adding" :existing="editing" @close="adding = false; editing = undefined" @saved="saved" />
+    <TransactionDialog v-if="adding" :existing="editing" :duplicate="duplicate" @tags-changed="tagsChanged"
+      @close="adding = false; editing = undefined; duplicate = undefined" @saved="saved" />
     <UiDialog :model-value="detailOpen" @update:model-value="!acting && (detailOpen = $event)" title="Transaction details">
       <UiErrorState v-if="detailFailed" title="Could not load this transaction" retryable @retry="show(selected!)" />
       <UiLoadingState v-else-if="!detail" message="Loading transaction…" />
@@ -256,6 +274,7 @@ async function saved(entry: Entry) {
           <template v-if="!detail.destinationAccountId">
             <dt>Original amount</dt><dd><UiCurrencyAmount :amount="detail.amount" :currency="detail.currency" /></dd>
           </template>
+          <template v-if="detail.tags?.length"><dt>Tags</dt><dd>{{ detail.tags.map(tag => tag.name).join(', ') }}</dd></template>
           <template v-if="detail.notes"><dt>Notes</dt><dd class="notes">{{ detail.notes }}</dd></template>
           <template v-if="detail.originalExpenseId">
             <dt>Original expense</dt>
@@ -268,6 +287,10 @@ async function saved(entry: Entry) {
           </template>
           <dt>Recorded</dt><dd>{{ formatTimestamp(detail.createdAt, timezone) }}</dd>
         </dl>
+        <button v-if="!action && detail.type !== 'OPENING_BALANCE' && detail.type !== 'REFUND'"
+          class="btn btn-outline-secondary mt-3" @click="duplicate = detail; detailOpen = false; adding = true">
+          Duplicate transaction
+        </button>
         <div v-if="outstanding || posted" class="mt-3 pt-3 border-top">
           <p v-if="!action && hasRefunds" class="text-body-secondary">Only the title and notes can change until you void all posted refunds.</p>
           <div v-if="!action" class="d-flex flex-wrap gap-2">

@@ -49,9 +49,11 @@ M03-T02 (issue #35, TASK-022) merged in PR #36 at 9e2d6e4. V7, lifecycle actions
 
 M03-T03 (issue #37, TASK-023) merged in PR #38 at 619c620. Versioned edits implement M03-D06.
 
-M03-T04 (issue #39, TASK-024) implements M03-D07 and M03-D08 on feature/m03-t04-voiding-refunds for review. V8, confirmed voids and linked refunds support exact balance reversals and refund limits. Filters and dashboard aggregation follow later.
+M03-T04 (issue #39, TASK-024) merged in PR #40. V8, confirmed voids and linked refunds support exact balance reversals and refund limits.
 
-Future modules still need additional transaction types and advanced history filters, currency conversion and precision policy for exchange rates. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
+M03-T05 and M03-T06 (issue #41, TASK-025) implement M03-D09, D10 and D12 on feature/41-m03-t05-t06-transaction-management for review. V9 adds reusable owner tags. Details open an unsaved duplicate. History supports search, combined filters, sorting and pagination. M03-D11 defers transaction suggestions until after the competition. Dashboard aggregation follows separately.
+
+Future modules still need additional transaction types, currency conversion and precision policy for exchange rates. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->
@@ -92,6 +94,8 @@ M03-T01 covers account transfers and card repayments. Verify that both effects r
 M03-T02 follows M03-T01 and covers lifecycle transitions, expected and actual dates, projections, posting, cancellation and concurrent requests.
 
 M03-T03 extends that lifecycle with atomic edits. Verify signed replacements, metadata-only changes, account reassignment, rollback and competing writers. M03-T04 covers voiding and linked refunds. Verify paired reversals, refunds across periods, rollback and competing requests.
+
+M03-T05 covers duplication and tags. Check cancellation, independent posting, eligibility, owner isolation and association changes without financial effects. M03-T06 covers searchable history. Check distinct counts, simultaneous filters, both account legs, retained statuses, stable ordering and pagination. Defer suggestions to post-competition work.
 
 <!-- END_SECTION: PROGRESS.ORDER -->
 

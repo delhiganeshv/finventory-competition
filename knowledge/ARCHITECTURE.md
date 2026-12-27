@@ -96,6 +96,8 @@ M03-T02 uses Flyway V7 to separate expected_date and transaction_date. It maps r
 
 M03-T04 Flyway V8 adds REFUND, an owner-scoped original_expense_id foreign key and a partial index for posted refunds. The generated category_type maps refunds to EXPENSE for the existing typed category constraint. Existing events keep their signed rows. The expense lock protects the cumulative limit in FEATURE.TRANSACTIONS.LOGIC.
 
+
+M03-T05 Flyway V9 adds tags and transaction_tags with composite owner foreign keys. The association primary key prevents duplicate links. Deleting a tag cascades only to its links. A unique index on owner and lower(name) resolves concurrent name collisions. M03-T06 indexes reverse tag lookups, amount and creation ordering. The query binds values and selects ordering from fixed columns.
 <!-- END_SECTION: ARCH.DATABASE -->
 
 <!-- SECTION: ARCH.API -->
@@ -134,7 +136,7 @@ GET the collection or /{id}. PUT /{id} accepts version and display metadata. PUT
 **M02-T03.** GET /api/v1/categories returns {items, page, size, totalElements} by lower(name), then ID. Pages start at 0 and default to 20 records with a maximum size of 100. Optional type is INCOME or EXPENSE. archived defaults to false and true lists archived records only. rootOnly=true excludes parentId. A positive parentId selects immediate children of an owned root compatible with type. Reject blank, repeated, unknown and incompatible filters. Each item includes id, name, type, parentId, parentName, icon, color, archived, version and hasChildren (including archived children).
 
 POST the collection with type, name, nullable parentId and optional icon and color (#RRGGBB). Return 201 with Location. Use the Lucide keys in CreateCategoryRequest. PUT /{id} replaces the display fields and parent using version, omitting type. POST /{id}/archive and /{id}/restore accept only version. Successful changes return the resource (200). Use 400 for invalid input, 404 for inaccessible IDs and 409 BUSINESS_CONFLICT for sibling collisions, stale versions and incompatible states or moves. Category creation uses name uniqueness and explicit refresh after uncertain results. See FEATURE.CATEGORIES.OVERVIEW.
-**M02-T04.** Authenticated GET /api/v1/transactions lists the owner's events across statuses, including opening balances, by descending actual date, falling back to expected date then creation day, with descending ID as tie-breaker. Only page (zero-based, default 0) and size (default 20, 1–100) are accepted once each. Return {items, page, size, totalElements}. GET /api/v1/transactions/{id} returns one such item. GET /api/v1/accounts/{id}/transactions retains its existing account-specific contract.
+**M02-T04.** Authenticated GET /api/v1/transactions lists the owner's events across statuses, including opening balances, by descending actual date, falling back to expected date then creation day, with descending ID as tie-breaker. M03-T06 extends this list with the controls below. Return {items, page, size, totalElements}. GET /api/v1/transactions/{id} returns one such item. GET /api/v1/accounts/{id}/transactions retains its existing account-specific contract.
 
 POST /api/v1/transactions requires CSRF and a UUID Idempotency-Key. Supply type (INCOME, EXPENSE, TRANSFER or CREDIT_CARD_REPAYMENT), title (nonblank, up to 120 characters), amount (positive decimal string, 1–15 integer digits, optional fraction up to the lesser of four places and the account currency precision), accountId, the applicable date fields below (YYYY-MM-DD) and optional notes (up to 1000 characters). Income and expenses require categoryId and omit destinationAccountId. Transfers and card repayments require destinationAccountId and omit categoryId. accountId is the source. See DECISION.M03 for eligible pairs. Reject extra properties. First creation returns 201 with Location. An identical normalized retry returns 200 even after archive. A changed retry, archived selection, mismatched category, incompatible account type or currency mismatch returns 409 BUSINESS_CONFLICT. Invalid input returns 400 and inaccessible records return 404. See FEATURE.TRANSACTIONS.LOGIC for atomicity and retry normalization.
 
@@ -152,6 +154,13 @@ POST /api/v1/transactions/{id}/mark-pending accepts version for UPCOMING. POST /
 
 POST /api/v1/transactions/{id}/refunds requires the current expense version, positive decimal string amount, ISO date and optional notes (up to 1000 characters). Supply a UUID Idempotency-Key. The request inherits the original account, currency and category. Use the expense date through today in the owner timezone. Return 201 with Location or 200 for identical retries. Invalid fields return 400, inaccessible events 404 and stale versions, excess amounts, changed retries or ineligible states 409. Both actions require CSRF. Read originalExpenseId on refunds and refundedAmount, refundableAmount and canRefund on posted expenses. Refresh the expense version after posting or voiding a refund.
 
+**M03-T05.** Authenticated GET /api/v1/tags lists the owner's {id, name} records by case-insensitive name then ID. POST with {name} returns 201 and Location. PUT /api/v1/tags/{id} with {name} returns 200. DELETE there returns 204 and removes links only. Trim names, require 1–60 characters and reject controls. Duplicate names ignoring case return 409. All writes require CSRF. Absent and inaccessible IDs return 404.
+
+Transaction create and edit accept optional tagIds (distinct positive IDs). Omission preserves links on edit and defaults to none on create. An empty list clears links on eligible edits. Unavailable tag IDs roll back the whole write. Responses include tags as an array of {id, name}. Duplicate uses the existing detail and create operations.
+
+**M03-T06.** GET /api/v1/transactions accepts page (zero-based, default 0), size (default 20, 1–100), search (case-insensitive literal substring of title or notes up to 1000 characters, blank ignored), from and to (inclusive ISO business dates). Use actual date when present, otherwise expected date. Undated entries sort by owner-local creation day and fall outside explicit ranges.
+
+Repeat accountId (either side), categoryId or tagId with positive IDs, type with a transaction kind or status with a lifecycle status. Match any value per group and all supplied groups together. Foreign IDs match no owned rows. sort accepts date, amount or createdAt. direction accepts asc or desc. Defaults are date and desc. Break ties by ID in the same direction. Amount compares stored decimal magnitudes in original currencies. Unknown parameters, unsupported values, inverted ranges and repeated scalar keys return 400. Return {items, page, size, totalElements} counting each logical event once.
 <!-- END_SECTION: ARCH.API -->
 
 <!-- SECTION: ARCH.FRONTEND -->
@@ -268,4 +277,6 @@ M03-T01 extends TransactionManagementTest with INR reconciliation, signed accoun
 
 M03-T03 adds TransactionEventTest for edit eligibility and date retention. TransactionManagementTest exercises all ordinary kinds, actual and projected positions, effect identity, rollback on a failed credit and concurrent lifecycle writes. The transaction view tests check immutable fields, conflict drafts and refresh of both old and new accounts.
 
+
+M03-T05 and M03-T06 extend TransactionManagementTest and the Vue transaction suite. Check literal search, both movement legs, tag ownership, rollback and balance neutrality, stable paging, lifecycle dates and fresh duplicate drafts. See TASK-025 for synthetic captures.
 <!-- END_SECTION: ARCH.TESTING -->

@@ -16,11 +16,17 @@ M03-T03 uses the reviewed edit dialog for posted entries too. Details offer Edit
 
 M03-T04 uses transaction details to confirm a permanent void and display voided history. Posted expenses display original, refunded and remaining amounts. Add refund accepts amount, actual date and optional notes. Open the original from a refund. A linked expense permits descriptive edits while any posted refund exists.
 
-Later M03 work includes duplication, tags and advanced filtering. The broader backlog includes recurring transactions, subscriptions, borrowed and lent money and repayments.
+The broader backlog includes recurring transactions, subscriptions, borrowed and lent money and repayments.
 
-Later workflows support optional budget/goal links, previously used title and category suggestions, search and filtering by date, account, category, amount, type and tags. Mark upcoming transactions paid and lent transactions collected. Support bulk selection, edit/void or cancellation and mobile swipe/long-press with accessible ordinary actions.
+Later workflows support optional budget/goal links and amount ranges. Mark upcoming transactions paid and lent transactions collected. Support bulk selection, edit/void or cancellation and mobile swipe/long-press with accessible ordinary actions.
 
-P0 includes posted/upcoming income/expense, transfers, notes/tags, suggestions, search/filter, atomic edits, duplicate entry, void/cancel, refunds, manual budget/goal links and marking paid. Recurrence is P1. Subscription design, bulk operations, mobile gestures and repayment shortcuts are deferred refinements. Recurring generation and debt workflows have their own modules.
+P0 includes posted/upcoming income/expense, transfers, notes/tags, search/filter, atomic edits, duplicate entry, void/cancel, refunds, manual budget/goal links and marking paid. Recurrence is P1. Subscription design, bulk operations, mobile gestures and repayment shortcuts are deferred refinements. Recurring generation and debt workflows have their own modules.
+
+M03-T05 adds Duplicate transaction to the details of ordinary entries, including historical entries. M03-D09 reuses Add transaction. It preselects eligible accounts, the matching category, amount, title, notes, type and tags. Re-select archived choices before saving. A new draft starts Posted on the owner's local today. Cancelling closes the draft. Only an explicit save invokes normal creation. Opening balances and linked refunds retain their dedicated workflows.
+
+Use tag chips in Add or Edit to attach or detach labels on save. Add or manage tags creates, renames and confirms deletion immediately. Removing a shared tag clears its links across history. M03-D11 defers title, category and other transaction suggestions to post-competition development.
+
+M03-T06 adds literal search with a 300 ms delay and expandable date, account, category, type, status and tag filters. Include archived choices. Sort by date, amount or creation time, change direction or clear all controls to start again on page one. Search stays in view memory. See ARCH.API for request parameters.
 <!-- END_SECTION: FEATURE.TRANSACTIONS.OVERVIEW -->
 
 <!-- SECTION: FEATURE.TRANSACTIONS.LOGIC -->
@@ -29,7 +35,7 @@ P0 includes posted/upcoming income/expense, transfers, notes/tags, suggestions, 
 Keywords: transaction, ledger, posting, pending, transfer, refund, balance, deletion
 Dependencies: CORE.FINANCE, CORE.VALIDATION, CORE.DATES
 
-M02-T01 implements transaction events and signed account effects under D2 (ARCH.DATABASE). Events store kind, status, amount, currency, business date, optional title and notes, and the applicable category. Each signed effect records its account currency and exact amount. The schema supports multiple accounts per event. Conversion data, tags and optional links follow later modules.
+M02-T01 implements transaction events and signed account effects under D2 (ARCH.DATABASE). Events store kind, status, amount, currency, business date, optional title and notes, and the applicable category. Each signed effect records its account currency and exact amount. The schema supports multiple accounts per event. Conversion data and optional links follow later modules.
 
 M02-T04 implements M02-D04. The server derives owner, account currency and signed effect. Never trust client-calculated effects. Require an active account and active category of the matching income/expense type, both owned by the authenticated user. Apply CORE.FINANCE precision and CORE.DATES date checks. Event amounts are non-negative. Income and expense amounts must be positive. Income increases the account position and expenses decrease it. For an opening, record the magnitude (including zero) on the event and the signed opening position on the effect.
 
@@ -60,4 +66,8 @@ M03-T01 (DECISION.M03) locks both active, owned accounts in ascending ID order t
 
 The type and ordered endpoints participate in the existing retry fingerprint. A replay returns the one event with both effects. A changed destination or reversed direction conflicts. Failed writes roll back both effects and leave the operation key available.
 
+
+M03-T05 associates tags under the existing owner and version checks. Preserve associations when omitted. Supply the complete selection to replace them. Sorted IDs participate in creation retries, with legacy fingerprints retained for empty selections. Edit eligibility follows M03-D06 and M03-D08, including title/notes-only edits on expenses with active refunds. Tag changes never alter signed effects, projections, ordinary flow or refund limits.
+
+M03-T06 uses the same owner and repeatable-read snapshot for the filtered count, ordered event IDs, effect projection and tag batch. Either leg matches a movement. Multiple matching legs and tags still yield one event. Sorting undated pending entries uses the local creation day. A date range excludes entries with neither actual nor expected date. Cancelled, voided, opening and refund rows remain available by status or type.
 <!-- END_SECTION: FEATURE.TRANSACTIONS.LOGIC -->
