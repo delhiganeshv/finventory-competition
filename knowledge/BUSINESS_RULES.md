@@ -29,6 +29,8 @@ M03-T02 adds per-account projectedBalance. Add each UPCOMING and PENDING signed 
 For the inclusive period, aggregate POSTED events by actual date once per event. Income = INCOME. Gross expenses = EXPENSE. Refunds = REFUND on the refund date in the linked category. Net expenses = gross expenses − refunds. Net Income = income − net expenses. Opening balances, transfers, repayments and all other statuses contribute zero to these flows. Apply the same classification to each chart bucket and expense category. Retain negative and zero totals. A refund exceeding period expenses raises Net Income without increasing income.
 
 **M03-T09 / M03-D15.** Reconcile signed opening plus effective ordinary effects per account against the posted position. Verify the consolidated identity above independently of period activity. After edits, posting, cancellation, voids, failed operations and retries, check both stored positions and reporting results. Refund capacity equals the original amount less still-posted linked refunds. These are test assertions.
+
+M04-T01 uses posted net expenses for monthly limits in one original currency. Overall and category views can overlap. Never sum their usage to calculate spending. Savings goals allocate virtual amounts independently of every account, transaction and aggregate. See DECISION.M04.
 <!-- END_SECTION: CORE.FINANCE -->
 
 <!-- SECTION: CORE.VALIDATION -->

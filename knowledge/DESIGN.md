@@ -153,4 +153,6 @@ Verify accessible loading, empty, validation, error and retry states at 390, 768
 M03-T05 and M03-T06 reuse the reviewed Transactions search and filters and Add/Edit Transaction tags in the existing responsive view and dialog. Duplicate opens the creation form with editable fields. Inline tag management uses a separate delete confirmation. See TASK-025 for synthetic viewport checks. M03-D11 supersedes suggestions in the original design prompt.
 
 M03-T08 implements the reviewed dashboard desktop and mobile hierarchy in the protected shell. Summary cards stack on narrow screens. Paired income/expense bars and category bars use a signed zero axis with accessible exact amounts. Recent and outstanding activity open transaction details. Account rows show actual and projected balances. See TASK-026 for synthetic captures.
+
+M04-T01 adapts the reviewed account cards and activity history under Plan. Monthly limits and savings targets share currency formatting, labelled progress, responsive cards and modal forms. Archived savings history stays accessible. Synthetic mobile, tablet and desktop captures are in TASK-027.
 <!-- END_SECTION: DESIGN.REVIEW -->
