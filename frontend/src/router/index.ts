@@ -8,6 +8,8 @@ import { usePreferencesStore } from '../stores/preferences'
 import PreferencesView from '../features/settings/PreferencesView.vue'
 import DashboardView from '../features/dashboard/DashboardView.vue'
 import CategoriesView from '../features/categories/CategoriesView.vue'
+import BudgetsView from '../features/planning/BudgetsView.vue'
+import GoalsView from '../features/planning/GoalsView.vue'
 import TransactionsView from '../features/transactions/TransactionsView.vue'
 import AccountsView from '../features/accounts/AccountsView.vue'
 import NotFoundView from '../layouts/NotFoundView.vue'
@@ -39,6 +41,8 @@ export function createAppRouter(pinia: Pinia, history: RouterHistory = createWeb
           props: route => ({ entryId: Number(route.query.entry) }) },
         { path: 'accounts/:id(\\d+)?', name: 'accounts', component: AccountsView, meta: { title: 'Accounts' } },
         { path: 'categories', name: 'categories', component: CategoriesView, meta: { title: 'Categories' } },
+        { path: 'budgets', name: 'budgets', component: BudgetsView, meta: { title: 'Budgets' } },
+        { path: 'goals', name: 'goals', component: GoalsView, meta: { title: 'Goals' } },
         { path: 'settings', name: 'settings', component: PreferencesView, meta: { title: 'Settings' } },
         { path: 'dashboard', redirect: { name: 'dashboard' } },
         { path: ':pathMatch(.*)*', name: 'not-found', component: NotFoundView, meta: { title: 'Page not found' } },
