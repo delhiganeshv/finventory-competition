@@ -5,6 +5,7 @@ import com.personalfinance.enums.TransactionStatus;
 import com.personalfinance.model.AccountEffect;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -15,11 +16,15 @@ public record TransactionResponse(long id, TransactionKind type, TransactionStat
                                   String amount, String currency, String signedAmount, long accountId,
                                   String accountName, Long destinationAccountId, String destinationAccountName,
                                   String destinationSignedAmount, Long categoryId, String categoryName, LocalDate date,
-                                  LocalDate expectedDate, boolean overdue, long version, String notes, Instant createdAt, Instant updatedAt) {
-    public static TransactionResponse from(AccountEffect effect, AccountEffect destination, LocalDate today) {
+                                  LocalDate expectedDate, boolean overdue, long version, String notes, Instant createdAt, Instant updatedAt,
+                                  Long originalExpenseId, String refundedAmount, String refundableAmount, boolean canRefund) {
+    public static TransactionResponse from(AccountEffect effect, AccountEffect destination, LocalDate today,
+                                           BigDecimal refunded) {
         var event = effect.getTransaction();
         var account = effect.getAccount();
         var category = event.getCategory();
+        boolean expense = event.getKind() == TransactionKind.EXPENSE && event.getStatus() == TransactionStatus.POSTED;
+        if (refunded == null) refunded = BigDecimal.ZERO;
         return new TransactionResponse(event.getId(), event.getKind(), event.getStatus(), event.getTitle(),
                 decimal(event.getAmount()), event.getCurrency(), decimal(effect.getSignedAmount()),
                 account.getId(), account.getName(),
@@ -30,7 +35,9 @@ public record TransactionResponse(long id, TransactionKind type, TransactionStat
                 category == null ? null : category.getName(), event.getTransactionDate(),
                 event.getExpectedDate(), event.getStatus() == TransactionStatus.UPCOMING && event.getExpectedDate().isBefore(today),
                 event.getVersion(), event.getNotes(),
-                event.getCreatedAt(), event.getUpdatedAt());
+                event.getCreatedAt(), event.getUpdatedAt(), event.getOriginalExpenseId(),
+                expense ? decimal(refunded) : null, expense ? decimal(event.getAmount().subtract(refunded)) : null,
+                expense && event.getAmount().compareTo(refunded) > 0 && !account.isArchived() && !category.isArchived());
     }
 
     @Schema(name = "TransactionHistory")

@@ -94,6 +94,8 @@ M02-T03 adds V5__initialize_categories.sql. The SQL function initialize_categori
 M03-T01 uses Flyway V6 to extend the event kind and classification checks for positive, uncategorized transfers and card repayments. The existing owner-scoped foreign keys, effect uniqueness and balance queries continue to apply.
 M03-T02 uses Flyway V7 to separate expected_date and transaction_date. It maps reserved SCHEDULED to UPCOMING and moves unposted dates to expected_date. It preserves posted dates and every signed effect. Date checks enforce actual dates for posted and voided rows and expected dates for upcoming rows. See FEATURE.TRANSACTIONS.LOGIC.
 
+M03-T04 Flyway V8 adds REFUND, an owner-scoped original_expense_id foreign key and a partial index for posted refunds. The generated category_type maps refunds to EXPENSE for the existing typed category constraint. Existing events keep their signed rows. The expense lock protects the cumulative limit in FEATURE.TRANSACTIONS.LOGIC.
+
 <!-- END_SECTION: ARCH.DATABASE -->
 
 <!-- SECTION: ARCH.API -->
@@ -145,6 +147,10 @@ M02-T05 checks the development contract in OpenApiDevelopmentTest. Transaction c
 **M03-T03.** PUT /api/v1/transactions/{id} replaces editable details using version, the original type and the applicable creation fields. Omit status and creation metadata. Event ID, creation timestamp, type and status stay fixed. POSTED requires date and omits expectedDate. UPCOMING and PENDING omit date and follow creation rules for expectedDate. Opening balances use account correction. Terminal events and stale versions return 409. Resolve a conflict against a fresh GET. See FEATURE.TRANSACTIONS.LOGIC for effect replacement.
 
 POST /api/v1/transactions/{id}/mark-pending accepts version for UPCOMING. POST /api/v1/transactions/{id}/cancel accepts version for either outstanding state. POST /api/v1/transactions/{id}/post requires version and date for either. All writes require CSRF. Changes return 200 with the updated resource, 400 for invalid fields, 404 for inaccessible IDs or 409 for stale versions, ineligible transitions and business conflicts. Reload after an uncertain action.
+
+**M03-T04.** POST /api/v1/transactions/{id}/void takes version only and returns the VOIDED event (200). The original date and effects stay in history. Void linked posted refunds before their expense. Use a void and new creation to correct a refund. Only title and notes are editable on expenses with active refunds.
+
+POST /api/v1/transactions/{id}/refunds requires the current expense version, positive decimal string amount, ISO date and optional notes (up to 1000 characters). Supply a UUID Idempotency-Key. The request inherits the original account, currency and category. Use the expense date through today in the owner timezone. Return 201 with Location or 200 for identical retries. Invalid fields return 400, inaccessible events 404 and stale versions, excess amounts, changed retries or ineligible states 409. Both actions require CSRF. Read originalExpenseId on refunds and refundedAmount, refundableAmount and canRefund on posted expenses. Refresh the expense version after posting or voiding a refund.
 
 <!-- END_SECTION: ARCH.API -->
 

@@ -3,9 +3,9 @@ import type { CategoryType } from '../categories/categories'
 
 export type Movement = 'TRANSFER' | 'CREDIT_CARD_REPAYMENT'
 export type InitialStatus = 'UPCOMING' | 'PENDING' | 'POSTED'
-export type Action = 'mark-pending' | 'post' | 'cancel'
+export type Action = 'mark-pending' | 'post' | 'cancel' | 'void'
 export const statuses = { UPCOMING: 'Upcoming', PENDING: 'Pending', POSTED: 'Posted', CANCELLED: 'Cancelled', VOIDED: 'Voided' }
-export const actions = { 'mark-pending': 'Mark pending', post: 'Post transaction', cancel: 'Cancel transaction' }
+export const actions = { 'mark-pending': 'Mark pending', post: 'Post transaction', cancel: 'Cancel transaction', void: 'Void transaction', refund: 'Record refund' }
 
 export type Posting = (
   | { type: CategoryType; categoryId: number }
@@ -23,7 +23,11 @@ export type Posting = (
 
 export interface Entry {
   id: number
-  type: Posting['type'] | 'OPENING_BALANCE'
+  type: Posting['type'] | 'OPENING_BALANCE' | 'REFUND'
+  originalExpenseId: number | null
+  canRefund: boolean
+  refundedAmount: string | null
+  refundableAmount: string | null
   status: keyof typeof statuses
   version: number
   expectedDate: string | null
@@ -49,8 +53,16 @@ export interface History { items: Entry[]; page: number; size: number; totalElem
 export const postingTypes = {
   EXPENSE: 'Expense', INCOME: 'Income', TRANSFER: 'Transfer', CREDIT_CARD_REPAYMENT: 'Card repayment',
 }
-export const labels = { OPENING_BALANCE: 'Opening balance', ...postingTypes }
+export const labels = { OPENING_BALANCE: 'Opening balance', REFUND: 'Refund', ...postingTypes }
+export function invalidAmount(amount: string, digits: number) {
+  return !/^\d{1,15}(\.\d{1,4})?$/.test(amount) || !/[1-9]/.test(amount)
+    || (amount.split('.')[1]?.length ?? 0) > digits
+}
+
 export const transactions = {
+  refund: (id: number, json: { version: number; amount: string; date: string; notes: string | null },
+    key: string, signal: AbortSignal) =>
+    apiRequest<Entry>(`/transactions/${id}/refunds`, { method: 'POST', json, headers: { 'Idempotency-Key': key }, signal }),
   list: (page: number, signal: AbortSignal) =>
     apiRequest<History>(`/transactions?page=${page}&size=20`, { cache: 'no-store', signal }),
   get: (id: number, signal: AbortSignal) =>

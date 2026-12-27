@@ -358,3 +358,72 @@ it('reloads a conflicting post before displaying the latest eligible actions', a
   await vi.waitFor(() => expect(root.querySelector('dialog')?.textContent).toContain('Cancelled'))
   expect(root.querySelector('dialog .btn-primary')).toBeNull()
 })
+
+
+function dialogButton(label: string) {
+  return Array.from(root.querySelectorAll<HTMLButtonElement>('dialog button'))
+    .find(button => button.textContent?.trim() === label)
+}
+
+it('checks refund precision and the remaining amount and retries with one operation key', async () => {
+  const entry = { ...posted, canRefund: true, refundedAmount: '4', refundableAmount: '6' }
+  const refund = vi.spyOn(transactions, 'refund').mockRejectedValueOnce(new Error('uncertain'))
+    .mockResolvedValue({ ...posted, type: 'REFUND', originalExpenseId: posted.id })
+  vi.spyOn(accounts, 'get').mockResolvedValue(first)
+  await details(entry)
+  expect(root.textContent).toContain('Remaining refundable')
+  expect(dialogButton('Void transaction')).toBeUndefined()
+  dialogButton('Add refund')!.click()
+  await nextTick()
+  expect(root.querySelector<HTMLInputElement>(amount)!.value).toBe('6')
+  expect(root.querySelector<HTMLInputElement>('input[type=date]')!.min).toBe(posted.date)
+  for (const invalid of ['0', '6.01', '0.001']) {
+    input(amount, invalid)
+    submit()
+    await nextTick()
+    expect(root.querySelector('[role=alert]')).toBeTruthy()
+  }
+  expect(refund).not.toHaveBeenCalled()
+  input(amount, '5.50')
+  input('textarea', ' Return ')
+  submit()
+  await vi.waitFor(() => expect(root.querySelector('[role=alert]')?.textContent).toContain('Reload'))
+  submit()
+  submit()
+  await vi.waitFor(() => expect(accounts.get).toHaveBeenCalledOnce())
+  expect(refund).toHaveBeenCalledTimes(2)
+  expect(refund.mock.calls[0]!.slice(0, 2)).toEqual([posted.id,
+    { version: posted.version, amount: '5.50', date: '2026-01-02', notes: 'Return' }])
+  expect(refund.mock.calls[0]![2]).toEqual(refund.mock.calls[1]![2])
+})
+
+it('locks financial inputs on a fully refunded expense while preserving descriptive edits', async () => {
+  await details({ ...posted, refundableAmount: '0', refundedAmount: '10' })
+  expect(dialogButton('Void transaction')).toBeUndefined()
+  expect(dialogButton('Add refund')).toBeUndefined()
+  dialogButton('Edit')!.click()
+  await vi.waitFor(() => expect(root.querySelector(amount)).toBeTruthy())
+  expect(root.querySelectorAll('select:disabled, input:disabled')).toHaveLength(4)
+  expect(root.querySelector<HTMLInputElement>(title)!.disabled).toBe(false)
+  expect(root.querySelector('textarea')!.disabled).toBe(false)
+})
+
+it('offers only a confirmed void on a posted refund and refreshes balances once', async () => {
+  const entry = { ...posted, type: 'REFUND', originalExpenseId: 9, signedAmount: '10' } as Entry
+  const act = vi.spyOn(transactions, 'act').mockResolvedValue({ ...entry, status: 'VOIDED' })
+  vi.spyOn(accounts, 'get').mockResolvedValue(first)
+  await details(entry)
+  expect(root.textContent).toContain('View expense #9')
+  expect(dialogButton('Edit')).toBeUndefined()
+  expect(dialogButton('Add refund')).toBeUndefined()
+  dialogButton('Void transaction')!.click()
+  await nextTick()
+  expect(act).not.toHaveBeenCalled()
+  expect(root.querySelector('input[type=date]')).toBeNull()
+  submit()
+  submit()
+  await vi.waitFor(() => expect(accounts.get).toHaveBeenCalledOnce())
+  expect(act).toHaveBeenCalledOnce()
+  expect(act.mock.calls[0]!.slice(0, 3)).toEqual([entry, 'void', undefined])
+  expect(root.textContent).toContain('Voided')
+})

@@ -47,7 +47,9 @@ M03-T01 (issue #33, TASK-021) merged in PR #34 at 2804772 and implements M03-D01
 
 M03-T02 (issue #35, TASK-022) merged in PR #36 at 9e2d6e4. V7, lifecycle actions, unposted edits, overdue indicators and account projections implement M03-D03 through M03-D05.
 
-M03-T03 (issue #37, TASK-023) implements M03-D06 on feature/m03-t03-atomic-transaction-editing for review. The versioned update and edit form support all four ordinary types through posting. Voiding, refunds, filters and full aggregates remain future work.
+M03-T03 (issue #37, TASK-023) merged in PR #38 at 619c620. Versioned edits implement M03-D06.
+
+M03-T04 (issue #39, TASK-024) implements M03-D07 and M03-D08 on feature/m03-t04-voiding-refunds for review. V8, confirmed voids and linked refunds support exact balance reversals and refund limits. Filters and dashboard aggregation follow later.
 
 Future modules still need additional transaction types and advanced history filters, currency conversion and precision policy for exchange rates. Later decisions include rounding for conversions, budget and recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
@@ -89,7 +91,7 @@ M03-T01 covers account transfers and card repayments. Verify that both effects r
 
 M03-T02 follows M03-T01 and covers lifecycle transitions, expected and actual dates, projections, posting, cancellation and concurrent requests.
 
-M03-T03 extends that lifecycle with atomic edits. Verify signed replacements, metadata-only changes, account reassignment, rollback and competing writers. M03-T04 covers voiding.
+M03-T03 extends that lifecycle with atomic edits. Verify signed replacements, metadata-only changes, account reassignment, rollback and competing writers. M03-T04 covers voiding and linked refunds. Verify paired reversals, refunds across periods, rollback and competing requests.
 
 <!-- END_SECTION: PROGRESS.ORDER -->
 

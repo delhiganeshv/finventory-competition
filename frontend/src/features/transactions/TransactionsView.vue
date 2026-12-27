@@ -12,10 +12,10 @@ import { usePreferencesStore } from '../../stores/preferences'
 import { formatBusinessDate, formatCurrency, formatTimestamp } from '../../utils/formatters'
 import { accounts } from '../accounts/accounts'
 import TransactionDialog from './TransactionDialog.vue'
-import { actions, statuses, labels, transactions, type Action, type Entry, type History } from './transactions'
+import { invalidAmount, actions, statuses, labels, transactions, type Action, type Entry, type History } from './transactions'
 
 const timezone = usePreferencesStore().current!.timezone
-const icons = { EXPENSE: ArrowUpRight, INCOME: ArrowDownLeft, OPENING_BALANCE: Landmark,
+const icons = { REFUND: ArrowDownLeft, EXPENSE: ArrowUpRight, INCOME: ArrowDownLeft, OPENING_BALANCE: Landmark,
   TRANSFER: ArrowRightLeft, CREDIT_CARD_REPAYMENT: CreditCard }
 const history = ref<History>()
 const page = ref(0)
@@ -23,7 +23,10 @@ const loading = ref(true)
 const failed = ref(false)
 const adding = ref(false)
 const editing = ref<Entry>()
-const action = ref<Action>()
+const action = ref<Action | 'refund'>()
+const refundAmount = ref('')
+const refundNotes = ref('')
+const refundKeys = new Map<string, string>()
 const acting = ref(false)
 const actionError = ref('')
 const actualDate = ref('')
@@ -32,6 +35,8 @@ const outstanding = computed(() => detail.value?.status === 'UPCOMING' || detail
 const message = ref('')
 const detailOpen = ref(false)
 const detail = ref<Entry>()
+const hasRefunds = computed(() => !!detail.value?.refundedAmount && detail.value.refundedAmount !== '0')
+const posted = computed(() => detail.value?.status === 'POSTED' && detail.value.type !== 'OPENING_BALANCE')
 const detailFailed = ref(false)
 const selected = ref<number>()
 const pageCount = computed(() => history.value ? Math.ceil(history.value.totalElements / history.value.size) : 0)
@@ -64,6 +69,7 @@ async function load() {
 watch(page, load, { immediate: true })
 
 async function show(id: number) {
+  refundKeys.clear()
   detailRequest?.abort()
   detailRequest = new AbortController()
   const { signal } = detailRequest
@@ -82,10 +88,18 @@ async function show(id: number) {
 }
 watch(detailOpen, visible => { if (!visible) detailRequest?.abort() })
 
-function confirmAction(next: Action) {
+function confirmAction(next: Action | 'refund') {
   action.value = next
   actionError.value = ''
   actualDate.value = today()
+  refundAmount.value = detail.value?.refundableAmount ?? ''
+  refundNotes.value = ''
+}
+
+// Compare decimal strings exactly at the ledger's four-place scale.
+function scaledAmount(value: string) {
+  const [whole, fraction = ''] = value.split('.')
+  return BigInt(whole + fraction.padEnd(4, '0'))
 }
 
 async function applyAction() {
@@ -94,11 +108,34 @@ async function applyAction() {
   acting.value = true
   actionError.value = ''
   try {
-    const result = await transactions.act(detail.value, action.value,
-      action.value === 'post' ? actualDate.value : undefined, signal)
+    let result: Entry
+    if (action.value === 'refund') {
+      const entry = detail.value
+      const digits = new Intl.NumberFormat('en', { style: 'currency', currency: entry.currency })
+        .resolvedOptions().maximumFractionDigits ?? 2
+      if (!entry.canRefund || !entry.refundableAmount || invalidAmount(refundAmount.value, digits)
+        || scaledAmount(refundAmount.value) > scaledAmount(entry.refundableAmount)) {
+        actionError.value = 'Enter a positive amount within the remaining refund and currency precision.'
+        return
+      }
+      const request = { version: entry.version, amount: refundAmount.value, date: actualDate.value,
+        notes: refundNotes.value.trim() || null }
+      const payload = JSON.stringify([entry.id, request])
+      const key = refundKeys.get(payload) ?? crypto.randomUUID()
+      refundKeys.set(payload, key)
+      result = await transactions.refund(entry.id, request, key, signal)
+      refundKeys.delete(payload)
+    } else {
+      result = await transactions.act(detail.value, action.value,
+        action.value === 'post' ? actualDate.value : undefined, signal)
+    }
     if (!signal.aborted) await saved(result)
   } catch {
-    if (!signal.aborted) actionError.value = 'Check the date and active accounts or category. Reload to verify the latest status.'
+    if (!signal.aborted) {
+      actionError.value = action.value === 'void'
+        ? 'Reload to check the latest status and linked refunds before trying again.'
+        : 'Check the date and active accounts or category. Reload to verify the latest status.'
+    }
   } finally {
     acting.value = false
   }
@@ -184,7 +221,7 @@ async function saved(entry: Entry) {
               {{ entry.date || entry.expectedDate ? formatBusinessDate((entry.date ?? entry.expectedDate)!) : '—' }}
             </span>
             <UiCurrencyAmount class="value text-end fw-semibold" :class="{ 'text-body-secondary': entry.status !== 'POSTED',
-                'text-decoration-line-through': entry.status === 'CANCELLED' }" :currency="entry.currency"
+                'text-decoration-line-through': entry.status === 'CANCELLED' || entry.status === 'VOIDED' }" :currency="entry.currency"
               :amount="entry.destinationAccountId ? entry.amount : entry.signedAmount" :signed="!entry.destinationAccountId" />
             <UiIcon :icon="ChevronRight" :size="16" class="arrow" />
           </button>
@@ -203,11 +240,11 @@ async function saved(entry: Entry) {
       <div v-else :class="detail.type" class="text-break">
         <p class="mb-1">{{ labels[detail.type] }} · {{ statuses[detail.status] }}{{ detail.overdue ? ' · Overdue' : '' }}</p>
         <p v-if="outstanding" class="text-body-secondary">Included in projected balances only.</p>
-        <p v-if="detail.status === 'CANCELLED'">Excluded from actual and projected balances.</p>
+        <p v-if="detail.status === 'CANCELLED' || detail.status === 'VOIDED'">Excluded from actual and projected balances.</p>
         <h3 v-if="detail.title" class="h5">{{ detail.title }}</h3>
         <UiCurrencyAmount class="value h2 d-block mb-4" :currency="detail.currency"
           :amount="detail.destinationAccountId ? detail.amount : detail.signedAmount" :signed="!detail.destinationAccountId" />
-        <dl class="mb-0">
+        <dl v-if="action !== 'refund'" class="mb-0">
           <template v-if="detail.date"><dt>Transaction date</dt><dd>{{ formatBusinessDate(detail.date) }}</dd></template>
           <template v-if="detail.expectedDate"><dt>Expected date</dt><dd>{{ formatBusinessDate(detail.expectedDate) }}</dd></template>
           <template v-if="detail.destinationSignedAmount">
@@ -220,22 +257,47 @@ async function saved(entry: Entry) {
             <dt>Original amount</dt><dd><UiCurrencyAmount :amount="detail.amount" :currency="detail.currency" /></dd>
           </template>
           <template v-if="detail.notes"><dt>Notes</dt><dd class="notes">{{ detail.notes }}</dd></template>
+          <template v-if="detail.originalExpenseId">
+            <dt>Original expense</dt>
+            <dd><button class="btn btn-link p-0" :disabled="acting" @click="show(detail.originalExpenseId)">
+              View expense #{{ detail.originalExpenseId }}</button></dd>
+          </template>
+          <template v-if="detail.refundableAmount != null && detail.refundedAmount != null">
+            <dt>Refunded</dt><dd>{{ formatCurrency(detail.refundedAmount, detail.currency) }}</dd>
+            <dt>Remaining refundable</dt><dd>{{ formatCurrency(detail.refundableAmount, detail.currency) }}</dd>
+          </template>
           <dt>Recorded</dt><dd>{{ formatTimestamp(detail.createdAt, timezone) }}</dd>
         </dl>
-        <div v-if="detail.status === 'POSTED' && detail.type !== 'OPENING_BALANCE'" class="mt-3 pt-3 border-top">
-          <button class="btn btn-outline-primary" @click="edit(detail)">Edit</button>
-        </div>
-        <div v-else-if="outstanding" class="mt-3 pt-3 border-top">
+        <div v-if="outstanding || posted" class="mt-3 pt-3 border-top">
+          <p v-if="!action && hasRefunds" class="text-body-secondary">Only the title and notes can change until you void all posted refunds.</p>
           <div v-if="!action" class="d-flex flex-wrap gap-2">
-            <button class="btn btn-primary" @click="confirmAction('post')">Post transaction</button>
+            <button v-if="outstanding" class="btn btn-primary" @click="confirmAction('post')">Post transaction</button>
             <button v-if="detail.status === 'UPCOMING'" class="btn btn-outline-primary"
               @click="confirmAction('mark-pending')">Mark pending</button>
-            <button class="btn btn-outline-primary" @click="edit(detail)">Edit</button>
-            <button class="btn btn-outline-danger" @click="confirmAction('cancel')">Cancel transaction</button>
+            <button v-if="detail.type !== 'REFUND'" class="btn btn-outline-primary" @click="edit(detail)">Edit</button>
+            <button v-if="outstanding" class="btn btn-outline-danger" @click="confirmAction('cancel')">Cancel transaction</button>
+            <button v-if="posted && detail.canRefund"
+              class="btn btn-primary" @click="confirmAction('refund')">Add refund</button>
+            <button v-if="posted && !hasRefunds" class="btn btn-outline-danger" @click="confirmAction('void')">Void transaction</button>
           </div>
           <form v-else @submit.prevent="applyAction">
-            <h3 class="h5">{{ actions[action] }}?</h3>
-            <label v-if="action === 'post'" class="mb-3">Actual transaction date
+            <h3 class="h5">{{ action === 'refund' ? 'Add refund' : actions[action] + '?' }}</h3>
+            <p v-if="action === 'refund' && detail.refundableAmount">
+              {{ detail.accountName }} · {{ formatCurrency(detail.refundableAmount, detail.currency) }} available
+            </p>
+            <fieldset v-if="action === 'refund'" class="d-grid gap-3 mb-3" :disabled="acting">
+              <label>Refund amount ({{ detail.currency }})
+                <input v-model="refundAmount" inputmode="decimal" maxlength="20" class="form-control numeric" required />
+              </label>
+              <label>Refund date
+                <input v-model="actualDate" type="date" class="form-control" :min="detail.date!" :max="today()" required />
+              </label>
+              <label>Notes (optional)
+                <textarea v-model="refundNotes" class="form-control" maxlength="1000" rows="2"></textarea>
+              </label>
+            </fieldset>
+            <p v-else-if="action === 'void'">This permanently reverses the balance changes. The transaction stays in history.</p>
+            <label v-else-if="action === 'post'" class="mb-3">Actual transaction date
               <input v-model="actualDate" type="date" class="form-control" :max="today()" :disabled="acting" required />
               <small>Posting updates actual balances immediately.</small>
             </label>
@@ -246,7 +308,7 @@ async function saved(entry: Entry) {
             </div>
             <div class="d-flex flex-wrap gap-2">
               <button type="button" class="btn btn-outline-primary" :disabled="acting" @click="action = undefined">Back</button>
-              <button :class="action === 'cancel' ? 'btn btn-danger' : 'btn btn-primary'" :disabled="acting">
+              <button :class="action === 'cancel' || action === 'void' ? 'btn btn-danger' : 'btn btn-primary'" :disabled="acting">
                 {{ acting ? 'Saving…' : actions[action] }}
               </button>
             </div>

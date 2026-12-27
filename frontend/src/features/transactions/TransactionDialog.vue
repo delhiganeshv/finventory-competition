@@ -7,13 +7,14 @@ import UiErrorState from '../../components/ui/UiErrorState.vue'
 import UiLoadingState from '../../components/ui/UiLoadingState.vue'
 import { accounts, type Account } from '../accounts/accounts'
 import { categories, type Category } from '../categories/categories'
-import { postingTypes, statuses, transactions, type InitialStatus, type Entry, type Posting } from './transactions'
+import { invalidAmount, postingTypes, statuses, transactions, type InitialStatus, type Entry, type Posting } from './transactions'
 
 const { existing } = defineProps<{ existing?: Entry }>()
 const emit = defineEmits<{ close: []; saved: [entry: Entry] }>()
 const settings = usePreferencesStore().current!
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: settings.timezone }).format(new Date())
-const type = ref<Posting['type']>(existing && existing.type !== 'OPENING_BALANCE' ? existing.type : 'EXPENSE')
+const type = ref<Posting['type']>(existing && existing.type !== 'OPENING_BALANCE' && existing.type !== 'REFUND' ? existing.type : 'EXPENSE')
+const locked = !!existing?.refundedAmount && existing.refundedAmount !== '0'
 const status = ref<InitialStatus>(existing?.status === 'UPCOMING' || existing?.status === 'PENDING' ? existing.status : 'POSTED')
 const title = ref(existing?.title ?? '')
 const date = ref(existing ? existing.date ?? existing.expectedDate ?? '' : today)
@@ -36,9 +37,8 @@ const earliest = computed(() => {
   return destination.value && destination.value.openingDate > start ? destination.value.openingDate : start
 })
 const digits = computed(() => new Intl.NumberFormat('en', { style: 'currency',
-  currency: account.value?.currency ?? settings.reportingCurrency }).resolvedOptions().maximumFractionDigits ?? 2)
-const amountError = computed(() => amount.value && (!/^\d{1,15}(\.\d{1,4})?$/.test(amount.value)
-  || !/[1-9]/.test(amount.value) || (amount.value.split('.')[1]?.length ?? 0) > digits.value))
+  currency: account.value?.currency ?? existing?.currency ?? settings.reportingCurrency }).resolvedOptions().maximumFractionDigits ?? 2)
+const amountError = computed(() => amount.value && invalidAmount(amount.value, digits.value))
 const dateError = computed(() => date.value
   ? (status.value === 'POSTED' && date.value > today) || date.value < earliest.value
   : status.value !== 'PENDING')
@@ -71,6 +71,11 @@ async function activeAccounts() {
 }
 
 async function load() {
+  if (locked) {
+    // The original selection may have been archived since the refund.
+    loading.value = false
+    return
+  }
   loading.value = true
   failed.value = false
   try {
@@ -104,11 +109,11 @@ async function submit() {
   if (saving.value || loading.value || failed.value) return
   error.value = ''
   if (!title.value.trim()) error.value = 'Enter a title.'
-  else if (!account.value) error.value = 'Choose an account.'
+  else if (!locked && !account.value) error.value = 'Choose an account.'
   else if (!amount.value || amountError.value || dateError.value) error.value = 'Check the amount and transaction date.'
-  if (error.value || !account.value) return
+  if (error.value || !accountId.value) return
 
-  const fields = { accountId: account.value.id, title: title.value.trim(), amount: amount.value,
+  const fields = { accountId: accountId.value, title: title.value.trim(), amount: amount.value,
     notes: notes.value.trim() || null,
     ...(existing ? { version: existing.version } : { status: status.value }),
     ...(status.value === 'POSTED' ? { date: date.value } : { expectedDate: date.value || undefined }) }
@@ -155,7 +160,7 @@ async function submit() {
   <UiDialog v-model="open" :title="existing ? 'Edit transaction' : 'Add transaction'">
     <UiLoadingState v-if="loading" message="Loading accounts and categories…" />
     <UiErrorState v-else-if="failed" title="Could not load accounts and categories" retryable @retry="load" />
-    <div v-else-if="!available.length">
+    <div v-else-if="!locked && !available.length">
       <p>You need an active account to record a transaction.</p>
       <RouterLink class="btn btn-primary" to="/accounts">Manage accounts</RouterLink>
     </div>
@@ -167,8 +172,9 @@ async function submit() {
             :class="type === key ? 'btn-primary' : 'btn-outline-primary'" @click="type = key">{{ label }}</button>
         </div>
         <label>{{ moving ? 'From account' : 'Account' }}
-          <select v-model="accountId" class="form-select" required>
+          <select v-model="accountId" :disabled="locked" class="form-select" required>
             <option disabled :value="undefined">Select account</option>
+            <option v-if="locked" :value="existing!.accountId">{{ existing!.accountName }}</option>
             <option v-for="a in sources" :key="a.id" :value="a.id">{{ a.name }} · {{ a.currency }}</option>
           </select>
         </label>
@@ -183,8 +189,8 @@ async function submit() {
           <p v-else>Choose another source or add {{ type === 'TRANSFER' ? 'a second asset account' : 'a credit card' }} in {{ account?.currency }}.</p>
           <RouterLink class="btn btn-outline-primary" to="/accounts">Manage accounts</RouterLink>
         </div>
-        <label>Amount ({{ account?.currency }})
-          <input v-model="amount" inputmode="decimal" class="form-control fs-4 numeric" required maxlength="20" autocomplete="off"
+        <label>Amount ({{ account?.currency ?? existing?.currency }})
+          <input v-model="amount" :disabled="locked" inputmode="decimal" class="form-control fs-4 numeric" required maxlength="20" autocomplete="off"
             placeholder="0" aria-describedby="precision" :aria-invalid="!!amountError" />
           <small id="precision" :class="amountError ? 'text-danger' : 'text-body-secondary'" aria-live="polite">
             {{ digits ? 'Enter a positive amount with up to ' + digits + ' decimal places.' : 'Enter a positive whole amount.' }}
@@ -193,9 +199,10 @@ async function submit() {
         <label class="full">Title
           <input v-model="title" class="form-control" required maxlength="120" autocomplete="off" aria-describedby="privacy" />
         </label>
-        <label v-if="!moving && compatible.length">Category
-          <select v-model="categoryId" required class="form-select">
+        <label v-if="!moving && (locked || compatible.length)">Category
+          <select v-model="categoryId" :disabled="locked" required class="form-select">
             <option disabled :value="undefined">Select category</option>
+            <option v-if="locked" :value="existing!.categoryId">{{ existing!.categoryName }}</option>
             <option v-for="item in compatible" :key="item.id" :value="item.id">
               {{ item.parentName ? item.parentName + ' / ' : '' }}{{ item.name }}
             </option>
@@ -213,7 +220,7 @@ async function submit() {
           </select>
         </label>
         <label>{{ status === 'POSTED' ? 'Transaction date' : status === 'PENDING' ? 'Expected date (optional)' : 'Expected date' }}
-          <input v-model="date" type="date" class="form-control" :required="status !== 'PENDING'" :min="earliest" :max="status === 'POSTED' ? today : undefined"
+          <input v-model="date" :disabled="locked" type="date" class="form-control" :required="status !== 'PENDING'" :min="earliest" :max="status === 'POSTED' ? today : undefined"
             :aria-invalid="dateError" aria-describedby="date-range" />
           <small v-if="dateError" id="date-range" class="text-danger" role="alert">Choose a date from {{ earliest }}{{ status === 'POSTED' ? ' to ' + today : ' onward' }}.</small>
         </label>
@@ -226,7 +233,7 @@ async function submit() {
       <p v-if="error" class="alert alert-danger mb-0" role="alert">{{ error }}</p>
       <div class="d-flex gap-2 justify-content-end">
         <button type="button" class="btn btn-outline-primary" :disabled="saving" @click="close()">Cancel</button>
-        <button class="btn btn-primary" :disabled="saving || !account || (moving ? !destination : !compatible.length)">
+        <button class="btn btn-primary" :disabled="saving || (!locked && (!account || (moving ? !destination : !compatible.length)))">
           {{ saving ? 'Saving…' : existing ? 'Save changes' : 'Save transaction' }}
         </button>
       </div>

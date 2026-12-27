@@ -486,6 +486,177 @@ class TransactionManagementTest {
         }
     }
 
+    private ResultActions refund(long id, int version, String amount, UUID operation) throws Exception {
+        return mvc.perform(post(PATH + "/" + id + "/refunds").with(user(subject)).with(csrf())
+                .header("Idempotency-Key", operation).contentType("application/json").content("""
+                        {"version":%d,"amount":"%s","date":"2025-02-01","notes":"Return"}
+                        """.formatted(version, amount)));
+    }
+
+    private void netExpense(String expected) {
+        assertThat(jdbc.queryForObject("""
+                select coalesce(sum(case when kind='EXPENSE' then amount else -amount end), 0)
+                from transaction_events where user_id=? and status='POSTED' and kind in ('EXPENSE','REFUND')
+                """, BigDecimal.class, owner)).isEqualByComparingTo(expected);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from transaction_events where user_id=? and kind='INCOME'
+                """, Long.class, owner)).isZero();
+    }
+
+    @Test
+    void multipleRefundsRestoreCapacityAndVoidingPreservesTheOriginal() throws Exception {
+        long bank = openInr("Bank", "BANK", "10000");
+        var draft = body(expense, "2000").replace("\"accountId\":" + account, "\"accountId\":" + bank);
+        long original = id(postEntry(key, draft).andExpect(status().isCreated()));
+        var rows = effectIds(original);
+        position(bank, "8000", "8000");
+        netExpense("2000");
+
+        var operation = UUID.randomUUID();
+        long first = id(refund(original, 0, "500", operation).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.originalExpenseId").value(original)).andExpect(jsonPath("$.type").value("REFUND"))
+                .andExpect(jsonPath("$.accountId").value(bank)).andExpect(jsonPath("$.categoryId").value(expense))
+                .andExpect(jsonPath("$.date").value("2025-02-01")).andExpect(jsonPath("$.signedAmount").value("500")));
+        refund(original, 0, "500.00", operation).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(first));
+        refund(original, 0, "501", operation).andExpect(status().isConflict());
+        position(bank, "8500", "8500");
+        netExpense("1500");
+        var byMonth = jdbc.queryForList("""
+                select sum(e.signed_amount) from transaction_events t
+                join account_effects e on e.transaction_id=t.id
+                where t.user_id=? and t.kind in ('EXPENSE','REFUND') and t.status='POSTED'
+                group by date_trunc('month',t.transaction_date) order by 1
+                """, BigDecimal.class, owner);
+        assertThat(byMonth).usingElementComparator(BigDecimal::compareTo)
+                .containsExactly(new BigDecimal("-2000"), new BigDecimal("500"));
+        long second = id(refund(original, 1, "1000", UUID.randomUUID()).andExpect(status().isCreated()));
+        refund(original, 2, "600", UUID.randomUUID()).andExpect(status().isConflict());
+        mvc.perform(get(PATH + "/" + original).with(user(subject))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.refundedAmount").value("1500")).andExpect(jsonPath("$.refundableAmount").value("500"));
+        position(bank, "9500", "9500");
+        netExpense("500");
+
+        action(original, "void", 2).andExpect(status().isConflict());
+        edit(first, 0, draft).andExpect(status().isConflict());
+        edit(original, 2, draft.replace("2000", "3000")).andExpect(status().isConflict());
+        long otherBank = openInr("Other bank", "BANK", "0");
+        long otherCategory = jdbc.queryForObject("select max(id) from categories where user_id=? and type='EXPENSE'",
+                Long.class, owner);
+        assertThat(otherCategory).isNotEqualTo(expense);
+        edit(original, 2, draft.replace("accountId\":" + bank, "accountId\":" + otherBank)).andExpect(status().isConflict());
+        edit(original, 2, draft.replace("categoryId\":" + expense, "categoryId\":" + otherCategory)).andExpect(status().isConflict());
+        edit(original, 2, draft.replace("2025-01-01", "2025-01-03")).andExpect(status().isConflict());
+        edit(original, 2, draft.replace("Sample", "Receipt")).andExpect(status().isOk());
+        jdbc.execute("alter table transaction_events add constraint test_void check (id <> " + first + " or status <> 'VOIDED')");
+        try {
+            action(first, "void", 0).andExpect(status().isInternalServerError());
+            position(bank, "9500", "9500");
+            action(original, "void", 3).andExpect(status().isConflict());
+        } finally {
+            jdbc.execute("alter table transaction_events drop constraint test_void");
+        }
+        action(first, "void", 0).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("VOIDED"));
+        action(first, "void", 1).andExpect(status().isConflict());
+        action(second, "void", 0).andExpect(status().isOk());
+        position(bank, "8000", "8000");
+        netExpense("2000");
+        mvc.perform(get(PATH + "/" + original).with(user(subject))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.refundableAmount").value("2000"));
+        action(original, "void", 5).andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Receipt"))
+                .andExpect(jsonPath("$.date").value("2025-01-01")).andExpect(jsonPath("$.status").value("VOIDED"));
+        action(original, "post", 6).andExpect(status().isConflict());
+        refund(original, 6, "1", UUID.randomUUID()).andExpect(status().isConflict());
+        assertThat(effectIds(original)).isEqualTo(rows);
+        position(bank, "10000", "10000");
+        netExpense("0");
+    }
+
+    @Test
+    void cardRefundsAreDatedCreditsAndRejectInvalidOrForeignRequests() throws Exception {
+        long original = id(postEntry(key, body(expense, "10.50")).andExpect(status().isCreated()));
+        for (var amount : List.of("0", "0.001", "-1")) {
+            refund(original, 0, amount, UUID.randomUUID()).andExpect(status().isBadRequest());
+        }
+        for (var date : List.of("2024-12-31", "2099-01-01")) {
+            mvc.perform(post(PATH + "/" + original + "/refunds").with(user(subject)).with(csrf())
+                    .header("Idempotency-Key", UUID.randomUUID()).contentType("application/json")
+                    .content("{\"version\":0,\"amount\":\"1\",\"date\":\"" + date + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post(PATH + "/" + original + "/refunds").with(user(other)).with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID()).contentType("application/json")
+                .content("{\"version\":0,\"amount\":\"1\",\"date\":\"2025-01-02\"}")).andExpect(status().isNotFound());
+        mvc.perform(post(PATH + "/" + original + "/void").with(user(other)).with(csrf())
+                .contentType("application/json").content("{\"version\":0}")).andExpect(status().isNotFound());
+        position(account, "-32", "-32");
+        long refund = id(refund(original, 0, "10.5", UUID.randomUUID()).andExpect(status().isCreated()));
+        position(account, "-21.5", "-21.5");
+        refund(original, 1, "0.01", UUID.randomUUID()).andExpect(status().isConflict());
+        refund(refund, 0, "1", UUID.randomUUID()).andExpect(status().isConflict());
+        action(refund, "void", 0).andExpect(status().isOk());
+        position(account, "-32", "-32");
+        refund(original, 2, "10.50", UUID.randomUUID()).andExpect(status().isCreated());
+        position(account, "-21.5", "-21.5");
+    }
+
+    @Test
+    void voidReversesIncomeAndBothMovementLegsOnlyOnce() throws Exception {
+        long bank = openInr("Bank", "BANK", "100");
+        long cash = openInr("Cash", "CASH", "0");
+        long card = openInr("Card", "CREDIT_CARD", "-10");
+        for (var type : List.of("TRANSFER", "CREDIT_CARD_REPAYMENT")) {
+            boolean transfer = type.equals("TRANSFER");
+            long target = transfer ? cash : card;
+            long event = id(postEntry(UUID.randomUUID(), movement(type, bank, target, "25")).andExpect(status().isCreated()));
+            refund(event, 0, "1", UUID.randomUUID()).andExpect(status().isConflict());
+            action(event, "void", 0).andExpect(status().isOk());
+            action(event, "void", 1).andExpect(status().isConflict());
+            assertThat(effectIds(event)).hasSize(2);
+            position(bank, "100", "100");
+            balance(target, transfer ? "0" : "-10");
+        }
+        long event = id(postEntry(key, body(income, "2")).andExpect(status().isCreated()));
+        action(event, "void", 0).andExpect(status().isOk());
+        position(account, "-21.5", "-21.5");
+        long pending = id(postEntry(UUID.randomUUID(), outstanding(body(expense, "1"), "PENDING")));
+        action(pending, "void", 0).andExpect(status().isConflict());
+        refund(pending, 0, "1", UUID.randomUUID()).andExpect(status().isConflict());
+        long opening = jdbc.queryForObject("select min(id) from transaction_events where user_id=?", Long.class, owner);
+        action(opening, "void", 0).andExpect(status().isConflict());
+    }
+
+    @Test
+    void simultaneousRefundsCannotExceedTheExpense() throws Exception {
+        long original = id(postEntry(key, body(expense, "10")).andExpect(status().isCreated()));
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var gate = new CountDownLatch(2);
+            Callable<Integer> attempt = () -> {
+                gate.countDown();
+                assertThat(gate.await(5, TimeUnit.SECONDS)).isTrue();
+                return refund(original, 0, "6", UUID.randomUUID()).andReturn().getResponse().getStatus();
+            };
+            var results = pool.invokeAll(List.of(attempt, attempt));
+            assertThat(List.of(results.getFirst().get(), results.getLast().get())).containsExactlyInAnyOrder(201, 409);
+        }
+        position(account, "-25.5", "-25.5");
+        refund(original, 1, "4.01", UUID.randomUUID()).andExpect(status().isConflict());
+        refund(original, 1, "4", UUID.randomUUID()).andExpect(status().isCreated());
+    }
+
+    @Test
+    void failedRefundInsertRestoresExpenseVersionAndCapacity() throws Exception {
+        long original = id(postEntry(key, body(expense, "10")).andExpect(status().isCreated()));
+        var operation = UUID.randomUUID();
+        jdbc.execute("alter table account_effects add constraint test_refund check (signed_amount <> 8.99) not valid");
+        try {
+            refund(original, 0, "8.99", operation).andExpect(status().isInternalServerError());
+            position(account, "-31.5", "-31.5");
+        } finally {
+            jdbc.execute("alter table account_effects drop constraint test_refund");
+        }
+        refund(original, 0, "8.99", operation).andExpect(status().isCreated());
+    }
+
     private int race(long event, String action, CountDownLatch gate) throws Exception {
         gate.countDown();
         assertThat(gate.await(5, TimeUnit.SECONDS)).isTrue();

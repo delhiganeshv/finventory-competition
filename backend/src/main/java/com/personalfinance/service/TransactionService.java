@@ -13,6 +13,7 @@ import com.personalfinance.model.Category;
 import com.personalfinance.model.MonetaryAmount;
 import com.personalfinance.model.TransactionEvent;
 import com.personalfinance.pojo.request.CreateTransactionRequest;
+import com.personalfinance.pojo.request.RefundRequest;
 import com.personalfinance.pojo.request.TransactionActionRequest;
 import com.personalfinance.pojo.response.TransactionResponse;
 import com.personalfinance.repository.AccountEffectRepository;
@@ -139,6 +140,52 @@ public class TransactionService {
         }
     }
 
+    public Creation refund(long id, UUID key, RefundRequest request) {
+        long userId = owner.id();
+        var amount = new BigDecimal(request.amount());
+        if (amount.signum() <= 0) throw new InvalidFieldException("amount");
+        var date = parse(request.date(), "date");
+        var notes = request.notes() == null ? "" : request.notes().strip();
+        var fingerprint = RequestFingerprint.digest(String.join("|", "REFUND", Long.toString(id),
+                request.version().toString(), decimal(amount), date.toString(), notes));
+        try {
+            return creation.execute(status -> {
+                // All changes to the cap serialize on the same expense row, including refund voids.
+                var expense = events.lockOwned(userId, id).orElseThrow(ResourceNotFoundException::new);
+                validatePrecision(amount, expense.getCurrency());
+                var previous = events.findByUserIdAndOperationId(userId, key);
+                if (previous.isPresent()) {
+                    if (!previous.get().getRequestFingerprint().equals(fingerprint)) throw new BusinessConflictException();
+                    return new Creation(detail(userId, previous.get().getId()), true);
+                }
+                requireVersion(expense, request.version());
+                if (expense.getKind() != TransactionKind.EXPENSE || expense.getStatus() != TransactionStatus.POSTED
+                        || events.refunded(userId, id).add(amount).compareTo(expense.getAmount()) > 0) {
+                    throw new BusinessConflictException();
+                }
+                var today = today(userId);
+                if (date.isBefore(expense.getTransactionDate()) || date.isAfter(today)) throw new InvalidFieldException("date");
+                var pair = effects.endpoints(userId, id).orElseThrow(BusinessConflictException::new);
+                var source = accounts.lockActive(pair.getSourceId());
+                if (!source.getCurrency().equals(expense.getCurrency())) throw new BusinessConflictException();
+                var category = categories.lockActive(expense.getCategory().getId(), CategoryType.EXPENSE);
+                var refund = expense.refund(amount, date, key, fingerprint, notes.isEmpty() ? null : notes);
+                expense.refundsChanged();
+                events.save(refund);
+                return new Creation(saveEffects(refund, new Selection(source, null, category), today), false);
+            });
+        } catch (DataIntegrityViolationException duplicate) {
+            // A different expense or ordinary creation may have used the same owner key.
+            if (events.findByUserIdAndOperationId(userId, key).isPresent()) throw new BusinessConflictException();
+            throw duplicate;
+        }
+    }
+
+    private boolean hasRefunds(TransactionEvent event) {
+        return event.getKind() == TransactionKind.EXPENSE
+                && events.refunded(event.getUserId(), event.getId()).signum() > 0;
+    }
+
     private Selection validate(long userId, Draft draft, LocalDate today) {
         return validate(userId, draft, today, null);
     }
@@ -170,11 +217,14 @@ public class TransactionService {
 
     private TransactionResponse saveEffects(TransactionEvent event, Selection selection, LocalDate today) {
         var amount = event.getAmount();
-        var signed = event.getKind() == TransactionKind.INCOME ? amount : amount.negate();
+        var signed = switch (event.getKind()) {
+            case INCOME, REFUND -> amount;
+            default -> amount.negate();
+        };
         var effect = effects.save(new AccountEffect(event, selection.source(), signed));
         var credit = selection.destination() == null ? null
                 : effects.save(new AccountEffect(event, selection.destination(), amount));
-        return TransactionResponse.from(effect, credit, today);
+        return TransactionResponse.from(effect, credit, today, BigDecimal.ZERO);
     }
 
     private static void revise(TransactionEvent event, Draft draft, Selection selection) {
@@ -185,8 +235,12 @@ public class TransactionService {
     private TransactionEvent lock(long id, Long version) {
         var event = events.lockOwned(owner.id(), id).orElseThrow(ResourceNotFoundException::new);
         if (version == null) throw new InvalidFieldException("version");
-        if (version != event.getVersion()) throw new BusinessConflictException();
+        requireVersion(event, version);
         return event;
+    }
+
+    private static void requireVersion(TransactionEvent event, long version) {
+        if (version != event.getVersion()) throw new BusinessConflictException();
     }
 
     @Transactional
@@ -199,10 +253,19 @@ public class TransactionService {
         long userId = event.getUserId();
         var today = today(userId);
         var previous = effects.endpoints(userId, id).orElseThrow(BusinessConflictException::new);
-        var selection = validate(userId, draft, today, previous);
         boolean replace = draft.amount().compareTo(event.getAmount()) != 0
                 || draft.sourceId() != previous.getSourceId()
                 || !Objects.equals(draft.destinationId(), previous.getDestinationId());
+        if (hasRefunds(event)) {
+            validatePrecision(draft.amount(), event.getCurrency());
+            if (replace || !event.getTransactionDate().equals(draft.date())
+                    || !event.getCategory().getId().equals(draft.categoryId())) throw new BusinessConflictException();
+            event.revise(event.getAmount(), event.getCurrency(), event.getCategory(), event.getTransactionDate(),
+                    event.getExpectedDate(), draft.title(), draft.notes().isEmpty() ? null : draft.notes());
+            entityManager.flush();
+            return detail(userId, id);
+        }
+        var selection = validate(userId, draft, today, previous);
         revise(event, draft, selection);
         entityManager.flush();
         if (!replace) return detail(userId, id);
@@ -216,7 +279,9 @@ public class TransactionService {
     @Transactional
     public TransactionResponse transition(long id, TransactionActionRequest request, TransactionStatus next) {
         var event = lock(id, request.version());
-        if (!event.getStatus().outstanding() || !event.getStatus().allows(next)) throw new BusinessConflictException();
+        if (event.getKind() == TransactionKind.OPENING_BALANCE || !event.getStatus().allows(next)) {
+            throw new BusinessConflictException();
+        }
         long userId = event.getUserId();
         LocalDate actual = null;
         if (next == TransactionStatus.POSTED) {
@@ -234,7 +299,14 @@ public class TransactionService {
         } else if (request.date() != null) {
             throw new InvalidFieldException("date");
         }
-        // The existing signed effects become actual together at commit.
+        if (next == TransactionStatus.VOIDED) {
+            if (hasRefunds(event)) throw new BusinessConflictException();
+            if (event.getOriginalExpenseId() != null) {
+                events.lockOwned(userId, event.getOriginalExpenseId())
+                        .orElseThrow(BusinessConflictException::new).refundsChanged();
+            }
+        }
+        // Both signed effects enter or leave the position together. Negative assets and card credit are valid.
         event.transition(next, actual);
         entityManager.flush();
         return detail(userId, id);
@@ -292,7 +364,7 @@ public class TransactionService {
     }
 
     private static TransactionResponse response(Posting posting, LocalDate today) {
-        return TransactionResponse.from(posting.getSource(), posting.getDestination(), today);
+        return TransactionResponse.from(posting.getSource(), posting.getDestination(), today, posting.getRefunded());
     }
 
     private TransactionResponse detail(long userId, long id) {
