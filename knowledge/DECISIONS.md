@@ -64,7 +64,7 @@ Related knowledge: ARCH.OVERVIEW, ARCH.LOCAL_DEVELOPMENT, FEATURE.AUTHENTICATION
 
 Keywords: decision, INR, FX, historical, reporting, timezone, rate provider
 
-**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
+**Status:** Accepted by the owner in Stage 3. M05-T01 implements manual rates, applied amounts and reporting coverage. See DECISION.M05.
 
 - INR as the default reporting currency.
 - Support currency-aware accounts, transactions and account effects.
@@ -83,7 +83,7 @@ Related knowledge: CORE.DATES, FEATURE.CURRENCY.LOGIC.
 
 Keywords: decision, cost basis, FIFO, weighted average, investment, debt, principal
 
-**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
+**Status:** Accepted by the owner in Stage 3. M05-T01 implements weighted-average costs, manual valuations and posted trades. Debt classification follows in M05-T02.
 
 - Use weighted-average acquisition cost for portfolio tracking.
 - Support manual asset prices and valuations.
@@ -295,3 +295,17 @@ The owner approved M04-D03 and M04-D04 in the M04-T02 request for issue #47.
 - M04-D03 covers posted income and net expenses, net cash flow, chronological monthly trends, category shares and full-month budget comparisons. Preserve signed refunds and archived history. See FEATURE.REPORTS.OVERVIEW.
 - M04-D04 derives reports on demand from the owner's existing financial events and limits. Share dashboard period resolution, event aggregation and budget usage calculations. Keep a consistent snapshot and reuse signed charts, accessible tables and plan cards. No reporting storage or background jobs are needed.
 <!-- END_SECTION: DECISION.M04 -->
+
+<!-- SECTION: DECISION.M05 -->
+# M05 - Currency management and investments
+
+Keywords: M05-T01, M05-D01, M05-D02, manual rates, FX, holdings, fees, trades
+Dependencies: DECISION.CURRENCY, DECISION.INVESTMENT_DEBT, CORE.FINANCE
+
+Approved in the owner's M05-T01 request (issue #49).
+
+- M05-D01 preserves original money, effective dates, execution rates and both sides of a transfer. Use positive manual observations, exact decimals and explicit unavailable conversions. See FEATURE.CURRENCY.LOGIC for direct lookup, settlement rounding, posting and valuation behavior.
+- M05-D02 uses weighted-average cost and atomic investment cash effects. Recognize purchase charges in cost and deduct selling charges from proceeds. Separate realized and unrealized gains from ordinary activity. See FEATURE.INVESTMENTS.CALCULATIONS.
+
+Debt workflows, consolidated net worth and final M05 reconciliation belong to M05-T02.
+<!-- END_SECTION: DECISION.M05 -->
