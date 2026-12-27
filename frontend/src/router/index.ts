@@ -6,6 +6,7 @@ import AppLayout from '../layouts/AppLayout.vue'
 import LoginView from '../features/auth/LoginView.vue'
 import { usePreferencesStore } from '../stores/preferences'
 import PreferencesView from '../features/settings/PreferencesView.vue'
+import ReportsView from '../features/reports/ReportsView.vue'
 import DashboardView from '../features/dashboard/DashboardView.vue'
 import CategoriesView from '../features/categories/CategoriesView.vue'
 import BudgetsView from '../features/planning/BudgetsView.vue'
@@ -37,6 +38,7 @@ export function createAppRouter(pinia: Pinia, history: RouterHistory = createWeb
       ] },
       { path: '/', component: AppLayout, meta: { requiresAuth: true }, children: [
         { path: '', name: 'dashboard', component: DashboardView, meta: { title: 'Dashboard' } },
+        { path: 'reports', name: 'reports', component: ReportsView, meta: { title: 'Reports' } },
         { path: 'transactions', name: 'transactions', component: TransactionsView, meta: { title: 'Transactions' },
           props: route => ({ entryId: Number(route.query.entry) }) },
         { path: 'accounts/:id(\\d+)?', name: 'accounts', component: AccountsView, meta: { title: 'Accounts' } },

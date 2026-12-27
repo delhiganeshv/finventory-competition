@@ -87,10 +87,26 @@ public class DashboardService {
                     decimal(balance), decimal(position.getProjectedBalance())));
         }
 
+        var flows = aggregate(events.flows(userId, currency, range.from(), range.to(), range.grouping()));
+        var totals = flows.totals();
+        return new DashboardResponse(currency, List.copyOf(currencies), range.from(), range.to(), range.grouping(),
+                decimal(assets), decimal(liabilities), decimal(assets.subtract(liabilities)),
+                decimal(totals.income), decimal(totals.expenses), decimal(totals.refunds), decimal(totals.netExpenses()),
+                decimal(totals.income.subtract(totals.netExpenses())),
+                flows.series().entrySet().stream().map(e -> new Bucket(e.getKey(), decimal(e.getValue().income),
+                        decimal(e.getValue().netExpenses()))).toList(),
+                flows.categories().stream().map(c -> new Category(c.id(), c.name(), decimal(c.totals().netExpenses()))).toList(),
+                accounts, events.recent(userId, currency).stream().map(Activity::from).toList(),
+                events.outstanding(userId, currency).stream().map(Activity::from).toList());
+    }
+
+    record Flows(Totals totals, Map<LocalDate, Totals> series, List<CategoryTotal> categories) {}
+
+    static Flows aggregate(List<DashboardRepository.Flow> rows) {
         var totals = new Totals();
         var series = new TreeMap<LocalDate, Totals>();
         var categories = new LinkedHashMap<Long, CategoryTotal>();
-        for (var row : events.flows(userId, currency, range.from(), range.to(), range.grouping())) {
+        for (var row : rows) {
             totals.add(row);
             series.computeIfAbsent(row.getBucket(), ignored -> new Totals()).add(row);
             if (row.getKind() != TransactionKind.INCOME) {
@@ -98,19 +114,12 @@ public class DashboardService {
                         .totals().add(row);
             }
         }
-        return new DashboardResponse(currency, List.copyOf(currencies), range.from(), range.to(), range.grouping(),
-                decimal(assets), decimal(liabilities), decimal(assets.subtract(liabilities)),
-                decimal(totals.income), decimal(totals.expenses), decimal(totals.refunds), decimal(totals.netExpenses()),
-                decimal(totals.income.subtract(totals.netExpenses())),
-                series.entrySet().stream().map(e -> new Bucket(e.getKey(), decimal(e.getValue().income),
-                        decimal(e.getValue().netExpenses()))).toList(),
-                categories.values().stream().sorted(Comparator.comparing((CategoryTotal c) -> c.totals().netExpenses()).reversed())
-                        .map(c -> new Category(c.id(), c.name(), decimal(c.totals().netExpenses()))).toList(),
-                accounts, events.recent(userId, currency).stream().map(Activity::from).toList(),
-                events.outstanding(userId, currency).stream().map(Activity::from).toList());
+        var ordered = categories.values().stream()
+                .sorted(Comparator.comparing((CategoryTotal c) -> c.totals().netExpenses()).reversed()).toList();
+        return new Flows(totals, series, ordered);
     }
 
-    private record CategoryTotal(long id, String name, Totals totals) {}
+    record CategoryTotal(long id, String name, Totals totals) {}
 
     static class Totals {
         BigDecimal income = ZERO;

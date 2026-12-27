@@ -31,6 +31,7 @@ For the inclusive period, aggregate POSTED events by actual date once per event.
 **M03-T09 / M03-D15.** Reconcile signed opening plus effective ordinary effects per account against the posted position. Verify the consolidated identity above independently of period activity. After edits, posting, cancellation, voids, failed operations and retries, check both stored positions and reporting results. Refund capacity equals the original amount less still-posted linked refunds. These are test assertions.
 
 M04-T01 uses posted net expenses for monthly limits in one original currency. Overall and category views can overlap. Never sum their usage to calculate spending. Savings goals allocate virtual amounts independently of every account, transaction and aggregate. See DECISION.M04.
+M04-T02 net cash flow equals dashboard Net Income for the same dates and currency. Category shares use signed net expenses and require a positive total. Period figures respect both inclusive endpoints. Compare monthly budgets against full calendar months per FEATURE.REPORTS.OVERVIEW.
 <!-- END_SECTION: CORE.FINANCE -->
 
 <!-- SECTION: CORE.VALIDATION -->

@@ -9,7 +9,7 @@ export const destinations = [
   { name: 'goals', label: 'Goals', path: '/goals', icon: Flag, mobileGroup: 'Plan', enabled: true },
   { name: 'investments', label: 'Investments', path: '/investments', icon: TrendingUp, mobileGroup: 'More', enabled: false },
   { name: 'debts', label: 'Debts', path: '/debts', icon: HandCoins, mobileGroup: 'More', enabled: false },
-  { name: 'reports', label: 'Reports', path: '/reports', icon: ChartNoAxesCombined, mobileGroup: 'More', enabled: false },
+  { name: 'reports', label: 'Reports', path: '/reports', icon: ChartNoAxesCombined, mobileGroup: 'More', enabled: true },
   { name: 'categories', label: 'Categories', path: '/categories', icon: Tags, mobileGroup: 'More', enabled: true },
   { name: 'data-management', label: 'Data management', path: '/data-management', icon: Database, mobileGroup: 'More', enabled: false },
   { name: 'settings', label: 'Settings', path: '/settings', icon: Settings, mobileGroup: 'More', enabled: true },

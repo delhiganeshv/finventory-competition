@@ -55,7 +55,9 @@ M03-T05 and M03-T06 (issue #41, TASK-025) merged in PR #42 at 5bf036e. V9, dupli
 
 M03-T07, M03-T08 and M03-T09 (issue #43, TASK-026) merged in PR #44 at bb4c72b. M03-D13 through D15 cover exact posted aggregation, the responsive dashboard and integrated reconciliation. The INR lifecycle reached 24,500 net worth and 6,500 Net Income. An upcoming expense reduced the savings projection from 23,500 to 22,000 until cancellation. See FEATURE.DASHBOARD.OVERVIEW and ARCH.TESTING.
 
-M04-T01 (issue #45, TASK-027) implemented on feature/m04-t01-budgets-goals for review. Flyway V10, monthly budget management and virtual goal history implement DECISION.M04. See FEATURE.BUDGETS.LOGIC and FEATURE.GOALS.LOGIC. M04-T02 reports remain pending.
+M04-T01 (issue #45, TASK-027) merged in PR #46 at 8c8f136. Flyway V10, monthly budget management and virtual goal history implement DECISION.M04. See FEATURE.BUDGETS.LOGIC and FEATURE.GOALS.LOGIC.
+
+M04-T02 (issue #47, TASK-028) implements DECISION.M04 on feature/m04-t02-financial-reports. M04 implementation and local reconciliation are complete, with review and merge pending. Posted income of INR 10,000 less 4,000 in purchases plus a 500 refund gave 6,500 net cash flow. January utilization was 4,000 and February expenses were negative 500. See FEATURE.REPORTS.OVERVIEW and ARCH.TESTING.
 
 Future modules still need additional transaction types, currency conversion and precision policy for exchange rates. Later decisions include rounding for conversions, recurrence policies, backup schema and restore conflicts, and exact calendar deadline/judging criteria. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->

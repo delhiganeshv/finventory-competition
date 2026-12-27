@@ -170,6 +170,8 @@ class TransactionManagementTest {
         long posted = id(postEntry(UUID.randomUUID(), inrDraft(bank, expense, "5")).andExpect(status().isCreated()));
         edit(posted, 0, inrDraft(bank, expense, "3")).andExpect(status().isOk());
         budgets("2025-01").andExpect(jsonPath("$.items[0].utilized").value("15.51"));
+        report("2025-01-01", "2025-01-31").andExpect(jsonPath("$.netExpenses").value("15.51"))
+                .andExpect(jsonPath("$.budgets[0].utilized").value("15.51"));
         action(posted, "void", 1).andExpect(status().isOk());
         refund(pending, 1, "2.01", UUID.randomUUID()).andExpect(status().isCreated());
         budgets("2025-02").andExpect(jsonPath("$.items[0].utilized").value("-2.01"));
@@ -188,6 +190,8 @@ class TransactionManagementTest {
         budgets("2025-01").andExpect(jsonPath("$.items.length()").value(1));
         position(bank, "1088.49", "1088.49");
         january().andExpect(jsonPath("$.netExpenses").value("13.52"));
+        report("2025-01-01", "2025-01-31").andExpect(jsonPath("$.netExpenses").value("13.52"))
+                .andExpect(jsonPath("$.categories[0].percentage").value("92.53"));
     }
 
     @Test
@@ -236,8 +240,80 @@ class TransactionManagementTest {
                 .andExpect(jsonPath("$.items[0].kind").value("WITHDRAWAL"));
         mvc.perform(get(GOALS + "?archived=true").with(user(subject))).andExpect(jsonPath("$.items[0].name").value("Holiday"));
         position(account, "-21.5", "-21.5");
+        mvc.perform(get(REPORTS + "?currency=USD&period=CUSTOM&from=2025-01-01&to=2025-01-31").with(user(subject)))
+                .andExpect(jsonPath("$.netCashFlow").value("0")).andExpect(jsonPath("$.categories").isEmpty());
         january().andExpect(jsonPath("$.netExpenses").value("0")).andExpect(jsonPath("$.income").value("0"));
         assertThat(jdbc.queryForObject("select count(*) from transaction_events where user_id=?", Long.class, owner)).isOne();
+    }
+
+    private static final String REPORTS = "/api/v1/reports";
+
+    private ResultActions report(String from, String to) throws Exception {
+        return mvc.perform(get(REPORTS).with(user(subject)).param("period", "CUSTOM")
+                .param("from", from).param("to", to)).andExpect(status().isOk());
+    }
+
+    @Test
+    void reportsUseInclusiveDatesAndIndependentFullMonthLimitsAcrossArchivedHistory() throws Exception {
+        long bank = openInr("Report bank", "BANK", "1000");
+        String plan = "{\"month\":\"2025-01\",\"amount\":\"10\"}";
+        createPlan(BUDGETS, plan, key).andExpect(status().isCreated());
+        createPlan(BUDGETS, plan.replace("{", "{\"categoryId\":" + expense + ","), UUID.randomUUID())
+                .andExpect(status().isCreated());
+        long purchase = id(postEntry(UUID.randomUUID(), inrDraft(bank, expense, "12.51")).andExpect(status().isCreated()));
+        postEntry(UUID.randomUUID(), inrDraft(bank, income, "30").replace("2025-01-01", "2025-01-31"))
+                .andExpect(status().isCreated());
+        refund(purchase, 0, "2.01", UUID.randomUUID()).andExpect(status().isCreated());
+        long second = jdbc.queryForObject("select max(id) from categories where user_id=? and type='EXPENSE'",
+                Long.class, owner);
+        postEntry(UUID.randomUUID(), inrDraft(bank, second, "1").replace("2025-01-01", "2025-02-28"))
+                .andExpect(status().isCreated());
+        postEntry(UUID.randomUUID(), inrDraft(bank, second, "2.01").replace("2025-01-01", "2025-02-02"))
+                .andExpect(status().isCreated());
+        report("2025-02-01", "2025-02-02").andExpect(jsonPath("$.netExpenses").value("0"))
+                .andExpect(jsonPath("$.categories.length()").value(2))
+                .andExpect(jsonPath("$.categories[0].percentage").doesNotExist())
+                .andExpect(jsonPath("$.categories[1].percentage").doesNotExist());
+        jdbc.update("update accounts set archived=true where id=?", bank);
+        jdbc.update("update categories set archived=true where id=?", expense);
+
+        report("2025-01-31", "2025-02-28").andExpect(jsonPath("$.income").value("30"))
+                .andExpect(jsonPath("$.netExpenses").value("1")).andExpect(jsonPath("$.netCashFlow").value("29"))
+                .andExpect(jsonPath("$.categories[0].percentage").value("301"))
+                .andExpect(jsonPath("$.categories[1].percentage").value("-201"))
+                .andExpect(jsonPath("$.categories[1].id").value(expense))
+                .andExpect(jsonPath("$.budgets.length()").value(2))
+                .andExpect(jsonPath("$.budgets[0].utilized").value("12.51"))
+                .andExpect(jsonPath("$.budgets[1].overspent").value("2.51"))
+                .andExpect(jsonPath("$.budgets[1].percentage").value("125.1"));
+        report("2025-02-01", "2025-02-01").andExpect(jsonPath("$.netExpenses").value("-2.01"))
+                .andExpect(jsonPath("$.categories[0].percentage").doesNotExist());
+        report("2024-12-31", "2025-04-01").andExpect(jsonPath("$.series.length()").value(5))
+                .andExpect(jsonPath("$.series[0].start").value("2024-12-01"))
+                .andExpect(jsonPath("$.series[1].netExpenses").value("12.51"))
+                .andExpect(jsonPath("$.series[2].netExpenses").value("1"))
+                .andExpect(jsonPath("$.series[3].netExpenses").value("0"))
+                .andExpect(jsonPath("$.series[4].start").value("2025-04-01"))
+                .andExpect(jsonPath("$.netExpenses").value("13.51")).andExpect(jsonPath("$.netCashFlow").value("16.49"));
+        mvc.perform(get(REPORTS).with(user(other)).param("period", "CUSTOM")
+                .param("from", "2025-01-01").param("to", "2025-02-28")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.netExpenses").value("0")).andExpect(jsonPath("$.budgets").isEmpty())
+                .andExpect(jsonPath("$.categories").isEmpty()).andExpect(jsonPath("$.currencies.length()").value(1));
+    }
+
+    @Test
+    void reportsValidateFiltersAndReturnEmptyMonthlyAndAnnualSeries() throws Exception {
+        mvc.perform(get(REPORTS)).andExpect(status().isUnauthorized());
+        mvc.perform(get(REPORTS).with(user(subject))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.series.length()").value(1)).andExpect(jsonPath("$.netCashFlow").value("0"));
+        mvc.perform(get(REPORTS).with(user(subject)).param("period", "CURRENT_YEAR").param("currency", "USD"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.series.length()").value(12))
+                .andExpect(jsonPath("$.series[11].netExpenses").value("0"));
+        for (var query : List.of("period=CUSTOM", "period=CUSTOM&from=2025-02-01&to=2025-01-31",
+                "period=CUSTOM&from=2025-02-29&to=2025-03-01", "from=2025-01-01", "currency=EUR",
+                "currency=USD&currency=INR", "userId=1", "period=UNKNOWN")) {
+            mvc.perform(get(REPORTS + "?" + query).with(user(subject))).andExpect(status().isBadRequest());
+        }
     }
 
     private ResultActions dashboard(String from, String to) throws Exception {
@@ -289,6 +365,9 @@ class TransactionManagementTest {
                 .andExpect(jsonPath("$.categories[0].netExpenses").value("3500"))
                 .andExpect(jsonPath("$.recent.length()").value(5)).andExpect(jsonPath("$.recent[0].id").value(reversal));
         january().andExpect(jsonPath("$.netExpenses").value("4000"));
+        report("2025-01-01", "2025-02-01").andExpect(jsonPath("$.income").value("10000"))
+                .andExpect(jsonPath("$.netExpenses").value("3500")).andExpect(jsonPath("$.netCashFlow").value("6500"))
+                .andExpect(jsonPath("$.budgets[0].utilized").value("4000"));
         dashboard("2025-01-01", "2025-12-31")
                 .andExpect(jsonPath("$.grouping").value("month"))
                 .andExpect(jsonPath("$.series.length()").value(2))
@@ -307,6 +386,7 @@ class TransactionManagementTest {
         january().andExpect(jsonPath("$.netWorth").value("24500")).andExpect(jsonPath("$.income").value("10000"))
                 .andExpect(jsonPath("$.netExpenses").value("4000")).andExpect(jsonPath("$.accounts[0].projectedBalance").value("22000"))
                 .andExpect(jsonPath("$.outstanding[0].id").value(upcoming));
+        report("2025-01-01", "2025-01-31").andExpect(jsonPath("$.netExpenses").value("4000"));
         action(upcoming, "cancel", 0).andExpect(status().isOk());
         budgets("2025-01").andExpect(jsonPath("$.items[0].utilized").value("4000"));
         position(bank, "23500", "23500");
@@ -316,8 +396,10 @@ class TransactionManagementTest {
                 .andExpect(status().isCreated()));
         january().andExpect(jsonPath("$.accounts[0].projectedBalance").value("23400"))
                 .andExpect(jsonPath("$.outstanding.length()").value(1));
+        report("2025-01-01", "2025-01-31").andExpect(jsonPath("$.netExpenses").value("4000"));
         action(pending, "post", 0).andExpect(status().isOk());
         action(pending, "post", 0).andExpect(status().isConflict());
+        report("2025-01-01", "2025-01-31").andExpect(jsonPath("$.netExpenses").value("4100"));
         january().andExpect(jsonPath("$.outstanding").isEmpty()).andExpect(jsonPath("$.netWorth").value("24400"))
                 .andExpect(jsonPath("$.netExpenses").value("4100"));
         edit(salary, 0, inrDraft(cash, income, "10500")).andExpect(status().isOk());
@@ -325,6 +407,7 @@ class TransactionManagementTest {
         position(bank, "13400", "13400");
         position(cash, "14500", "14500");
         january().andExpect(jsonPath("$.income").value("10500")).andExpect(jsonPath("$.netWorth").value("24900"));
+        report("2025-01-01", "2025-01-31").andExpect(jsonPath("$.income").value("10500"));
         action(salary, "void", 1).andExpect(status().isOk());
         action(reversal, "void", 0).andExpect(status().isOk());
         mvc.perform(get(PATH + "/" + purchase).with(user(subject))).andExpect(jsonPath("$.refundableAmount").value("3000"));
@@ -334,6 +417,8 @@ class TransactionManagementTest {
         january().andExpect(jsonPath("$.income").value("0")).andExpect(jsonPath("$.netWorth").value("16900"))
                 .andExpect(jsonPath("$.accounts[2].archived").value(true));
         dashboard("2025-02-01", "2025-02-28").andExpect(jsonPath("$.netExpenses").value("-3000"));
+        report("2025-01-01", "2025-02-28").andExpect(jsonPath("$.income").value("0"))
+                .andExpect(jsonPath("$.netExpenses").value("1100")).andExpect(jsonPath("$.netCashFlow").value("-1100"));
         mvc.perform(get(DASHBOARD).with(user(subject)).param("currency", "USD"))
                 .andExpect(jsonPath("$.netWorth").value("-21.5")).andExpect(jsonPath("$.recent").isEmpty());
         mvc.perform(get(DASHBOARD).with(user(other))).andExpect(status().isOk())
