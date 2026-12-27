@@ -288,5 +288,10 @@ The owner approved M04-D01 and M04-D02 in the M04-T01 request for issue #45.
 - M04-D01 permits one overall and one per expense category each calendar month. Derive usage from eligible posted spending less applicable refunds. Allow overspending and amounts above 100%. Budget changes affect only the monthly plan. See FEATURE.BUDGETS.LOGIC.
 - M04-D02 derives virtual savings from immutable contributions and withdrawals. Require positive amounts, reject excess withdrawals under concurrent use and retain history on archive. Reevaluate completion against the current target. All account and ledger aggregates exclude these allocations. See FEATURE.GOALS.LOGIC.
 
-Implementation follows the original-currency dashboard policy. Capture the reporting currency at creation and match exact category IDs. M04-T02 reports remain pending.
+Implementation follows the original-currency dashboard policy. Capture the reporting currency at creation and match exact category IDs.
+
+The owner approved M04-D03 and M04-D04 in the M04-T02 request for issue #47.
+
+- M04-D03 covers posted income and net expenses, net cash flow, chronological monthly trends, category shares and full-month budget comparisons. Preserve signed refunds and archived history. See FEATURE.REPORTS.OVERVIEW.
+- M04-D04 derives reports on demand from the owner's existing financial events and limits. Share dashboard period resolution, event aggregation and budget usage calculations. Keep a consistent snapshot and reuse signed charts, accessible tables and plan cards. No reporting storage or background jobs are needed.
 <!-- END_SECTION: DECISION.M04 -->

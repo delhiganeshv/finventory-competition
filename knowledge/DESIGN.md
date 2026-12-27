@@ -155,4 +155,5 @@ M03-T05 and M03-T06 reuse the reviewed Transactions search and filters and Add/E
 M03-T08 implements the reviewed dashboard desktop and mobile hierarchy in the protected shell. Summary cards stack on narrow screens. Paired income/expense bars and category bars use a signed zero axis with accessible exact amounts. Recent and outstanding activity open transaction details. Account rows show actual and projected balances. See TASK-026 for synthetic captures.
 
 M04-T01 adapts the reviewed account cards and activity history under Plan. Monthly limits and savings targets share currency formatting, labelled progress, responsive cards and modal forms. Archived savings history stays accessible. Synthetic mobile, tablet and desktop captures are in TASK-027.
+M04-T02 adapts the reviewed Reports mobile and desktop controls, summary cards and chart grid to the approved cash flow and budget scope. Shared signed bars, the expandable amounts table and budget cards expose exact amounts. See TASK-028 for responsive checks.
 <!-- END_SECTION: DESIGN.REVIEW -->
