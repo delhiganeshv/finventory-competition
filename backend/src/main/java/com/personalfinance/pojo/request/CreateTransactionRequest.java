@@ -19,6 +19,8 @@ public record CreateTransactionRequest(
         @NotNull @Positive Long accountId,
         @Positive Long categoryId,
         @Positive Long destinationAccountId,
+        @Pattern(regexp = MarketRequest.RATE) @JsonDeserialize(using = DecimalStringDeserializer.class) String rate,
+        @Pattern(regexp = PlanRequest.MONEY) @JsonDeserialize(using = DecimalStringDeserializer.class) String destinationAmount,
         @Pattern(regexp = "[0-9]{4}-[0-9]{2}-[0-9]{2}") String date,
         @Pattern(regexp = "[0-9]{4}-[0-9]{2}-[0-9]{2}") String expectedDate,
         @Pattern(regexp = "UPCOMING|PENDING|POSTED") String status,

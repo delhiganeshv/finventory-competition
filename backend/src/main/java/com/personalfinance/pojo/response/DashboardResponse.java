@@ -10,7 +10,7 @@ import java.util.List;
 
 import static com.personalfinance.pojo.response.AccountResponse.decimal;
 
-public record DashboardResponse(String currency, List<String> currencies, LocalDate from, LocalDate to,
+public record DashboardResponse(com.personalfinance.service.CurrencyService.Summary converted, String currency, List<String> currencies, LocalDate from, LocalDate to,
                                 String grouping, String assets, String liabilities, String netWorth,
                                 String income, String grossExpenses, String refunds, String netExpenses, String netIncome,
                                 List<Bucket> series, List<Category> categories, List<Balance> accounts,

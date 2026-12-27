@@ -38,7 +38,7 @@ public record AccountResponse(long id, String name, AccountType type, String cur
         public static Entry from(AccountEffect effect) {
             var event = effect.getTransaction();
             return new Entry(event.getId(), event.getKind(), event.getStatus(), event.getTransactionDate(),
-                    decimal(event.getAmount()), decimal(effect.getSignedAmount()), effect.getCurrency());
+                    decimal(effect.getSignedAmount().abs()), decimal(effect.getSignedAmount()), effect.getCurrency());
         }
     }
 

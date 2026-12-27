@@ -51,6 +51,8 @@ import static com.personalfinance.pojo.response.AccountResponse.decimal;
 
 @Service
 public class TransactionService {
+    private final CurrencyService fx;
+    private final InvestmentService investments;
     private final TagRepository tags;
     private final TransactionHistoryRepository histories;
     private final AuthenticatedUser owner;
@@ -65,7 +67,10 @@ public class TransactionService {
     public TransactionService(AuthenticatedUser owner, AccountWriteGuard accounts, CategoryWriteGuard categories,
                               TransactionEventRepository events, AccountEffectRepository effects,
                               UserPreferencesRepository preferences, PlatformTransactionManager transactions,
-                              EntityManager entityManager, TagRepository tags, TransactionHistoryRepository history) {
+                              EntityManager entityManager, TagRepository tags, TransactionHistoryRepository history,
+                              CurrencyService fx, InvestmentService investments) {
+        this.fx = fx;
+        this.investments = investments;
         this.tags = tags;
         this.histories = history;
         this.owner = owner;
@@ -81,7 +86,8 @@ public class TransactionService {
     public record Creation(TransactionResponse transaction, boolean replay) {}
 
     private record Draft(TransactionKind kind, BigDecimal amount, long sourceId, Long destinationId,
-                         Long categoryId, LocalDate date, LocalDate expectedDate, String title, String notes) {
+                         Long categoryId, LocalDate date, LocalDate expectedDate, String title, String notes,
+                         String rate, String received) {
         String fingerprint(TransactionStatus status, List<Long> tagIds) {
             // Preserve the original posted encoding for retries across V7.
             String original = String.join("|", kind.name(), decimal(amount), Long.toString(sourceId),
@@ -90,6 +96,7 @@ public class TransactionService {
             String payload = status == TransactionStatus.POSTED ? original
                     : original + "|" + status + "|" + expectedDate;
             if (tagIds != null && !tagIds.isEmpty()) payload += "|tags:" + tagIds;
+            if (rate != null || received != null) payload += "|fx:" + rate + "|" + received;
             return RequestFingerprint.digest(payload);
         }
     }
@@ -125,7 +132,8 @@ public class TransactionService {
             expected = parse(request.expectedDate(), "expectedDate");
         }
         return new Draft(kind, amount, request.accountId(), destinationId, request.categoryId(), date, expected,
-                request.title().strip(), request.notes() == null ? "" : request.notes().strip());
+                request.title().strip(), request.notes() == null ? "" : request.notes().strip(),
+                request.rate(), request.destinationAmount());
     }
 
     private static List<Long> tagIds(CreateTransactionRequest request) {
@@ -152,6 +160,7 @@ public class TransactionService {
                         selection.source().getCurrency(), draft.date(), selection.category(), key, fingerprint,
                         draft.title(), draft.notes().isEmpty() ? null : draft.notes());
                 if (initial.outstanding()) revise(event, draft, selection);
+                applyCurrency(event, draft, selection, today);
                 events.save(event);
                 tags.replace(userId, event.getId(), ids);
                 return new Creation(saveEffects(event, selection, today), false);
@@ -193,6 +202,7 @@ public class TransactionService {
                 var category = categories.lockActive(expense.getCategory().getId(), CategoryType.EXPENSE);
                 var refund = expense.refund(amount, date, key, fingerprint, notes.isEmpty() ? null : notes);
                 expense.refundsChanged();
+                fx.snapshot(refund);
                 events.save(refund);
                 return new Creation(saveEffects(refund, new Selection(source, null, category), today), false);
             });
@@ -245,7 +255,8 @@ public class TransactionService {
         };
         var effect = effects.save(new AccountEffect(event, selection.source(), signed));
         var credit = selection.destination() == null ? null
-                : effects.save(new AccountEffect(event, selection.destination(), amount));
+                : effects.save(new AccountEffect(event, selection.destination(), event.getDestinationAmount() == null
+                        ? amount : event.getDestinationAmount()));
         return TransactionResponse.from(effect, credit, today, BigDecimal.ZERO, eventTags(event));
     }
 
@@ -294,7 +305,13 @@ public class TransactionService {
         }
         var selection = validate(userId, draft, today, previous);
         tags.replace(userId, id, ids);
+        var oldCredit = event.getDestinationAmount();
+        var oldDate = event.getTransactionDate();
         revise(event, draft, selection);
+        if (replace || draft.rate() != null || draft.received() != null || !Objects.equals(oldDate, draft.date())) {
+            applyCurrency(event, draft, selection, today);
+            replace |= !Objects.equals(oldCredit, event.getDestinationAmount());
+        }
         entityManager.flush();
         if (!replace) return detail(userId, id);
 
@@ -321,7 +338,7 @@ public class TransactionService {
             var categoryId = event.getCategory() == null ? null : event.getCategory().getId();
             var amount = event.getAmount().stripTrailingZeros();
             var draft = new Draft(event.getKind(), amount, pair.getSourceId(), pair.getDestinationId(),
-                    categoryId, actual, null, event.getTitle(), event.getNotes());
+                    categoryId, actual, null, event.getTitle(), event.getNotes(), null, null);
             var selection = validate(userId, draft, today(userId));
             if (!selection.source().getCurrency().equals(event.getCurrency())) throw new BusinessConflictException();
         } else if (request.date() != null) {
@@ -335,7 +352,9 @@ public class TransactionService {
             }
         }
         // Both signed effects enter or leave the position together. Negative assets and card credit are valid.
+        if (event.getInvestmentId() != null) investments.checkVoid(event);
         event.transition(next, actual);
+        if (next == TransactionStatus.POSTED && event.getDestinationAmount() == null) fx.snapshot(event);
         entityManager.flush();
         return detail(userId, id);
     }
@@ -345,10 +364,31 @@ public class TransactionService {
         return LocalDate.now(ZoneId.of(settings.getTimezone()));
     }
 
+    private void applyCurrency(TransactionEvent event, Draft draft, Selection selection, LocalDate today) {
+        var destination = selection.destination();
+        var source = selection.source().getCurrency();
+        if (destination == null || source.equals(destination.getCurrency())) {
+            if (draft.rate() != null || draft.received() != null) throw new InvalidFieldException("rate");
+            event.conversion(null, null, null);
+        } else {
+            var target = destination.getCurrency();
+            var date = draft.date() != null ? draft.date() : draft.expectedDate();
+            var rate = fx.execution(source, target, date == null ? today : date, draft.rate());
+            var received = CurrencyService.settle(draft.amount().multiply(rate), target);
+            if (draft.received() != null) {
+                var supplied = new BigDecimal(draft.received());
+                validatePrecision(supplied, target);
+                if (received.compareTo(supplied) != 0) throw new InvalidFieldException("destinationAmount");
+            }
+            event.conversion(target, received, rate);
+        }
+        if (draft.date() != null) fx.snapshot(event);
+    }
+
     private static void validatePair(TransactionKind kind, Account source, Account destination) {
         boolean card = destination.getType() == AccountType.CREDIT_CARD;
         if (source.getType() == AccountType.CREDIT_CARD || card != (kind == TransactionKind.CREDIT_CARD_REPAYMENT)
-                || !source.getCurrency().equals(destination.getCurrency())) {
+                || (kind != TransactionKind.TRANSFER && !source.getCurrency().equals(destination.getCurrency()))) {
             throw new BusinessConflictException();
         }
     }

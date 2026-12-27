@@ -53,10 +53,17 @@ public class AccountEffect {
     @PrePersist
     private void validateEffect() {
         MonetaryAmount.validate(signedAmount, currency);
+        if (transaction.getDestinationAmount() != null && signedAmount.signum() > 0) {
+            if (!currency.equals(transaction.getDestinationCurrency())
+                    || signedAmount.compareTo(transaction.getDestinationAmount()) != 0) {
+                throw new IllegalArgumentException("Incorrect converted credit");
+            }
+            return;
+        }
         BigDecimal expected = switch (transaction.getKind()) {
             case OPENING_BALANCE, TRANSFER, CREDIT_CARD_REPAYMENT -> signedAmount.abs();
-            case INCOME, REFUND -> signedAmount;
-            case EXPENSE -> signedAmount.negate();
+            case INCOME, REFUND, SELL -> signedAmount;
+            case EXPENSE, BUY -> signedAmount.negate();
         };
         if (!currency.equals(transaction.getCurrency()) || expected.compareTo(transaction.getAmount()) != 0) {
             throw new IllegalArgumentException("Effect does not match transaction amount or currency");

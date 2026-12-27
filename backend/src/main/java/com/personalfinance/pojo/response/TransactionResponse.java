@@ -15,7 +15,8 @@ import static com.personalfinance.pojo.response.AccountResponse.decimal;
 public record TransactionResponse(long id, TransactionKind type, TransactionStatus status, String title,
                                   String amount, String currency, String signedAmount, long accountId,
                                   String accountName, Long destinationAccountId, String destinationAccountName,
-                                  String destinationSignedAmount, Long categoryId, String categoryName, LocalDate date,
+                                  String destinationSignedAmount, String destinationCurrency, String rate,
+                                  Long categoryId, String categoryName, LocalDate date,
                                   LocalDate expectedDate, boolean overdue, long version, String notes, Instant createdAt, Instant updatedAt,
                                   Long originalExpenseId, String refundedAmount, String refundableAmount, boolean canRefund, List<TagResponse> tags) {
     public static TransactionResponse from(AccountEffect effect, AccountEffect destination, LocalDate today,
@@ -31,6 +32,7 @@ public record TransactionResponse(long id, TransactionKind type, TransactionStat
                 destination == null ? null : destination.getAccount().getId(),
                 destination == null ? null : destination.getAccount().getName(),
                 destination == null ? null : decimal(destination.getSignedAmount()),
+                destination == null ? null : destination.getCurrency(), decimal(event.getAppliedRate()),
                 category == null ? null : category.getId(),
                 category == null ? null : category.getName(), event.getTransactionDate(),
                 event.getExpectedDate(), event.getStatus() == TransactionStatus.UPCOMING && event.getExpectedDate().isBefore(today),

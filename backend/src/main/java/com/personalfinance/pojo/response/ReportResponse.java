@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.util.List;
 
-public record ReportResponse(String currency, List<String> currencies, LocalDate from, LocalDate to,
+public record ReportResponse(com.personalfinance.service.CurrencyService.Summary converted, String currency, List<String> currencies, LocalDate from, LocalDate to,
                              String income, String grossExpenses, String refunds, String netExpenses, String netCashFlow,
                              List<Bucket> series, List<Category> categories, List<BudgetResponse> budgets) {
     @Schema(name = "ReportCategory")
