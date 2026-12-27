@@ -59,16 +59,19 @@ public class BudgetService {
 
     private Map<Long, DashboardService.Totals> totals(long userId, YearMonth month, String currency) {
         var totals = new HashMap<Long, DashboardService.Totals>();
-        var overall = new DashboardService.Totals();
         for (var flow : events.flows(userId, currency, month.atDay(1), month.atEndOfMonth(), "month")) {
-            overall.add(flow);
-            totals.computeIfAbsent(flow.getCategoryId(), ignored -> new DashboardService.Totals()).add(flow);
+            accumulate(totals, flow);
         }
-        totals.put(null, overall);
         return totals;
     }
 
-    private BudgetResponse response(Budget budget, Map<Long, DashboardService.Totals> totals) {
+    // The null key is the independent overall limit, even when category limits overlap it.
+    static void accumulate(Map<Long, DashboardService.Totals> totals, DashboardRepository.Flow flow) {
+        totals.computeIfAbsent(null, ignored -> new DashboardService.Totals()).add(flow);
+        totals.computeIfAbsent(flow.getCategoryId(), ignored -> new DashboardService.Totals()).add(flow);
+    }
+
+    static BudgetResponse response(Budget budget, Map<Long, DashboardService.Totals> totals) {
         var category = budget.getCategory();
         Long categoryId = category == null ? null : category.getId();
         String label = category == null ? null : category.getName();
