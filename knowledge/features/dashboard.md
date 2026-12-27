@@ -11,5 +11,7 @@ M03-T07 and M03-T08 implement the protected dashboard under M03-D13 and M03-D14.
 - The selected dates govern income, gross expenses, refunds, net expenses, Net Income, series and categories. Show active days for up to 62 days, active months through 731 days, then active years. Bucket start denotes the calendar grouping. Only dates inside the range contribute. Signed bars expose refund-only periods and exact values. Categories retain identity across archive.
 - Return zero monetary strings and empty lists for an empty owner. Cancel superseded reads. Provide loading, retry, empty and range validation states. Account links preserve archive state. Activity links open the owner-checked detail dialog.
 
-Budget utilization, holdings, goals, subscriptions, historic net worth, customization and advanced forecasting remain deferred. M03-T09 uses integration assertions for reconciliation. See ARCH.TESTING.
+Goals, subscriptions, historic net worth, customization and advanced forecasting remain deferred. M03-T09 uses integration assertions for reconciliation. See ARCH.TESTING.
+
+M05-T02 shows reporting-currency assets, liabilities and net worth above the selected currency breakdown. Include outstanding lent and borrowed principal and open investment values per CORE.FINANCE. Use one repeatable-read snapshot. Null represents an unavailable total. Identify missing direct pairs and valuation dates or unpriced holdings. Keep independently known totals visible. Activity previews show the combined cash posting once. Interest belongs to the selected period.
 <!-- END_SECTION: FEATURE.DASHBOARD.OVERVIEW -->

@@ -158,4 +158,6 @@ M04-T01 adapts the reviewed account cards and activity history under Plan. Month
 M04-T02 adapts the reviewed Reports mobile and desktop controls, summary cards and chart grid to the approved cash flow and budget scope. Shared signed bars, the expandable amounts table and budget cards expose exact amounts. See TASK-028 for responsive checks.
 
 M05-T01 adapts the reviewed Investments desktop and mobile examples to the protected application shell, manual KPI cards, accessible allocation, holding details and history. Reuse the shared dialog, posting picker and amount formatters. See TASK-029 for synthetic viewport evidence.
+
+M05-T02 adapts the reviewed account cards, transaction history, selectors and shared planning dialog to debt balances. On mobile use More to reach Debts. History shows original units and signed settlement cash. See TASK-030 for synthetic responsive evidence.
 <!-- END_SECTION: DESIGN.REVIEW -->

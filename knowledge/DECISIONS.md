@@ -83,7 +83,7 @@ Related knowledge: CORE.DATES, FEATURE.CURRENCY.LOGIC.
 
 Keywords: decision, cost basis, FIFO, weighted average, investment, debt, principal
 
-**Status:** Accepted by the owner in Stage 3. M05-T01 implements weighted-average costs, manual valuations and posted trades. Debt classification follows in M05-T02.
+**Status:** Accepted by the owner in Stage 3. M05-T01 implements weighted-average costs, manual valuations and posted trades. M05-T02 implements debt classification and consolidated valuation.
 
 - Use weighted-average acquisition cost for portfolio tracking.
 - Support manual asset prices and valuations.
@@ -297,9 +297,9 @@ The owner approved M04-D03 and M04-D04 in the M04-T02 request for issue #47.
 <!-- END_SECTION: DECISION.M04 -->
 
 <!-- SECTION: DECISION.M05 -->
-# M05 - Currency management and investments
+# M05 - Currency, investments, debts and consolidated valuation
 
-Keywords: M05-T01, M05-D01, M05-D02, manual rates, FX, holdings, fees, trades
+Keywords: M05-T01, M05-T02, M05-D01, M05-D02, M05-D03, M05-D04, principal, interest, net worth, manual rates, FX, holdings, fees, trades
 Dependencies: DECISION.CURRENCY, DECISION.INVESTMENT_DEBT, CORE.FINANCE
 
 Approved in the owner's M05-T01 request (issue #49).
@@ -307,5 +307,8 @@ Approved in the owner's M05-T01 request (issue #49).
 - M05-D01 preserves original money, effective dates, execution rates and both sides of a transfer. Use positive manual observations, exact decimals and explicit unavailable conversions. See FEATURE.CURRENCY.LOGIC for direct lookup, settlement rounding, posting and valuation behavior.
 - M05-D02 uses weighted-average cost and atomic investment cash effects. Recognize purchase charges in cost and deduct selling charges from proceeds. Separate realized and unrealized gains from ordinary activity. See FEATURE.INVESTMENTS.CALCULATIONS.
 
-Debt workflows, consolidated net worth and final M05 reconciliation belong to M05-T02.
+Approved in the owner's M05-T02 request (issue #51).
+
+- M05-D03 records borrowed liabilities and lent receivables with signed account postings. Interest is manual. Principal changes the outstanding balance, while interest is ordinary expense or income. A single settlement may include both. Use versioned voids for corrections. See FEATURE.DEBTS.LOGIC.
+- M05-D04 consolidates signed posted accounts, open holdings at market and outstanding principal in the reporting currency. Show incomplete valuations when a required price or direct rate is absent. Preserve movement-date reporting for period totals. See CORE.FINANCE and FEATURE.DASHBOARD.OVERVIEW.
 <!-- END_SECTION: DECISION.M05 -->

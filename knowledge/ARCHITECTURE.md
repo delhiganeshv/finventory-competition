@@ -102,6 +102,8 @@ M03-T05 Flyway V9 adds tags and transaction_tags with composite owner foreign ke
 M04-T01 Flyway V10 adds budgets, savings_goals and goal_entries. PostgreSQL UNIQUE NULLS NOT DISTINCT enforces one limit per owner, month and nullable category. Composite foreign keys constrain category ownership and expense type and preserve entry ownership. NUMERIC(19,4) holds positive inputs. A goal row lock serializes changes, including append-only allocations. Balances and usage are derived. The history index orders by owner, goal, date and ID.
 
 M05-T01 introduces Flyway V11 with owner-scoped dated exchange rates, assets, investment prices, optional event conversion snapshots and linked trade fields. Each asset trade uses the ledger's existing UUID, optimistic version and signed account effect. Portfolio reads use a repeatable-read snapshot. See DECISION.M05.
+
+M05-T02 adds Flyway V12. Debts store owner, immutable direction, currency, original principal and start date, plus versioned display metadata and due date. Linked transactions retain principal, interest, rounded cash interest and the execution rate. An owner-scoped foreign key and unique origination index preserve identity. The generated category type enforces the appropriate income or expense category. Use the posted history under a row lock for settlement limits.
 <!-- END_SECTION: ARCH.DATABASE -->
 
 <!-- SECTION: ARCH.API -->
@@ -178,6 +180,8 @@ Repeat accountId (either side), categoryId or tagId with positive IDs, type with
 - Lists return {items, page, size, totalElements} with page default 0, size default 20, maximum 100. The monthly view gathers all budget pages. Use decimal strings for uncapped ratios and monetary values.
 
 M05-T01 adds the investment overview, market observations and explicit trade execution in FEATURE.INVESTMENTS.OVERVIEW. See FEATURE.CURRENCY.LOGIC for exchange-rates, conversion coverage and transfer fields. Small owner-scoped quote collections and the portfolio snapshot include all observations or position histories. The consolidated transaction list remains paged. Decimal strings are required for rates, prices, fees and quantities.
+
+M05-T02 exposes /api/v1/debts for opening, listing, metadata changes and explicit settlements. See FEATURE.DEBTS.LOGIC for contracts. Dashboard and Reports extend converted with nullable position, return and interest totals and missing valuation reasons.
 <!-- END_SECTION: ARCH.API -->
 
 <!-- SECTION: ARCH.FRONTEND -->
@@ -301,4 +305,6 @@ M03-T09 exercises real Spring Security, controllers, services, Flyway and Postgr
 M04-T02 extends TransactionManagementTest with authenticated report reads across posting, cancellation, edits, voids, refunds, transfers, card payments, allocations and archive. Check monthly series, signed shares, original currencies, independent limits, owner isolation and exact decimal reconciliation. OpenApiDevelopmentTest verifies the report schema. Vue tests cover shared period controls, retries, cancelled requests, labels and budget performance. See TASK-028 for browser fixture checks.
 
 M04-T01 extends PostgreSQL transaction integration checks with monthly usage, cross-month refunds, owner isolation, immutable history, concurrent withdrawals and ledger reconciliation. The development OpenAPI test checks planning schemas. Vue planning tests cover month changes, over-limit amounts, confirmation, precision, retry identity and read-only history.
+
+M05-T02 tests owner isolation, replay, rollback, FX, partial and concurrent final payments, category usage, valuation gaps and reversals on PostgreSQL. Check the consolidated position after each cash, liability and price change. The Vue test covers filtering, interest classification and preserving retry keys.
 <!-- END_SECTION: ARCH.TESTING -->

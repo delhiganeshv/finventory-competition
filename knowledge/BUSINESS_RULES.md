@@ -32,6 +32,8 @@ For the inclusive period, aggregate POSTED events by actual date once per event.
 
 M04-T01 uses posted net expenses for monthly limits in one original currency. Overall and category views can overlap. Never sum their usage to calculate spending. Savings goals allocate virtual amounts independently of every account, transaction and aggregate. See DECISION.M04.
 M04-T02 net cash flow equals dashboard Net Income for the same dates and currency. Category shares use signed net expenses and require a positive total. Period figures respect both inclusive endpoints. Compare monthly budgets against full calendar months per FEATURE.REPORTS.OVERVIEW.
+
+M05-T02 / M05-D03 and M05-D04. The consolidated balance sheet is current even when viewing a past activity period. Convert signed positions at the most recent direct observation through owner-local today, then classify positive accounts as assets and negative accounts by magnitude as liabilities. Retain archived balances and credit card credits. Add open market value and lent principal to assets, and borrowed principal to liabilities. Net worth = assets minus liabilities. Cash already reflects buys, sales, originations, settlements, transfers and card payments. Count each account once. Returns, allocations, virtual goals and original investment cost add no separate position. Derive debt principal from posted history per FEATURE.DEBTS.LOGIC. Reversed postings drop out of positions and flows. Current price and rate changes revalue open positions independently of frozen cash effects.
 <!-- END_SECTION: CORE.FINANCE -->
 
 <!-- SECTION: CORE.VALIDATION -->
