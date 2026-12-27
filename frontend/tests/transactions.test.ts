@@ -4,7 +4,7 @@ import { createPinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import TransactionDialog from '../src/features/transactions/TransactionDialog.vue'
 import TransactionsView from '../src/features/transactions/TransactionsView.vue'
-import { transactions, type Entry } from '../src/features/transactions/transactions'
+import { tags, transactions, type Entry } from '../src/features/transactions/transactions'
 import { accounts, type Account } from '../src/features/accounts/accounts'
 import { categories, type Category } from '../src/features/categories/categories'
 import { usePreferencesStore } from '../src/stores/preferences'
@@ -25,6 +25,7 @@ beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'close', {
     configurable: true, value() { this.open = false },
   })
+  vi.spyOn(tags, 'list').mockResolvedValue([])
   vi.spyOn(accounts, 'list').mockResolvedValue({ items: [first, second], totals: [], totalElements: 2, page: 0, size: 12 })
   vi.spyOn(categories, 'list').mockImplementation(async type => [type === 'EXPENSE' ? lunch : salary])
 })
@@ -426,4 +427,118 @@ it('offers only a confirmed void on a posted refund and refreshes balances once'
   expect(act).toHaveBeenCalledOnce()
   expect(act.mock.calls[0]!.slice(0, 3)).toEqual([entry, 'void', undefined])
   expect(root.textContent).toContain('Voided')
+})
+
+it('duplicates into a fresh local-date draft and submits only the new creation fields', async () => {
+  const create = vi.spyOn(transactions, 'create').mockRejectedValue(new Error('offline'))
+  const edit = vi.spyOn(transactions, 'edit')
+  const label = { id: 8, name: 'Trip' }
+  vi.mocked(tags.list).mockResolvedValue([label])
+  const entry = { ...posted, tags: [label], notes: 'Keep this', refundedAmount: '3', expectedDate: '2025-12-25' }
+  await details(entry)
+  dialogButton('Duplicate transaction')!.click()
+  await vi.waitFor(() => expect(root.querySelector(amount)).toBeTruthy())
+  expect(root.querySelector<HTMLInputElement>(amount)!.disabled).toBe(false)
+  expect(root.querySelector<HTMLInputElement>('input[type=date]')!.value).toBe('2026-01-02')
+  expect(root.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true)
+  expect(create).not.toHaveBeenCalled()
+  dialogButton('Cancel')!.click()
+  await vi.waitFor(() => expect(root.querySelector(amount)).toBeNull())
+  expect(create).not.toHaveBeenCalled()
+  root.querySelector<HTMLButtonElement>('button.columns')!.click()
+  await vi.waitFor(() => expect(transactions.get).toHaveBeenCalledTimes(2))
+  await nextTick()
+  dialogButton('Duplicate transaction')!.click()
+  await vi.waitFor(() => expect(root.querySelector(amount)).toBeTruthy())
+  submit()
+  expect(create).toHaveBeenCalledOnce()
+  expect(create.mock.calls[0]![0]).toEqual({ type: 'EXPENSE', title: entry.title, amount: entry.amount,
+    accountId: entry.accountId, categoryId: entry.categoryId, status: 'POSTED', date: '2026-01-02',
+    notes: 'Keep this', tagIds: [8] })
+  expect(edit).not.toHaveBeenCalled()
+})
+
+it('creates and selects an inline tag, then removes the association before saving', async () => {
+  const create = vi.spyOn(tags, 'create').mockResolvedValue({ id: 4, name: 'Travel' })
+  const post = vi.spyOn(transactions, 'create').mockRejectedValue(new Error('offline'))
+  await mount(TransactionDialog)
+  draft()
+  input('[aria-label="Tag name"]', ' Travel ')
+  await nextTick()
+  dialogButton('Create tag')!.click()
+  await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(true))
+  expect(create.mock.calls[0]![0]).toBe('Travel')
+  const checkbox = root.querySelector<HTMLInputElement>('input[type=checkbox]')!
+  checkbox.checked = false
+  checkbox.dispatchEvent(new Event('change'))
+  await nextTick()
+  submit()
+  expect(post.mock.calls[0]![0].tagIds).toEqual([])
+})
+
+it('debounces search, combines repeated filters and resets pagination', async () => {
+  vi.mocked(tags.list).mockResolvedValue([{ id: 1, name: 'Travel' }, { id: 2, name: 'Meals' }])
+  const list = vi.spyOn(transactions, 'list').mockResolvedValue({ items: [posted], page: 0, totalElements: 32, size: 20 })
+  await mount(TransactionsView)
+  root.querySelector<HTMLButtonElement>('nav button:last-child')!.click()
+  await nextTick()
+  expect(list.mock.calls.at(-1)![0]).toBe(1)
+  input('input[type=search]', 'Tea')
+  await nextTick()
+  input('input[type=search]', 'Tea & toast')
+  await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(3))
+  expect(list.mock.calls[2]![0]).toBe(0)
+  expect(list.mock.calls[2]![2]).toBe('search=Tea+%26+toast')
+  root.querySelector<HTMLButtonElement>('[aria-controls=history-options]')!.click()
+  await vi.waitFor(() => expect(root.querySelector('.choices')).toBeTruthy())
+  const options = root.querySelectorAll<HTMLInputElement>('.options fieldset:last-child input')
+  expect(options.length).toBe(2)
+  for (const el of options) {
+    el.checked = true
+    el.dispatchEvent(new Event('change'))
+    await nextTick()
+  }
+  input('select:has(option[value=amount])', 'amount')
+  await nextTick()
+  const params = new URLSearchParams(list.mock.calls.at(-1)![2])
+  expect(params.getAll('tagId')).toEqual(['1', '2'])
+  expect(params.get('sort')).toBe('amount')
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Clear filters')!.click()
+  await nextTick()
+  expect(list.mock.calls.at(-1)![2]).toBe('')
+})
+
+it.each(['TRANSFER', 'CREDIT_CARD_REPAYMENT'] as const)('copies both sides of a %s into a new posting', async type => {
+  const to = { ...first, id: 33, name: 'Destination', type: type === 'TRANSFER' ? 'BANK' : 'CREDIT_CARD' } as Account
+  vi.mocked(accounts.list).mockResolvedValue({ items: [first, to], totals: [], totalElements: 2, page: 0, size: 12 })
+  const create = vi.spyOn(transactions, 'create').mockRejectedValue(new Error('offline'))
+  await details({ ...planned, type, categoryId: null, categoryName: null, destinationAccountId: to.id,
+    destinationAccountName: to.name, destinationSignedAmount: '10', notes: null })
+  dialogButton('Duplicate transaction')!.click()
+  await vi.waitFor(() => expect(root.querySelector(amount)).toBeTruthy())
+  submit()
+  expect(create.mock.calls[0]![0]).toEqual({ status: 'POSTED', date: '2026-01-02', type,
+    title: planned.title, notes: null, accountId: first.id, destinationAccountId: to.id, amount: '10', tagIds: [] })
+})
+
+it('renames and confirms deletion of a shared tag without submitting the form', async () => {
+  vi.mocked(tags.list).mockResolvedValue([{ id: 3, name: 'Food' }])
+  const rename = vi.spyOn(tags, 'rename').mockResolvedValue({ id: 3, name: 'Lunch' })
+  const remove = vi.spyOn(tags, 'remove').mockResolvedValue()
+  const post = vi.spyOn(transactions, 'create')
+  await mount(TransactionDialog)
+  dialogButton('Rename')!.click()
+  await nextTick()
+  input('[aria-label="Tag name"]', ' Lunch ')
+  await nextTick()
+  dialogButton('Save name')!.click()
+  await vi.waitFor(() => expect(dialogButton('Delete')).toBeDefined())
+  expect(rename.mock.calls[0]!.slice(0, 2)).toEqual([3, 'Lunch'])
+  dialogButton('Delete')!.click()
+  await nextTick()
+  expect(remove).not.toHaveBeenCalled()
+  dialogButton('Delete tag')!.click()
+  await vi.waitFor(() => expect(root.querySelector('input[type=checkbox]')).toBeNull())
+  expect(remove.mock.calls[0]![0]).toBe(3)
+  expect(post).not.toHaveBeenCalled()
 })

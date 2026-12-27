@@ -5,24 +5,28 @@ import { usePreferencesStore } from '../../stores/preferences'
 import UiDialog from '../../components/ui/UiDialog.vue'
 import UiErrorState from '../../components/ui/UiErrorState.vue'
 import UiLoadingState from '../../components/ui/UiLoadingState.vue'
+import TransactionTags from './TransactionTags.vue'
 import { accounts, type Account } from '../accounts/accounts'
 import { categories, type Category } from '../categories/categories'
 import { invalidAmount, postingTypes, statuses, transactions, type InitialStatus, type Entry, type Posting } from './transactions'
 
-const { existing } = defineProps<{ existing?: Entry }>()
-const emit = defineEmits<{ close: []; saved: [entry: Entry] }>()
+const { existing, duplicate } = defineProps<{ existing?: Entry; duplicate?: Entry }>()
+const emit = defineEmits<{ close: []; tagsChanged: []; saved: [entry: Entry] }>()
 const settings = usePreferencesStore().current!
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: settings.timezone }).format(new Date())
-const type = ref<Posting['type']>(existing && existing.type !== 'OPENING_BALANCE' && existing.type !== 'REFUND' ? existing.type : 'EXPENSE')
+const source = existing ?? duplicate
+const tagIds = ref(source?.tags?.map(tag => tag.id) ?? [])
+const managing = ref(false)
+const type = ref<Posting['type']>(source && source.type !== 'OPENING_BALANCE' && source.type !== 'REFUND' ? source.type : 'EXPENSE')
 const locked = !!existing?.refundedAmount && existing.refundedAmount !== '0'
 const status = ref<InitialStatus>(existing?.status === 'UPCOMING' || existing?.status === 'PENDING' ? existing.status : 'POSTED')
-const title = ref(existing?.title ?? '')
+const title = ref(source?.title ?? '')
 const date = ref(existing ? existing.date ?? existing.expectedDate ?? '' : today)
-const amount = ref(existing?.amount ?? '')
-const notes = ref(existing?.notes ?? '')
-const accountId = ref(existing?.accountId)
-const categoryId = ref(existing?.categoryId ?? undefined)
-const destinationId = ref(existing?.destinationAccountId ?? undefined)
+const amount = ref(source?.amount ?? '')
+const notes = ref(source?.notes ?? '')
+const accountId = ref(source?.accountId)
+const categoryId = ref(source?.categoryId ?? undefined)
+const destinationId = ref(source?.destinationAccountId ?? undefined)
 watch(status, value => { date.value = value === 'PENDING' ? '' : today })
 const moving = computed(() => type.value === 'TRANSFER' || type.value === 'CREDIT_CARD_REPAYMENT')
 const available = ref<Account[]>([])
@@ -37,7 +41,7 @@ const earliest = computed(() => {
   return destination.value && destination.value.openingDate > start ? destination.value.openingDate : start
 })
 const digits = computed(() => new Intl.NumberFormat('en', { style: 'currency',
-  currency: account.value?.currency ?? existing?.currency ?? settings.reportingCurrency }).resolvedOptions().maximumFractionDigits ?? 2)
+  currency: account.value?.currency ?? source?.currency ?? settings.reportingCurrency }).resolvedOptions().maximumFractionDigits ?? 2)
 const amountError = computed(() => amount.value && invalidAmount(amount.value, digits.value))
 const dateError = computed(() => date.value
   ? (status.value === 'POSTED' && date.value > today) || date.value < earliest.value
@@ -53,7 +57,7 @@ const { signal } = lifetime
 onUnmounted(() => lifetime.abort())
 
 async function close(saved?: Entry) {
-  if (saving.value || !visible.value) return
+  if (saving.value || managing.value || !visible.value) return
   visible.value = false
   await nextTick()
   if (signal.aborted) return
@@ -84,7 +88,7 @@ async function load() {
     ])
     if (signal.aborted) return
     available.value = list
-    if (!account.value) accountId.value = existing ? undefined : sources.value[0]?.id
+    if (!account.value) accountId.value = source ? undefined : sources.value[0]?.id
     choices.value = [...expenses, ...income]
     if (!compatible.value.some(item => item.id === categoryId.value)) categoryId.value = undefined
   } catch {
@@ -98,7 +102,7 @@ watch(type, () => {
   error.value = ''
   categoryId.value = undefined
   destinationId.value = undefined
-  if (!account.value) accountId.value = existing ? undefined : sources.value[0]?.id
+  if (!account.value) accountId.value = source ? undefined : sources.value[0]?.id
 })
 watch(destinations, () => { if (!destination.value) destinationId.value = undefined })
 load()
@@ -106,17 +110,20 @@ load()
 // An unconfirmed draft may be changed and then restored before retrying.
 const operations = new Map<string, string>()
 async function submit() {
-  if (saving.value || loading.value || failed.value) return
+  if (managing.value || saving.value || loading.value || failed.value) return
   error.value = ''
   if (!title.value.trim()) error.value = 'Enter a title.'
   else if (!locked && !account.value) error.value = 'Choose an account.'
   else if (!amount.value || amountError.value || dateError.value) error.value = 'Check the amount and transaction date.'
   if (error.value || !accountId.value) return
 
-  const fields = { accountId: accountId.value, title: title.value.trim(), amount: amount.value,
+  const fields = {
+    accountId: accountId.value, title: title.value.trim(), amount: amount.value,
     notes: notes.value.trim() || null,
+    ...(locked ? {} : { tagIds: [...tagIds.value].sort((a, b) => a - b) }),
     ...(existing ? { version: existing.version } : { status: status.value }),
-    ...(status.value === 'POSTED' ? { date: date.value } : { expectedDate: date.value || undefined }) }
+    ...(status.value === 'POSTED' ? { date: date.value } : { expectedDate: date.value || undefined }),
+  }
   let request: Posting
   if (type.value === 'TRANSFER' || type.value === 'CREDIT_CARD_REPAYMENT') {
     if (!destination.value) {
@@ -147,7 +154,9 @@ async function submit() {
     saving.value = false
     const status = failure instanceof ApiError ? failure.problem.status : undefined
     if (status === 400) error.value = 'Check the title, amount, currency precision and date.'
-    else if (status === 409 || status === 404) {
+    else if (status === 404 && tagIds.value.length) {
+      error.value = 'A tag or selection is unavailable. Reopen the form to refresh your choices.'
+    } else if (status === 409 || status === 404) {
       error.value = existing ? 'This transaction or a selection may have changed. Reopen it to review the latest version before saving.'
         : 'Check that your selections are still active and use the same currency.'
       await load()
@@ -157,7 +166,7 @@ async function submit() {
 </script>
 
 <template>
-  <UiDialog v-model="open" :title="existing ? 'Edit transaction' : 'Add transaction'">
+  <UiDialog v-model="open" :title="existing ? 'Edit transaction' : duplicate ? 'Duplicate transaction' : 'Add transaction'">
     <UiLoadingState v-if="loading" message="Loading accounts and categories…" />
     <UiErrorState v-else-if="failed" title="Could not load accounts and categories" retryable @retry="load" />
     <div v-else-if="!locked && !available.length">
@@ -189,7 +198,7 @@ async function submit() {
           <p v-else>Choose another source or add {{ type === 'TRANSFER' ? 'a second asset account' : 'a credit card' }} in {{ account?.currency }}.</p>
           <RouterLink class="btn btn-outline-primary" to="/accounts">Manage accounts</RouterLink>
         </div>
-        <label>Amount ({{ account?.currency ?? existing?.currency }})
+        <label>Amount ({{ account?.currency ?? source?.currency }})
           <input v-model="amount" :disabled="locked" inputmode="decimal" class="form-control fs-4 numeric" required maxlength="20" autocomplete="off"
             placeholder="0" aria-describedby="precision" :aria-invalid="!!amountError" />
           <small id="precision" :class="amountError ? 'text-danger' : 'text-body-secondary'" aria-live="polite">
@@ -228,12 +237,14 @@ async function submit() {
         <label class="full">Notes (optional)
           <textarea v-model="notes" rows="2" class="form-control" maxlength="1000" aria-describedby="privacy"></textarea>
         </label>
+        <TransactionTags v-if="!locked" v-model="tagIds" class="full" :selected="source?.tags ?? []"
+          @busy="managing = $event" @changed="emit('tagsChanged')" />
         <small id="privacy" class="full text-body-secondary">Leave out card and account numbers, passwords and personal IDs.</small>
       </fieldset>
       <p v-if="error" class="alert alert-danger mb-0" role="alert">{{ error }}</p>
       <div class="d-flex gap-2 justify-content-end">
-        <button type="button" class="btn btn-outline-primary" :disabled="saving" @click="close()">Cancel</button>
-        <button class="btn btn-primary" :disabled="saving || (!locked && (!account || (moving ? !destination : !compatible.length)))">
+        <button type="button" class="btn btn-outline-primary" :disabled="saving || managing" @click="close()">Cancel</button>
+        <button class="btn btn-primary" :disabled="saving || managing || (!locked && (!account || (moving ? !destination : !compatible.length)))">
           {{ saving ? 'Saving…' : existing ? 'Save changes' : 'Save transaction' }}
         </button>
       </div>

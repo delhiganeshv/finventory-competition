@@ -15,7 +15,11 @@ import com.personalfinance.model.TransactionEvent;
 import com.personalfinance.pojo.request.CreateTransactionRequest;
 import com.personalfinance.pojo.request.RefundRequest;
 import com.personalfinance.pojo.request.TransactionActionRequest;
+import com.personalfinance.pojo.request.TransactionFilter;
+import com.personalfinance.pojo.response.TagResponse;
 import com.personalfinance.pojo.response.TransactionResponse;
+import com.personalfinance.repository.TagRepository;
+import com.personalfinance.repository.TransactionHistoryRepository;
 import com.personalfinance.repository.AccountEffectRepository;
 import com.personalfinance.repository.AccountEffectRepository.Posting;
 import com.personalfinance.repository.TransactionEventRepository;
@@ -35,15 +39,20 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static com.personalfinance.pojo.response.AccountResponse.decimal;
 
 @Service
 public class TransactionService {
+    private final TagRepository tags;
+    private final TransactionHistoryRepository histories;
     private final AuthenticatedUser owner;
     private final AccountWriteGuard accounts;
     private final CategoryWriteGuard categories;
@@ -56,7 +65,9 @@ public class TransactionService {
     public TransactionService(AuthenticatedUser owner, AccountWriteGuard accounts, CategoryWriteGuard categories,
                               TransactionEventRepository events, AccountEffectRepository effects,
                               UserPreferencesRepository preferences, PlatformTransactionManager transactions,
-                              EntityManager entityManager) {
+                              EntityManager entityManager, TagRepository tags, TransactionHistoryRepository history) {
+        this.tags = tags;
+        this.histories = history;
         this.owner = owner;
         this.entityManager = entityManager;
         this.accounts = accounts;
@@ -71,13 +82,15 @@ public class TransactionService {
 
     private record Draft(TransactionKind kind, BigDecimal amount, long sourceId, Long destinationId,
                          Long categoryId, LocalDate date, LocalDate expectedDate, String title, String notes) {
-        String fingerprint(TransactionStatus status) {
+        String fingerprint(TransactionStatus status, List<Long> tagIds) {
             // Preserve the original posted encoding for retries across V7.
             String original = String.join("|", kind.name(), decimal(amount), Long.toString(sourceId),
                     (destinationId == null ? categoryId : destinationId).toString(), String.valueOf(date),
                     title.length() + ":" + title, notes.length() + ":" + notes);
-            return RequestFingerprint.digest(status == TransactionStatus.POSTED ? original
-                    : original + "|" + status + "|" + expectedDate);
+            String payload = status == TransactionStatus.POSTED ? original
+                    : original + "|" + status + "|" + expectedDate;
+            if (tagIds != null && !tagIds.isEmpty()) payload += "|tags:" + tagIds;
+            return RequestFingerprint.digest(payload);
         }
     }
 
@@ -115,12 +128,20 @@ public class TransactionService {
                 request.title().strip(), request.notes() == null ? "" : request.notes().strip());
     }
 
+    private static List<Long> tagIds(CreateTransactionRequest request) {
+        if (request.tagIds() == null) return null;
+        var ids = new TreeSet<>(request.tagIds());
+        if (ids.size() != request.tagIds().size()) throw new InvalidFieldException("tagIds");
+        return List.copyOf(ids);
+    }
+
     public Creation create(UUID key, CreateTransactionRequest request) {
         long userId = owner.id();
         if (request.version() != null) throw new InvalidFieldException("version");
         var initial = request.status() == null ? TransactionStatus.POSTED : TransactionStatus.valueOf(request.status());
         var draft = draft(request, initial);
-        String fingerprint = draft.fingerprint(initial);
+        var ids = tagIds(request);
+        String fingerprint = draft.fingerprint(initial, ids);
         try {
             return creation.execute(status -> {
                 var previous = replay(userId, key, fingerprint, draft);
@@ -132,6 +153,7 @@ public class TransactionService {
                         draft.title(), draft.notes().isEmpty() ? null : draft.notes());
                 if (initial.outstanding()) revise(event, draft, selection);
                 events.save(event);
+                tags.replace(userId, event.getId(), ids);
                 return new Creation(saveEffects(event, selection, today), false);
             });
         } catch (DataIntegrityViolationException | BusinessConflictException failure) {
@@ -224,7 +246,7 @@ public class TransactionService {
         var effect = effects.save(new AccountEffect(event, selection.source(), signed));
         var credit = selection.destination() == null ? null
                 : effects.save(new AccountEffect(event, selection.destination(), amount));
-        return TransactionResponse.from(effect, credit, today, BigDecimal.ZERO);
+        return TransactionResponse.from(effect, credit, today, BigDecimal.ZERO, eventTags(event));
     }
 
     private static void revise(TransactionEvent event, Draft draft, Selection selection) {
@@ -256,7 +278,12 @@ public class TransactionService {
         boolean replace = draft.amount().compareTo(event.getAmount()) != 0
                 || draft.sourceId() != previous.getSourceId()
                 || !Objects.equals(draft.destinationId(), previous.getDestinationId());
+        var ids = tagIds(request);
         if (hasRefunds(event)) {
+            if (ids != null) {
+                var current = eventTags(event).stream().map(TagResponse::id).sorted().toList();
+                if (!current.equals(ids)) throw new BusinessConflictException();
+            }
             validatePrecision(draft.amount(), event.getCurrency());
             if (replace || !event.getTransactionDate().equals(draft.date())
                     || !event.getCategory().getId().equals(draft.categoryId())) throw new BusinessConflictException();
@@ -266,6 +293,7 @@ public class TransactionService {
             return detail(userId, id);
         }
         var selection = validate(userId, draft, today, previous);
+        tags.replace(userId, id, ids);
         revise(event, draft, selection);
         entityManager.flush();
         if (!replace) return detail(userId, id);
@@ -350,12 +378,20 @@ public class TransactionService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public TransactionResponse.History history(PageRequest page) {
+    public TransactionResponse.History history(PageRequest page, TransactionFilter filter) {
         long userId = owner.id();
-        var today = today(userId);
-        var result = effects.activity(userId, page);
-        return new TransactionResponse.History(result.map(posting -> response(posting, today)).getContent(),
-                page.getPageNumber(), page.getPageSize(), result.getTotalElements());
+        var settings = preferences.findById(userId).orElseThrow(ResourceNotFoundException::new);
+        var today = LocalDate.now(ZoneId.of(settings.getTimezone()));
+        var result = histories.search(userId, settings.getTimezone(), filter, page);
+        var ids = result.getContent();
+        if (ids.isEmpty()) {
+            return new TransactionResponse.History(List.of(), page.getPageNumber(), page.getPageSize(), result.getTotalElements());
+        }
+        var postings = effects.activity(userId, ids).stream()
+                .collect(Collectors.toMap(row -> row.getSource().getTransaction().getId(), Function.identity()));
+        var labels = tags.forEvents(userId, ids);
+        var items = ids.stream().map(id -> response(postings.get(id), today, labels.getOrDefault(id, List.of()))).toList();
+        return new TransactionResponse.History(items, page.getPageNumber(), page.getPageSize(), result.getTotalElements());
     }
 
     @Transactional(readOnly = true)
@@ -363,12 +399,16 @@ public class TransactionService {
         return detail(owner.id(), id);
     }
 
-    private static TransactionResponse response(Posting posting, LocalDate today) {
-        return TransactionResponse.from(posting.getSource(), posting.getDestination(), today, posting.getRefunded());
+    private List<TagResponse> eventTags(TransactionEvent event) {
+        return tags.forEvents(event.getUserId(), List.of(event.getId())).getOrDefault(event.getId(), List.of());
+    }
+
+    private static TransactionResponse response(Posting posting, LocalDate today, List<TagResponse> tags) {
+        return TransactionResponse.from(posting.getSource(), posting.getDestination(), today, posting.getRefunded(), tags);
     }
 
     private TransactionResponse detail(long userId, long id) {
-        return effects.detail(userId, id).map(posting -> response(posting, today(userId)))
-                .orElseThrow(ResourceNotFoundException::new);
+        var posting = effects.detail(userId, id).orElseThrow(ResourceNotFoundException::new);
+        return response(posting, today(userId), eventTags(posting.getSource().getTransaction()));
     }
 }

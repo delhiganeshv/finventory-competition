@@ -17,9 +17,9 @@ public record TransactionResponse(long id, TransactionKind type, TransactionStat
                                   String accountName, Long destinationAccountId, String destinationAccountName,
                                   String destinationSignedAmount, Long categoryId, String categoryName, LocalDate date,
                                   LocalDate expectedDate, boolean overdue, long version, String notes, Instant createdAt, Instant updatedAt,
-                                  Long originalExpenseId, String refundedAmount, String refundableAmount, boolean canRefund) {
+                                  Long originalExpenseId, String refundedAmount, String refundableAmount, boolean canRefund, List<TagResponse> tags) {
     public static TransactionResponse from(AccountEffect effect, AccountEffect destination, LocalDate today,
-                                           BigDecimal refunded) {
+                                           BigDecimal refunded, List<TagResponse> tags) {
         var event = effect.getTransaction();
         var account = effect.getAccount();
         var category = event.getCategory();
@@ -37,7 +37,7 @@ public record TransactionResponse(long id, TransactionKind type, TransactionStat
                 event.getVersion(), event.getNotes(),
                 event.getCreatedAt(), event.getUpdatedAt(), event.getOriginalExpenseId(),
                 expense ? decimal(refunded) : null, expense ? decimal(event.getAmount().subtract(refunded)) : null,
-                expense && event.getAmount().compareTo(refunded) > 0 && !account.isArchived() && !category.isArchived());
+                expense && event.getAmount().compareTo(refunded) > 0 && !account.isArchived() && !category.isArchived(), tags);
     }
 
     @Schema(name = "TransactionHistory")

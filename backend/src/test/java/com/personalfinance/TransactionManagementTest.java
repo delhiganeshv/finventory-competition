@@ -520,6 +520,9 @@ class TransactionManagementTest {
         refund(original, 0, "500.00", operation).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(first));
         refund(original, 0, "501", operation).andExpect(status().isConflict());
         position(bank, "8500", "8500");
+        long label = tag(subject, "Trip");
+        edit(original, 1, tagged(draft, label)).andExpect(status().isConflict());
+        mvc.perform(get(PATH + "/" + original).with(user(subject))).andExpect(jsonPath("$.tags").isEmpty());
         netExpense("1500");
         var byMonth = jdbc.queryForList("""
                 select sum(e.signed_amount) from transaction_events t
@@ -954,5 +957,124 @@ class TransactionManagementTest {
             jdbc.execute("alter table account_effects drop constraint test_failure");
         }
         postEntry(key, body(expense, "9")).andExpect(status().isCreated());
+    }
+
+    private long tag(String who, String name) throws Exception {
+        return id(mvc.perform(post("/api/v1/tags").with(user(who)).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(java.util.Map.of("name", name))))
+                .andExpect(status().isCreated()));
+    }
+
+    private String tagged(String draft, Long... ids) {
+        return draft.replace("{", "{\"tagIds\":" + List.of(ids) + ",");
+    }
+
+    @Test
+    void tagsArePrivateReusableAndIndependentOfFinancialEffects() throws Exception {
+        var tags = "/api/v1/tags";
+        mvc.perform(get(tags)).andExpect(status().isUnauthorized());
+        mvc.perform(post(tags).with(user(subject)).with(csrf()).contentType("application/json")
+                .content("{\"name\":\"   \"}")).andExpect(status().isBadRequest());
+        long food = tag(subject, " Food ");
+        long travel = tag(subject, "Trip");
+        long foreign = tag(other, "Food");
+        mvc.perform(post(tags).with(user(subject)).with(csrf()).contentType("application/json")
+                .content("{\"name\":\"food\"}")).andExpect(status().isConflict());
+        mvc.perform(get(tags).with(user(subject))).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Food"));
+        mvc.perform(put(tags + "/" + travel).with(user(subject)).with(csrf()).contentType("application/json")
+                .content("{\"name\":\"FOOD\"}")).andExpect(status().isConflict());
+        mvc.perform(put(tags + "/" + food).with(user(other)).with(csrf()).contentType("application/json")
+                .content("{\"name\":\"Other\"}")).andExpect(status().isNotFound());
+        mvc.perform(delete(tags + "/" + food).with(user(other)).with(csrf())).andExpect(status().isNotFound());
+        String draft = body(expense, "10");
+        postEntry(key, tagged(draft, food, food)).andExpect(status().isBadRequest());
+        postEntry(key, tagged(draft, foreign)).andExpect(status().isNotFound());
+        long event = id(postEntry(key, tagged(draft, food, travel)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tags.length()").value(2)));
+        postEntry(key, tagged(draft, travel, food)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(event));
+        postEntry(key, tagged(draft, travel)).andExpect(status().isConflict());
+        var effects = effectIds(event);
+        edit(event, 0, tagged(draft, foreign)).andExpect(status().isNotFound());
+        edit(event, 0, tagged(draft, food)).andExpect(status().isOk()).andExpect(jsonPath("$.tags.length()").value(1));
+        mvc.perform(put(tags + "/" + food).with(user(subject)).with(csrf()).contentType("application/json")
+                .content("{\"name\":\" Meals \"}")).andExpect(status().isOk());
+        mvc.perform(get(PATH + "/" + event).with(user(subject))).andExpect(jsonPath("$.tags[0].name").value("Meals"));
+        mvc.perform(delete(tags + "/" + food).with(user(subject)).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get(PATH + "/" + event).with(user(subject))).andExpect(jsonPath("$.tags").isEmpty());
+        assertThat(effectIds(event)).isEqualTo(effects);
+        position(account, "-31.5", "-31.5");
+        action(event, "void", 1).andExpect(status().isOk());
+        edit(event, 2, tagged(draft, travel)).andExpect(status().isConflict());
+        position(account, "-21.5", "-21.5");
+    }
+
+    @Test
+    void filtersAndPagesDistinctOwnedEventsWithStableTies() throws Exception {
+        long a = tag(subject, "Trip");
+        long b = tag(subject, "Meals");
+        long bank = openInr("Bank", "BANK", "100");
+        long cash = openInr("Cash", "CASH", "0");
+        String draft = tagged(movement("TRANSFER", bank, cash, "20"), a, b);
+        long first = id(postEntry(key, draft).andExpect(status().isCreated()));
+        long second = id(postEntry(UUID.randomUUID(), draft).andExpect(status().isCreated()));
+        postEntry(UUID.randomUUID(), tagged(body(expense, "12"), a)).andExpect(status().isCreated());
+        String query = PATH + "?tagId=" + a + "&tagId=" + b + "&accountId=" + bank + "&accountId=" + cash
+                + "&type=TRANSFER&type=INCOME&status=POSTED&from=2025-01-02&to=2025-01-02&size=1&search=mOV";
+        mvc.perform(get(query).with(user(subject))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2)).andExpect(jsonPath("$.items[0].id").value(second))
+                .andExpect(jsonPath("$.items[0].tags.length()").value(2));
+        mvc.perform(get(query + "&page=1").with(user(subject))).andExpect(jsonPath("$.items[0].id").value(first));
+        for (long leg : List.of(bank, cash)) {
+            mvc.perform(get(PATH + "?accountId=" + leg + "&type=TRANSFER&sort=amount&direction=asc").with(user(subject)))
+                    .andExpect(jsonPath("$.items[0].id").value(first)).andExpect(jsonPath("$.totalElements").value(2));
+        }
+        mvc.perform(get(PATH + "?search=NtHet&categoryId=" + expense + "&sort=createdAt").with(user(subject)))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(query).with(user(other))).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(PATH + "?tagId=" + a + "&categoryId=" + income).with(user(subject)))
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(PATH).with(user(subject)).param("search", "  ")).andExpect(jsonPath("$.totalElements").value(6));
+        mvc.perform(get(PATH)).andExpect(status().isUnauthorized());
+        for (String invalid : List.of("sort=id", "direction=up", "type=unknown", "status=NO", "accountId=0",
+                "tagId=-1", "categoryId=x", "from=2025-02-29", "to=2024-01-01&from=2025-01-01", "size=101")) {
+            mvc.perform(get(PATH + "?" + invalid).with(user(subject))).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void expectedDateGivesWayToActualDateOnPosting() throws Exception {
+        var draft = outstanding(body(expense, "5"), "UPCOMING").replace("{", "{\"expectedDate\":\"2025-02-10\",");
+        long event = id(postEntry(key, draft).andExpect(status().isCreated()));
+        var february = PATH + "?from=2025-02-01&to=2025-02-28";
+        mvc.perform(get(february).with(user(subject))).andExpect(jsonPath("$.items[0].id").value(event));
+        action(event, "post", 0).andExpect(status().isOk());
+        mvc.perform(get(february).with(user(subject))).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(PATH + "?from=2025-01-03&to=2025-01-03").with(user(subject)))
+                .andExpect(jsonPath("$.items[0].id").value(event));
+    }
+
+    @Test
+    void historyUsesLiteralSearchAndStableNumericAndCreationOrdering() throws Exception {
+        String draft = body(expense, "9").replace("Sample", "Test 50%_");
+        long original = id(postEntry(key, draft).andExpect(status().isCreated()));
+        long copy = id(postEntry(UUID.randomUUID(), draft).andExpect(status().isCreated()));
+        assertThat(copy).isNotEqualTo(original);
+        long largest = id(postEntry(UUID.randomUUID(), body(expense, "12")).andExpect(status().isCreated()));
+        position(account, "-51.5", "-51.5");
+        mvc.perform(get(PATH).with(user(subject)).param("search", " 50%_ "))
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get(PATH).with(user(subject)).param("search", "%' OR 1=1 --"))
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(PATH + "?sort=amount&type=EXPENSE").with(user(subject)))
+                .andExpect(jsonPath("$.items[0].id").value(largest))
+                .andExpect(jsonPath("$.items[1].id").value(copy))
+                .andExpect(jsonPath("$.items[2].id").value(original));
+        mvc.perform(get(PATH + "?sort=createdAt&direction=asc&type=EXPENSE&size=2&page=1").with(user(subject)))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(largest));
+        mvc.perform(get(PATH + "?size=100&page=1").with(user(subject)))
+                .andExpect(jsonPath("$.items").isEmpty()).andExpect(jsonPath("$.totalElements").value(4));
     }
 }

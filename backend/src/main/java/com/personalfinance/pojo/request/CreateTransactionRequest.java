@@ -9,6 +9,8 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
+import java.util.List;
+
 public record CreateTransactionRequest(
         @NotNull @Pattern(regexp = "INCOME|EXPENSE|TRANSFER|CREDIT_CARD_REPAYMENT") String type,
         @NotBlank @Size(max = 120) @Pattern(regexp = "[^\\p{Cc}]+") String title,
@@ -21,7 +23,8 @@ public record CreateTransactionRequest(
         @Pattern(regexp = "[0-9]{4}-[0-9]{2}-[0-9]{2}") String expectedDate,
         @Pattern(regexp = "UPCOMING|PENDING|POSTED") String status,
         @Min(0) Long version,
-        @Size(max = 1000) @Pattern(regexp = "[^\\p{Cc}&&[^\\r\\n\\t]]*") String notes) {
+        @Size(max = 1000) @Pattern(regexp = "[^\\p{Cc}&&[^\\r\\n\\t]]*") String notes,
+        List<@NotNull @Positive Long> tagIds) {
 
     @JsonAnySetter
     public void rejectUnknown(String field, Object value) {

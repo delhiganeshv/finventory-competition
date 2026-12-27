@@ -206,7 +206,7 @@ Dependencies: DECISION.FINANCIAL_MODEL, DECISION.CURRENCY, DECISION.PRIVACY
 <!-- SECTION: DECISION.M03 -->
 # M03 — Transfers, credit card repayments and transaction lifecycle
 
-Keywords: M03, M03-D01, M03-D02, M03-D03, M03-D04, M03-D05, M03-D06, M03-D07, M03-D08, editing, lifecycle, transfer, repayment, overpayment
+Keywords: M03, M03-D01, M03-D02, M03-D03, M03-D04, M03-D05, M03-D06, M03-D07, M03-D08, M03-D09, M03-D10, M03-D11, M03-D12, editing, lifecycle, transfer, repayment, overpayment
 Dependencies: DECISION.M02, CORE.FINANCE
 
 The owner approved both decisions in the M03-T01 handoff. Issue #33 tracks implementation. See FEATURE.TRANSACTIONS.LOGIC for posting and history.
@@ -227,6 +227,12 @@ The owner specified M03-D07 and M03-D08 in M03-T04 (issue #39).
 - M03-D07 allows a single POSTED to VOIDED transition for ordinary transactions and refunds. Preserve identity, dates and signed effects. Exclude all sides from actual and projected balances at commit. An expense with posted refunds must have those refunds voided first. Opening corrections use the account workflow.
 - M03-D08 posts each partial or full refund as a separate linked expense reversal on its own date, inheriting account, currency and category. Serialize the cap check and write on the expense row. Only title and notes remain editable while posted refunds exist. Correct a refund by voiding and re-entering it. A void releases capacity and retains the link.
 
+The owner specified M03-D09 through M03-D12 in M03-T05 and M03-T06 (issue #41).
+
+- M03-D09 opens a new creation draft for income, expense, transfer or card repayment. Copy editable content, accounts, category and tags. Use today in the owner's timezone, the ordinary initial status and a fresh submission key. The source, dates, lifecycle, effects and refund links stay independent.
+- M03-D10 uses reusable, case-insensitively unique owner tags. Apply transaction associations atomically on eligible saves. Global rename and deletion take effect immediately across the owner's history. Deletion removes only the tag and links.
+- M03-D11 defers transaction suggestions, historical prediction and AI recommendations until after the competition.
+- M03-D12 consolidates activity by event before pagination. Search title and notes. Intersect filter groups and accept any selected option within each. Use actual dates first, then expected dates. Posted reporting uses actual dates exclusively.
 <!-- END_SECTION: DECISION.M03 -->
 
 <!-- SECTION: DECISION.KNOWLEDGE_BASE -->
