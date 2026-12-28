@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { apiRequest, ApiError } from '../../api/client'
-import DataDownload from './DataDownload.vue'
+import DataDownload from '../settings/DataDownload.vue'
 
 interface Row {
   number: number
@@ -100,7 +100,7 @@ function submit() {
 
 <template>
   <section class="management mt-4" aria-labelledby="manage-title">
-    <h2 class="h4" id="manage-title">Data management</h2>
+    <h1 class="h4" id="manage-title">Data management</h1>
     <a v-if="restored" class="btn btn-primary my-2" href="/">Open restored dashboard</a>
     <p v-if="!restored" class="small text-body-secondary">
       Use synthetic data on the shared judge account. Keep sensitive identifiers out of titles and notes.
