@@ -74,4 +74,6 @@ M03-T06 uses the same owner and repeatable-read snapshot for the filtered count,
 M05-T01 extends the asset transfer pair to different currencies. Apply FEATURE.CURRENCY.LOGIC to both signed effects. BUY and SELL are posted only through trade execution. Preserve ledger versions, retry identity and void history. Validate holdings on reversal per FEATURE.INVESTMENTS.CALCULATIONS.
 
 M05-T02 adds posted BORROW, LEND, REPAY and COLLECT events through FEATURE.DEBTS.LOGIC. Each event has one signed effect and a frozen debt-to-account rate. The category on a mixed settlement classifies only its cash interest. The ordinary lifecycle permits confirmed versioned voids with debt dependency checks.
+
+M06-T01 generates ordinary pending or explicitly auto-posted events. Preserve ruleId and scheduledDate on later edits and state changes. The expected date is editable separately. Rule history includes cancellations and voids. Unpriced pending transfers require a valid conversion before posting. See FEATURE.AUTOMATION.RECURRENCE and DECISION.M06.
 <!-- END_SECTION: FEATURE.TRANSACTIONS.LOGIC -->

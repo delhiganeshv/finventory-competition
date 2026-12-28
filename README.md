@@ -11,7 +11,8 @@ Finventory is a personal finance web app for tracking accounts and organizing in
 5. **Manage currencies.** Open Investments > Exchange rates to enter a dated pair. Transfer between two accounts and inspect the amount received.
 6. **Track investments.** Add an asset, record a buy or sale against cash, then update its manual price to review cost, gains and allocation.
 7. **Track debts.** In Debts, choose borrowed or lent, post principal to a cash account, then record a payment or collection. Choose a category when adding interest. Review net worth on Dashboard and Reports.
-7. **Try a second profile.** Switch demo users to see separate accounts, categories and settings.
+8. **Schedule payments.** In Transactions, open Upcoming & recurring to repeat income, expenses or transfers. Review pending entries before posting or enable automatic posting. Use the header bell to set due-date and budget reminders.
+9. **Try a second profile.** Switch demo users to see separate accounts, categories and settings.
 
 ## Technology stack
 
@@ -178,4 +179,4 @@ From the root, use `python scripts/context.py list` to find section IDs and `pyt
 
 ## Roadmap
 
-M01 is complete. [M02](knowledge/PROGRESS.md#m02-implementation-sequence) is in progress. See the [implementation roadmap](knowledge/PROGRESS.md#approved-seven-day-implementation-roadmap) for later milestones and the [demo checks](knowledge/PROGRESS.md#competition-demo-verification) for competition review.
+M01 through M05 are complete. M06 starts with [recurring payments and reminders](knowledge/features/automation.md). See the [implementation roadmap](knowledge/PROGRESS.md#approved-seven-day-implementation-roadmap) and [demo checks](knowledge/PROGRESS.md#competition-demo-verification).
