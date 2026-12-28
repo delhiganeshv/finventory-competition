@@ -17,7 +17,9 @@ FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
 COPY --from=builder /backend/target/personal-finance-*.jar app.jar
 USER 10001:10001
+# Leave native headroom for class metadata, threads, TLS and the JVM under 512 MB.
+ENV JAVA_TOOL_OPTIONS="-Xms64m -Xmx224m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:MaxDirectMemorySize=32m -XX:ReservedCodeCacheSize=48m"
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
-  CMD curl -fsS http://127.0.0.1:8080/api/v1/auth/method || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=240s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:${PORT:-8080}/api/v1/auth/method || exit 1
 ENTRYPOINT ["java", "-jar", "app.jar", "--spring.profiles.active=prod"]

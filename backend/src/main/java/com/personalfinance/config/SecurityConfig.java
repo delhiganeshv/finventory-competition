@@ -27,6 +27,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment,
                                             ObjectProvider<ClientRegistrationRepository> registrations,
+                                            ObjectProvider<JudgeAuthenticationConfig> judges,
                                             @Value("${server.address:}") String address,
                                             IdentityLoginSuccessHandler successHandler,
                                             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors)
@@ -40,6 +41,11 @@ public class SecurityConfig {
         }
 
         boolean google = registrations.getIfAvailable() != null;
+        boolean judge = judges.getIfAvailable() != null;
+        if (judge && google) {
+            throw new IllegalStateException("Configure only one production login provider.");
+        }
+        String login = judge ? JudgeAuthenticationConfig.LOGIN : "/api/v1/auth/dev-login";
         http.authorizeHttpRequests(auth -> {
                     auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf", "/api/v1/auth/method").permitAll();
@@ -50,9 +56,11 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.HEAD, "/assets/**", "/licenses/**").permitAll();
                     }
                     if (dev) {
-                        auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/dev-login").permitAll()
-                                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs",
-                                        "/v3/api-docs.yaml", "/v3/api-docs/**").permitAll();
+                        auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs",
+                                "/v3/api-docs.yaml", "/v3/api-docs/**").permitAll();
+                    }
+                    if (dev || judge) {
+                        auth.requestMatchers(HttpMethod.POST, login).permitAll();
                     } else if (google) {
                         auth.requestMatchers(HttpMethod.GET, "/oauth2/authorization/google",
                                 "/login/oauth2/code/google").permitAll();
@@ -71,9 +79,9 @@ public class SecurityConfig {
                         .deleteCookies("JSESSIONID")
                         .logoutSuccessHandler((request, response, authentication) -> response.setStatus(204)));
 
-        if (dev) {
-            http.formLogin(form -> form.loginPage("/api/v1/auth/dev-login")
-                    .loginProcessingUrl("/api/v1/auth/dev-login")
+        if (dev || judge) {
+            http.formLogin(form -> form.loginPage(login)
+                    .loginProcessingUrl(login)
                     .successHandler(successHandler)
                     .failureHandler((request, response, failure) ->
                             errors.resolveException(request, response, null, failure)));

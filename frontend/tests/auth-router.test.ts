@@ -19,16 +19,20 @@ beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventLi
 afterEach(() => vi.unstubAllGlobals())
 
 describe('session and navigation', () => {
-  it.each(['local', 'google', 'unavailable'])('shows the demo form only for local sign-in (%s)', async method => {
+  it.each([
+    ['local', 'Development sign-in'],
+    ['judge', 'Judge sign-in'],
+    ['google', 'Sign-in is temporarily unavailable.'],
+    ['unavailable', 'Sign-in is temporarily unavailable.'],
+  ])('shows only the active sign-in form (%s)', async (method, message) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ method })))
     const root = document.createElement('div')
     const app = createApp(LoginView).use(createPinia())
     app.mount(root)
     try {
-      await vi.waitFor(() => expect(root.textContent).toContain(
-        method === 'local' ? 'Development sign-in' : 'Sign-in is temporarily unavailable.',
-      ))
-      expect(root.querySelector('form') !== null).toBe(method === 'local')
+      await vi.waitFor(() => expect(root.textContent).toContain(message))
+      expect(root.querySelector('form') !== null).toBe(method === 'local' || method === 'judge')
+      expect(root.querySelector('select') !== null).toBe(method === 'local')
       expect(root.querySelector('a[href*="google"]')).toBeNull()
     } finally {
       app.unmount()

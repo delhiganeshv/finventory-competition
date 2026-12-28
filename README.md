@@ -2,7 +2,7 @@
 
 Finventory is a personal finance web app for tracking accounts and organizing income and expenses. Try the [local demo](#local-development-setup) with two independent profiles.
 
-See the [OCI and Neon deployment guide](DEPLOYMENT.md) for the Java 21 production image, HTTPS, health checks and rollback. Production sign-in is temporarily unavailable.
+See the [Render, OCI and Neon deployment guide](DEPLOYMENT.md) for the Java 21 production image, HTTPS, health checks and rollback. The competition deployment uses a private judge password. Google sign-in remains deferred.
 
 ## Feature highlights
 

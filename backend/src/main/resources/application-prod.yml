@@ -2,8 +2,14 @@ spring:
   datasource:
     url: jdbc:postgresql://${NEON_HOST}:5432/${NEON_DATABASE}?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory
     hikari:
-      maximum-pool-size: 5
+      maximum-pool-size: 3
       minimum-idle: 0
 
 server:
+  address: 0.0.0.0
+  port: ${PORT:8080}
+  tomcat:
+    threads:
+      max: 12
+      min-spare: 2
   forward-headers-strategy: framework

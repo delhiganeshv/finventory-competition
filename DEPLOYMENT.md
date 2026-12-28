@@ -1,6 +1,73 @@
-# Finventory on OCI Ampere
+# Finventory competition deployment
 
-This release serves the Vue shell over HTTPS. **Production sign-in is temporarily unavailable.** The two demos require the local `dev` profile. A public authenticated demonstration still needs Google activation and owner verification.
+## Render Web Service · Free · Oregon
+
+The owner encountered OCI Ampere host capacity restrictions. Use **one** Render service with the existing Neon PostgreSQL 17 database. OCI remains an alternative. Stop the previous application before switching hosts to avoid overlapping schedulers. Keep the last working commit and a Neon recovery point before deploying. Flyway validates migration checksums and applies pending migrations through V13 before Hibernate validation. Never baseline, clean or reset the existing database to resolve a startup error.
+
+### Prepare private judge access
+
+One competition account owns a synthetic workspace. All recipients share that workspace. Use synthetic examples only. Supply the judge with the HTTPS URL and password using a private competition channel. Replacing the hash and redeploying invalidates sessions and retains the same judge's data. Remove the variable and restart after judging to disable the form. The two local demos and API documentation require the loopback dev profile. Leave both Google variables unset.
+
+Generate a unique password in a password manager (32 random alphanumeric characters). On a trusted workstation, run this interactive command and enter it twice. Copy only the bcrypt value following `judge:` into Render. Keep the raw password private. Paste the hash directly in the dashboard to preserve the literal dollar signs. The example command produces a cost-10 hash. Costs 10 through 12 are accepted.
+
+```bash
+docker run --rm -it httpd:2.4-alpine htpasswd -nB -C 10 judge
+```
+
+### Configure and deploy
+
+1. In Render Dashboard choose **New → Blueprint**, connect the competition GitHub repository, select the reviewed release branch (main after approval), and use the root [render.yaml](render.yaml). Review the single web service and enter the five private values below. The Blueprint has no database resource. If using **New → Web Service** instead, select the same repository and branch with the following settings.
+2. Set **Name** to `finventory` (or a unique available name), **Region** to Oregon, **Instance Type** to Free, **Runtime** to Docker, **Root Directory** blank, **Dockerfile Path** to `./Dockerfile`, **Docker Build Context** to `.`, **Health Check Path** to `/api/v1/auth/method` and **Auto-Deploy** to Off. Leave Docker Command and pre-deploy command blank. Attach no disk. Render handles TLS, forwards the public scheme and manages the service lifecycle. Use the assigned onrender.com address.
+3. Set each variable individually using the existing Neon connection details. For Blueprint updates, edit existing service secrets directly. Enter values without shell quotes or interpolation. The hash must remain a literal string including its dollar signs. See the [placeholder template](.env.prod.example).
+
+| Environment variable | Required value |
+| --- | --- |
+| `NEON_HOST` | Existing **direct** Neon host, e.g. the hostname without `-pooler`, protocol, path, port or query |
+| `NEON_DATABASE` | Existing PostgreSQL 17 database name |
+| `SPRING_DATASOURCE_USERNAME` | Role owning the target schema and authorized to migrate it |
+| `SPRING_DATASOURCE_PASSWORD` | Raw password of that role |
+| `FINVENTORY_JUDGE_PASSWORD_HASH` | Full 60-character bcrypt value including the leading dollar sign. Supply for judging only |
+
+Render supplies `PORT` (normally 10000). Spring listens on `0.0.0.0` at that port and falls back to 8080 on OCI. The image selects prod. Leave `SPRING_PROFILES_ACTIVE`, `SPRING_DATASOURCE_URL`, developer passwords, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` unset. Use the original Neon host for certificate verification. The application enforces `sslmode=verify-full` and shares the direct connection between Flyway and a Hikari pool of up to three with zero minimum idle connections.
+
+4. Select **Apply** or **Create Web Service**. For updates use **Manual Deploy → Deploy a specific commit**. Verify Java 21, the prod profile, Flyway V13 and startup in **Logs**. Verify **Live** and RAM under **Metrics**. The health URL checks HTTP liveness. Verify authenticated database access separately. On Free, an idle service can sleep after 15 minutes. Open it before judging and allow time for a cold start. Recurring tasks pause during sleep. Sessions are in memory and a restart requires sign-in. PostgreSQL holds durable records. No local files are required across restarts.
+5. Verify using the actual host. Expect judge mode, a Vue shell, 401 for an anonymous API request and a Secure, HttpOnly, SameSite=Lax cookie.
+
+```bash
+read -rp 'Render hostname without https://: ' DOMAIN
+curl -fsS --retry 12 --retry-all-errors --retry-delay 10 "https://$DOMAIN/api/v1/auth/method"
+curl -fsS "https://$DOMAIN/accounts/42" | grep -F 'id="app"'
+test "$(curl -sS -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/v1/users/me")" = 401
+curl -fsS -D - -o /dev/null "https://$DOMAIN/api/v1/auth/csrf" | grep -i '^set-cookie:' | cut -d';' -f2-
+```
+
+Open /sign-in in a private window. Check rejection of an incorrect password, then use the private password, complete onboarding and refresh /reports. Verify a synthetic entry survives logout and sign-in. Confirm logout returns protected pages to sign-in. Confirm V13 in Neon with the SQL below. Keep credentials, tokens and unredacted logs out of screenshots.
+
+```sql
+SELECT version, success FROM flyway_schema_history ORDER BY installed_rank;
+```
+
+For rollback, choose the last healthy, schema-compatible deploy in **Events → Rollback** and verify its environment and authentication settings. The database retains migrated data. For incompatible schema changes stop writes, validate a recovery branch, reconcile writes and verify before switching. Avoid concurrent application services pointing at the same Neon database.
+
+### Local resource verification
+
+Docker Desktop enforced 512 MiB, zero extra swap and 0.1 CPU on Linux AMD64. With a 224 MiB heap ceiling, Serial GC, one active processor, 12 Tomcat workers and three database connections, the measured cgroup peak was about 363 MiB after startup, repeated HTTPS login checks, 100 reads across five workers and a synthetic cash reconciliation. The run had zero OOM kills. Startup took about three minutes, so Docker allows four minutes for startup. The Render health check uses the same liveness URL. These measurements cover the local rehearsal. Check actual service metrics and allow for Neon wake-up on Render.
+
+### Optional local image check
+
+The root Dockerfile uses the native build platform for Node and Java and a multi-architecture runtime. Render targets Linux AMD64. To reproduce the resource cap locally with a private env file, use the following commands. Running the application applies migrations and runs scheduled work. Use a disposable database during rehearsal.
+
+```bash
+docker build --platform linux/amd64 -t finventory:render .
+docker run -d --name finventory-test --memory=512m --memory-swap=512m --cpus=0.1 \
+  -e PORT=10000 --env-file .env.prod -p 127.0.0.1:10000:10000 finventory:render
+docker logs --tail 60 finventory-test
+docker stats --no-stream finventory-test
+docker exec finventory-test cat /sys/fs/cgroup/memory.peak
+docker inspect --format '{{.State.Health.Status}} {{.State.OOMKilled}}' finventory-test
+```
+
+## OCI Ampere alternative
 
 ## Prepare the host and database
 
@@ -24,7 +91,7 @@ Run the template copy only on first install. Replace all placeholders with raw s
 | `SPRING_DATASOURCE_USERNAME` | Dedicated role owning the database schema with migration privileges |
 | `SPRING_DATASOURCE_PASSWORD` | Password for that role |
 
-The image selects `prod`, listens on 8080 and constructs the JDBC URL with port 5432, `sslmode=verify-full` and the JVM trust store. Use only the four entries above. Keep development settings and local JDBC URL overrides out of the file. Omit `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. These optional values supply the OAuth client ID and secret for the existing Google backend. A single value fails startup. The UI hides Google even when configured. The future callback is `https://YOUR_DOMAIN/login/oauth2/code/google`.
+The image selects `prod`, listens on 8080 and constructs the JDBC URL with port 5432, `sslmode=verify-full` and the JVM trust store. For competition access, add FINVENTORY_JUDGE_PASSWORD_HASH as described above. Omit the complete hash line for a locked shell. Keep development settings and local JDBC URL overrides out of the file. Omit `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. These optional values supply the OAuth client ID and secret for the existing Google backend. A single value fails startup. The UI hides Google even when configured. The future callback is `https://YOUR_DOMAIN/login/oauth2/code/google`.
 
 ## Build and start
 
@@ -44,7 +111,7 @@ docker logs --tail 60 finventory
 curl -fsS --retry 36 --retry-delay 5 --retry-connrefused http://127.0.0.1:8080/api/v1/auth/method
 ```
 
-Expect `{"method":"unavailable"}`. Confirm Flyway reaches V13 and Java starts. The Docker health check polls this same public API for liveness. Restart policy covers process exits and host reboots. Investigate an unhealthy running process using the logs.
+Expect `{"method":"judge"}` with judge access enabled or `{"method":"unavailable"}` with all providers omitted. Confirm Flyway reaches V13 and Java starts. The Docker health check polls this same public API for liveness. Restart policy covers process exits and host reboots. Investigate an unhealthy running process using the logs.
 
 ## HTTPS and verification
 
@@ -65,7 +132,7 @@ docker logs --tail 100 finventory
 sudo journalctl -u caddy -n 30 --no-pager
 ```
 
-Expect a Secure, HttpOnly, SameSite=Lax cookie and a healthy container after startup. Open and refresh /reports in a browser. Verify the sign-in message and bundled assets. Keep logs private. In Neon's SQL editor verify the migration history with `SELECT version, success FROM flyway_schema_history ORDER BY installed_rank;`.
+Expect a Secure, HttpOnly, SameSite=Lax cookie and a healthy container after startup. Open and refresh /reports in a browser. Verify the configured sign-in mode and bundled assets. Keep logs private. In Neon's SQL editor verify the migration history with `SELECT version, success FROM flyway_schema_history ORDER BY installed_rank;`.
 
 ## Upgrade and rollback
 

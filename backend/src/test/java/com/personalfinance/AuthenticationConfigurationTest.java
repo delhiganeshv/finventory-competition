@@ -2,6 +2,7 @@ package com.personalfinance;
 
 import com.personalfinance.config.GoogleAuthenticationConfig;
 import com.personalfinance.config.LocalAuthenticationConfig;
+import com.personalfinance.config.JudgeAuthenticationConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -13,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class AuthenticationConfigurationTest {
     private final ApplicationContextRunner context = new ApplicationContextRunner()
-            .withUserConfiguration(GoogleAuthenticationConfig.class, LocalAuthenticationConfig.class);
+            .withUserConfiguration(GoogleAuthenticationConfig.class, LocalAuthenticationConfig.class, JudgeAuthenticationConfig.class);
 
     @Test
     void productionStartsWithoutAnyLoginProviderWhenCredentialsAreAbsent() {
@@ -23,6 +24,13 @@ class AuthenticationConfigurationTest {
                     assertThat(result).doesNotHaveBean(ClientRegistrationRepository.class);
                     assertThat(result).doesNotHaveBean(InMemoryUserDetailsManager.class);
                 });
+    }
+
+    @Test
+    void productionRejectsPlaintextJudgeCredentials() {
+        context.withPropertyValues("spring.profiles.active=prod", "GOOGLE_CLIENT_ID=", "GOOGLE_CLIENT_SECRET=",
+                        "FINVENTORY_JUDGE_PASSWORD_HASH=" + UUID.randomUUID())
+                .run(result -> assertThat(result).hasFailed());
     }
 
     @Test

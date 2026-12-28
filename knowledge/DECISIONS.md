@@ -41,17 +41,17 @@ Keywords: decision, Google identity, deployment, sessions, hosting, monolith
 
 **Status:** Accepted by the owner in Stage 3. M01-T03 implements the backend identity, session and profile-gated development authentication; actual Google Sign-In and hosting verification remain planned.
 
-- Google-only authentication using Spring Security OAuth2/OIDC.
+- Google OAuth2/OIDC remains the long-term production identity decision. Verification is deferred for the competition.
 - Request only basic identity scopes.
 - Identify users using the Google subject identifier.
 - Use secure server-side web sessions and CSRF protection.
 - Enforce authenticated owner-level data isolation.
 - Local development may use an explicitly isolated development-only test identity.
 - Production must disable development authentication and fail closed when required credentials are missing.
-- M07-T01 allows the production web shell to start without Google credentials. The server denies protected access and exposes no login provider in that case. Partial credentials fail startup. The owner temporarily hid Google in Vue and accelerated packaging ahead of the remaining M06-T02 scope.
+- M07-T01 amendment (issue #56). The owner requested secure judge access during Google deferral. Under prod alone, a valid private bcrypt hash enables a single competition identity in its own owner namespace. With all providers absent the shell is public and protected access fails closed. Invalid hashes, mixed providers or partial Google credentials reject startup. The Google backend is retained and the Google option stays hidden.
 - Use local PostgreSQL through Docker Compose during development.
-- Primary production hosting: Oracle Cloud Always Free with Neon PostgreSQL.
-- Fallback hosting: Render with Neon.
+- The owner reported OCI Ampere host capacity prevented provisioning. Activate the approved Render fallback for the competition. Use one Docker web service on Free in Oregon and the existing Neon PostgreSQL 17 direct endpoint. Retain OCI instructions and portable ARM64 builds.
+- Render supplies the HTTP port, HTTPS termination and forwarded headers. The ephemeral instance uses in-memory sessions and PostgreSQL persistence. The owner retains cloud configuration and deployment. See DEPLOYMENT.md.
 - Package the Vue production build and Spring Boot application into one Docker application container.
 - Maintain ARM64 compatibility and hosting-independent configuration.
 - Postpone cloud account creation and provisioning until the MVP is ready.

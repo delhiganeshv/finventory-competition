@@ -1,5 +1,6 @@
 package com.personalfinance.controller;
 
+import com.personalfinance.config.JudgeAuthenticationConfig;
 import com.personalfinance.pojo.response.CsrfResponse;
 import com.personalfinance.pojo.response.AuthenticationMethodResponse;
 import org.springframework.beans.factory.ObjectProvider;
@@ -14,9 +15,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private final String method;
 
-    public AuthController(Environment environment, ObjectProvider<ClientRegistrationRepository> registrations) {
+    public AuthController(Environment environment, ObjectProvider<ClientRegistrationRepository> registrations,
+                          ObjectProvider<JudgeAuthenticationConfig> judges) {
         if (environment.acceptsProfiles(Profiles.of("dev & !prod"))) {
             method = "local";
+        } else if (judges.getIfAvailable() != null) {
+            method = "judge";
         } else {
             method = registrations.getIfAvailable() == null ? "unavailable" : "google";
         }
