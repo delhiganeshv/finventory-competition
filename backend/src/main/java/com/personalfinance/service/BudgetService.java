@@ -41,7 +41,10 @@ public class BudgetService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public BudgetResponse.BudgetPage month(String value, Pageable page) {
-        long userId = owner.id();
+        return month(owner.id(), value, page);
+    }
+
+    BudgetResponse.BudgetPage month(long userId, String value, Pageable page) {
         var month = YearMonth.parse(value);
         var limits = budgets.monthly(userId, month.atDay(1), page);
         var spending = new HashMap<String, Map<Long, DashboardService.Totals>>();

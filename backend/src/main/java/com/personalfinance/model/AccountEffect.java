@@ -1,5 +1,6 @@
 package com.personalfinance.model;
 
+import com.personalfinance.enums.TransactionKind;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -60,6 +61,10 @@ public class AccountEffect {
             }
             return;
         }
+        // Keep the destination addressable for editing without projecting an invented FX credit.
+        if (transaction.getKind() == TransactionKind.TRANSFER && transaction.getStatus().outstanding()
+                && transaction.getRuleId() != null && !currency.equals(transaction.getCurrency())
+                && signedAmount.signum() == 0) return;
         BigDecimal expected = switch (transaction.getKind()) {
             case OPENING_BALANCE, TRANSFER, CREDIT_CARD_REPAYMENT -> signedAmount.abs();
             case INCOME, REFUND, SELL, BORROW, COLLECT -> signedAmount;

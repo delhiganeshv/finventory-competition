@@ -122,6 +122,22 @@ public class TransactionEvent {
     private LocalDate transactionDate;
     private LocalDate expectedDate;
 
+    @Column(updatable = false)
+    private Long ruleId;
+    @Column(updatable = false)
+    private LocalDate scheduledDate;
+    private String postingIssue;
+
+    public void schedule(long rule, LocalDate scheduled, String issue) {
+        ruleId = rule;
+        scheduledDate = scheduled;
+        postingIssue = issue;
+    }
+
+    public Long getRuleId() { return ruleId; }
+    public LocalDate getScheduledDate() { return scheduledDate; }
+    public String getPostingIssue() { return postingIssue; }
+
     private String title;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -212,6 +228,7 @@ public class TransactionEvent {
         this.category = category;
         this.title = title;
         this.notes = notes;
+        postingIssue = null;
         // Advance the version even when only the accounts changed.
         this.updatedAt = Instant.now();
     }
@@ -219,6 +236,7 @@ public class TransactionEvent {
     public void transition(TransactionStatus next, LocalDate actualDate) {
         if (kind == TransactionKind.OPENING_BALANCE || !status.allows(next)) throw new IllegalStateException("Invalid transition");
         status = next;
+        postingIssue = null;
         if (next != TransactionStatus.VOIDED) transactionDate = actualDate;
     }
 

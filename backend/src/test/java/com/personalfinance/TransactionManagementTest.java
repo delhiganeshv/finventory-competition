@@ -34,7 +34,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(useMainMethod = SpringBootTest.UseMainMethod.ALWAYS)
+@SpringBootTest(useMainMethod = SpringBootTest.UseMainMethod.ALWAYS, properties = "automation.delay=3600000")
 @AutoConfigureMockMvc
 @Testcontainers
 class TransactionManagementTest {
@@ -55,6 +55,8 @@ class TransactionManagementTest {
     @Autowired UserIdentityService identities;
 
     @Autowired TransactionTemplate transactions;
+    @Autowired com.personalfinance.service.RecurringService rules;
+    @Autowired com.personalfinance.service.AutomationJob automation;
     @Autowired JsonMapper json;
 
     private static final String PATH = "/api/v1/transactions";
@@ -439,6 +441,219 @@ class TransactionManagementTest {
         postEntry(key, movement("CREDIT_CARD_REPAYMENT", bank, card, "1500")).andExpect(status().isCreated());
         january().andExpect(jsonPath("$.assets").value("9000")).andExpect(jsonPath("$.liabilities").value("0"))
                 .andExpect(jsonPath("$.netWorth").value("9000")).andExpect(jsonPath("$.series").isEmpty());
+    }
+
+    private static final String RULES = "/api/v1/recurring";
+    private static final String INBOX = "/api/v1/notifications";
+
+    @Test
+    void ruleCreationRetriesAndFutureOccurrencesAreOwnerScoped() throws Exception {
+        var start = LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(5);
+        var bank = openInr("Salary", "BANK", "0");
+        var payload = rule(bank, income, "INCOME", "WEEKLY", start, start.plusWeeks(1), true);
+        var operation = UUID.randomUUID();
+        var id = id(createPlan(RULES, payload, operation).andExpect(status().isCreated()));
+        createPlan(RULES, payload, operation).andExpect(jsonPath("$.id").value(id));
+        createPlan(RULES, payload.replace("Rent", "Changed"), operation).andExpect(status().isConflict());
+        automation.run();
+        mvc.perform(get(RULES).with(user(subject))).andExpect(jsonPath("$.rules.length()").value(1))
+                .andExpect(jsonPath("$.rules[0].nextDate").value(start.toString()))
+                .andExpect(jsonPath("$.payments.length()").value(0));
+        mvc.perform(post(RULES + "/" + id + "/state").with(user(other)).with(csrf())
+                .contentType("application/json").content("""
+                        {"version":0,"state":"PAUSED"}
+                        """)).andExpect(status().isNotFound());
+        state(id, 0, "COMPLETED").andExpect(status().isOk());
+        state(id, 1, "ACTIVE").andExpect(status().isConflict());
+        position(bank, "0", "0");
+    }
+
+    private String rule(long bank, long category, String type, String frequency, LocalDate start,
+                        LocalDate end, boolean automatic) {
+        return """
+                {"transaction":{"type":"%s","title":"Rent","accountId":%d,"categoryId":%d,
+                  "amount":"10","expectedDate":"%s"},"frequency":"%s","automatic":%s,"endDate":"%s"}
+                """.formatted(type, bank, category, start, frequency, automatic, end);
+    }
+
+    private long schedule(String payload) throws Exception {
+        return id(createPlan(RULES, payload, UUID.randomUUID()).andExpect(status().isCreated()));
+    }
+
+    private ResultActions state(long id, int version, String state) throws Exception {
+        return mvc.perform(post(RULES + "/" + id + "/state").with(user(subject)).with(csrf())
+                .contentType("application/json").content("""
+                        {"version":%d,"state":"%s"}
+                        """.formatted(version, state)));
+    }
+
+    private long generated(long rule) {
+        return jdbc.queryForObject("select id from transaction_events where user_id=? and rule_id=?",
+                Long.class, owner, rule);
+    }
+
+    private ResultActions refreshInbox() throws Exception {
+        mvc.perform(post(INBOX + "/refresh").with(user(subject)).with(csrf())).andExpect(status().isNoContent());
+        return mvc.perform(get(INBOX).with(user(subject))).andExpect(status().isOk());
+    }
+
+    @Test
+    void anchoredBacklogResumesAtomicallyAndNeverChangesHistory() throws Exception {
+        var bank = openInr("Monthly", "BANK", "120");
+        var payload = rule(bank, expense, "EXPENSE", "MONTHLY", LocalDate.of(2025, 1, 31),
+                LocalDate.of(2025, 3, 31), false);
+        var id = schedule(payload.replace(",\"automatic\":false", ""));
+        state(id, 0, "PAUSED").andExpect(status().isOk());
+        automation.run();
+        position(bank, "120", "120");
+        state(id, 0, "ACTIVE").andExpect(status().isConflict());
+        state(id, 1, "ACTIVE").andExpect(status().isOk());
+        assertThat(rules.generateNext()).isTrue();
+        var first = generated(id);
+        var edited = payload.replace("Rent", "Updated").replace("{\"transaction\"", "{\"version\":3,\"transaction\"");
+        mvc.perform(put(RULES + "/" + id).with(user(subject)).with(csrf()).contentType("application/json")
+                .content(edited)).andExpect(status().isOk()).andExpect(jsonPath("$.nextDate").value("2025-02-28"));
+        automation.run();
+        automation.run();
+        position(bank, "120", "90");
+        mvc.perform(get(RULES + "/" + id + "/history").with(user(subject)))
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].date").value("2025-03-31"))
+                .andExpect(jsonPath("$[1].title").value("Updated"))
+                .andExpect(jsonPath("$[2].title").value("Rent"));
+        mvc.perform(get(RULES).with(user(subject))).andExpect(jsonPath("$.rules[0].state").value("COMPLETED"))
+                .andExpect(jsonPath("$.payments.length()").value(3));
+        mvc.perform(get(PATH + "/" + first).with(user(subject))).andExpect(jsonPath("$.overdue").value(false))
+                .andExpect(jsonPath("$.scheduledDate").value("2025-01-31"))
+                .andExpect(jsonPath("$.ruleId").value(id)).andExpect(jsonPath("$.status").value("PENDING"));
+        action(first, "cancel", 0).andExpect(status().isOk());
+        automation.run();
+        position(bank, "120", "100");
+        mvc.perform(get(RULES + "/" + id + "/history").with(user(other))).andExpect(status().isNotFound());
+        mvc.perform(get(RULES).with(user(other))).andExpect(jsonPath("$.payments.length()").value(0));
+        mvc.perform(post(RULES).with(user(other)).with(csrf()).header("Idempotency-Key", UUID.randomUUID()).contentType("application/json").content(payload))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void boundedDailyIncomeCatchUpAdvancesThePersistedCursorOnlyAtCommit() throws Exception {
+        long bank = openInr("Daily earnings", "BANK", "0");
+        var first = LocalDate.of(2025, 1, 1);
+        var id = schedule(rule(bank, income, "INCOME", "DAILY", first, first.plusDays(50), true));
+        automation.run();
+        position(bank, "500", "500");
+        mvc.perform(get(RULES).with(user(subject)))
+                .andExpect(jsonPath("$.rules[0].nextDate").value(first.plusDays(50).toString()))
+                .andExpect(jsonPath("$.rules[0].accountName").value("Daily earnings"));
+        automation.run();
+        automation.run();
+        position(bank, "510", "510");
+        assertThat(jdbc.queryForObject("select count(distinct scheduled_date) from transaction_events where rule_id=?",
+                Long.class, id)).isEqualTo(51);
+    }
+
+    @Test
+    void inaccessibleSelectionDefersOneRuleWithoutSkippingItsDateOrStarvingOtherRules() throws Exception {
+        long bank = openInr("Blocked", "BANK", "50");
+        long active = openInr("Available", "BANK", "0");
+        var first = LocalDate.of(2025, 1, 1);
+        var id = schedule(rule(bank, expense, "EXPENSE", "DAILY", first, first, true));
+        schedule(rule(active, income, "INCOME", "DAILY", first, first, true));
+        jdbc.update("update accounts set archived=true where id=?", bank);
+        automation.run();
+        assertThat(jdbc.queryForObject("select count(*) from transaction_events where rule_id=?", Long.class, id)).isZero();
+        mvc.perform(get(RULES).with(user(subject)))
+                .andExpect(jsonPath("$.rules[0].problem").isNotEmpty())
+                .andExpect(jsonPath("$.rules[0].nextDate").value(first.toString()));
+        position(active, "10", "10");
+        jdbc.update("update accounts set archived=false where id=?", bank);
+        state(id, 0, "PAUSED").andExpect(status().isOk());
+        state(id, 1, "ACTIVE").andExpect(status().isOk());
+        automation.run();
+        position(bank, "40", "40");
+    }
+
+    @Test
+    void automaticPostingSerializesAndLeavesShortfallForManualReview() throws Exception {
+        var bank = openInr("Daily", "BANK", "15");
+        var start = LocalDate.of(2025, 1, 1);
+        var id = schedule(rule(bank, expense, "EXPENSE", "DAILY", start, start.plusDays(1), true));
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(automation::run);
+            var b = pool.submit(automation::run);
+            a.get(20, TimeUnit.SECONDS);
+            b.get(20, TimeUnit.SECONDS);
+        }
+        position(bank, "5", "-5");
+        mvc.perform(get(RULES + "/" + id + "/history").with(user(subject)))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].status").value("PENDING"))
+                .andExpect(jsonPath("$[0].issue").isNotEmpty())
+                .andExpect(jsonPath("$[1].status").value("POSTED"));
+        var pending = jdbc.queryForObject("select id from transaction_events where rule_id=? and status='PENDING'", Long.class, id);
+        action(pending, "post", 0).andExpect(status().isOk());
+        action(pending, "post", 0).andExpect(status().isConflict());
+        automation.run();
+        position(bank, "-5", "-5");
+    }
+
+    @Test
+    void missingTransferQuoteDoesNotInventCredit() throws Exception {
+        var usd = dollars();
+        var bank = openInr("Receiver", "BANK", "0");
+        var id = schedule("""
+                {"transaction":{"type":"TRANSFER","title":"Move","accountId":%d,"destinationAccountId":%d,
+                 "amount":"10","expectedDate":"2025-01-03"},"frequency":"YEARLY","automatic":true,"endDate":"2025-01-03"}
+                """.formatted(usd, bank));
+        automation.run();
+        var event = generated(id);
+        position(usd, "100", "90");
+        position(bank, "0", "0");
+        action(event, "post", 0).andExpect(status().isConflict());
+        quote("82").andExpect(status().isOk());
+        action(event, "post", 0).andExpect(status().isOk());
+        position(bank, "820", "820");
+        position(usd, "90", "90");
+    }
+
+    @Test
+    void remindersAreOwnerScopedInformationalAndDeduplicated() throws Exception {
+        var bank = openInr("Funding", "BANK", "50");
+        var today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        var rule = schedule(rule(bank, income, "INCOME", "WEEKLY", today, today, false));
+        createPlan(GOALS, """
+                {"name":"Trip","amount":"10","targetDate":"%s"}
+                """.formatted(today.plusDays(1)), UUID.randomUUID()).andExpect(status().isCreated());
+        createPlan(DEBTS, debt(bank, "BORROWED", "50"), UUID.randomUUID()).andExpect(status().isCreated());
+        createPlan(BUDGETS, """
+                {"month":"%s","amount":"10"}
+                """.formatted(today.toString().substring(0, 7)), UUID.randomUUID()).andExpect(status().isCreated());
+        postEntry(UUID.randomUUID(), body(expense, "8").replace("2025-01-01", today.toString())
+                .replace("\"accountId\":" + account, "\"accountId\":" + bank)).andExpect(status().isCreated());
+        mvc.perform(put(INBOX + "/settings").with(user(subject)).with(csrf()).contentType("application/json")
+                .content("""
+                        {"leadDays":0,"budgetPercent":90}
+                        """)).andExpect(status().isNoContent());
+        refreshInbox().andExpect(jsonPath("$.unread").value(2))
+                .andExpect(jsonPath("$.settings.budgetPercent").value(90));
+        mvc.perform(put(INBOX + "/settings").with(user(subject)).with(csrf()).contentType("application/json")
+                .content("""
+                        {"leadDays":1,"budgetPercent":80}
+                        """)).andExpect(status().isNoContent());
+        refreshInbox().andExpect(jsonPath("$.unread").value(4));
+        automation.run();
+        refreshInbox().andExpect(jsonPath("$.items.length()").value(4));
+        position(bank, "92", "102");
+        var notice = jdbc.queryForObject("select id from notifications where user_id=? and kind='RULE' and entity_id=?",
+                Long.class, owner, rule);
+        mvc.perform(post(INBOX + "/" + notice + "/read").with(user(other)).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(delete(INBOX + "/" + notice).with(user(other)).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post(INBOX + "/" + notice + "/read").with(user(subject)).with(csrf())).andExpect(status().isNoContent());
+        refreshInbox().andExpect(jsonPath("$.unread").value(3));
+        mvc.perform(delete(INBOX + "/" + notice).with(user(subject)).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(post(INBOX + "/read-all").with(user(subject)).with(csrf())).andExpect(status().isNoContent());
+        refreshInbox().andExpect(jsonPath("$.unread").value(0)).andExpect(jsonPath("$.items.length()").value(3));
+        position(bank, "92", "102");
     }
 
     private long openInr(String name, String type, String opening) throws Exception {

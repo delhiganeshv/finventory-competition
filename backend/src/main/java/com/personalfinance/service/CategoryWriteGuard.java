@@ -23,7 +23,12 @@ public class CategoryWriteGuard {
     /** First category read after account locks in a posting transaction. Hold through commit. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Category lockActive(long id, CategoryType type) {
-        var category = categories.findLockedByUserIdAndId(owner.id(), id).orElseThrow(ResourceNotFoundException::new);
+        return lockActive(owner.id(), id, type);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Category lockActive(long userId, long id, CategoryType type) {
+        var category = categories.findLockedByUserIdAndId(userId, id).orElseThrow(ResourceNotFoundException::new);
         if (category.isArchived() || category.getType() != type) throw new BusinessConflictException();
         return category;
     }
