@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DataDownload from '../settings/DataDownload.vue'
 import { formatBusinessDate } from '../../utils/formatters'
 import UiEmptyState from '../../components/ui/UiEmptyState.vue'
 import PeriodView from '../dashboard/PeriodView.vue'
@@ -13,6 +14,8 @@ const monthLabel = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'nume
   <!-- @vue-generic {FinancialReport} -->
   <PeriodView v-slot="{ data, money }" resource="reports" title="Reports">
     <p class="text-body-secondary">{{ formatBusinessDate(data.from) }} – {{ formatBusinessDate(data.to) }} · {{ data.currency }}</p>
+    <DataDownload :path="`/data/reports.csv?period=CUSTOM&from=${data.from}&to=${data.to}&currency=${data.currency}`"
+      label="Export report CSV" />
     <div class="metrics">
       <section class="card p-3">
         <h2 class="h6">Income</h2>

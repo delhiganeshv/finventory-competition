@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DataDownload from '../settings/DataDownload.vue'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { ArrowDownLeft, ArrowUpRight, ArrowRightLeft, CreditCard, Landmark, Plus, ChevronRight } from '@lucide/vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
@@ -234,6 +235,7 @@ async function saved(entry: Entry) {
     </div>
     <SchedulePanel v-if="scheduled" :revision="scheduleRevision" @show="show" />
     <div v-show="!scheduled">
+    <DataDownload :path="`/data/transactions.csv?${query}`" label="Export filtered history" />
     <TransactionFilters :revision="tagRevision" @change="filter" />
     <UiToast v-if="message" class="mb-3 mw-100" :message="message" @dismiss="message = ''" />
     <UiLoadingState v-if="loading" message="Loading transactions…" />
