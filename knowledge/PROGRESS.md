@@ -70,6 +70,8 @@ M07-T01 (issue #56) advances production Docker packaging from #55. The Java 21 i
 M07-T01 amendment (#56, PR #57). OCI Ampere provisioning failed because of host capacity according to the owner. Activated the approved Render Web Service fallback on Free in Singapore, retaining Neon PostgreSQL 17, Flyway and single-image delivery. The owner confirmed a Singapore Neon project exists. Hosted connectivity still requires verification. Google is deferred. Private competition sign-in uses one isolated synthetic judge owner. Local verification passed 113 Java tests, 67 frontend tests and both image builds. At 512 MiB and 0.1 CPU, the AMD64 image reached healthy status, served judge HTTPS requests and reconciled an exact synthetic balance. Measured peak was about 363 MiB. The operator still needs to set Render secrets, verify the direct Neon connection and perform the public HTTPS and judge checks. Owner review and merge remain pending.
 
 Remaining M06-T02 (#55) CSV import and export, report export and versioned JSON backup and restore are deferred and incomplete. Restore conflicts and the judging timeline remain open.
+A public read-only Try Finventory view now presents fictional data in the browser. It is enabled by the VITE_PUBLIC_DEMO Docker build argument and can be disabled by setting it to false and rebuilding. Private judge sign-in remains available.
+
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->

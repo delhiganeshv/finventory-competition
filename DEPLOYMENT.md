@@ -1,5 +1,7 @@
 # Finventory competition deployment
 
+The public Try Finventory button opens a read-only browser-only sample workspace at /sign-in#try. It uses fictional data and makes no database requests. To disable it, set the Docker build argument VITE_PUBLIC_DEMO to false and rebuild. Render can pass this as an environment variable during Docker builds. The private judge sign-in remains available.
+
 ## Render Web Service · Free · Singapore
 
 The owner encountered OCI Ampere host capacity restrictions. Use **one** Render service with the existing Neon PostgreSQL 17 database. OCI remains an alternative. Stop the previous application before switching hosts to avoid overlapping schedulers. Keep the last working commit and a Neon recovery point before deploying. Flyway validates migration checksums and applies pending migrations through V13 before Hibernate validation. Never baseline, clean or reset the existing database to resolve a startup error.

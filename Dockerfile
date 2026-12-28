@@ -3,6 +3,7 @@ WORKDIR /web
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
+ARG VITE_PUBLIC_DEMO=true
 RUN npm run build
 
 FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS builder
