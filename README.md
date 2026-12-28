@@ -158,7 +158,7 @@ If downloads fail, check connectivity, proxy and mirror settings in `~/.m2/setti
 
 ## Move financial data
 
-1. Open **Settings → Data management**. Use the CSV template for posted income and expenses. Review validation errors and select any duplicates you intend to include.
+1. Open **Data management** in the sidebar or under **More** on mobile. Use the CSV template for posted income and expenses. Review validation errors and select any duplicates you intend to include.
 2. Export transactions from **Transactions** or choose a date range and currency in **Reports**.
 3. Download a private JSON backup. To restore, sign in to an empty workspace, preview a trusted file and confirm the counts and settings. Existing financial data blocks restoration.
 

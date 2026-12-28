@@ -1,9 +1,22 @@
 import { createApp } from 'vue'
+import { createPinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { createAppRouter } from '../src/router'
+import { destinations, mobileGroups } from '../src/router/navigation'
 import { afterEach, expect, it, vi } from 'vitest'
-import DataManagement from '../src/features/settings/DataManagement.vue'
+import DataManagement from '../src/features/data-management/DataManagementView.vue'
 import { apiRequest } from '../src/api/client'
 
 afterEach(() => vi.unstubAllGlobals())
+
+it('provides a dedicated data management route in desktop and mobile navigation', () => {
+  const destination = destinations.find(item => item.name === 'data-management')
+  expect(destination?.enabled).toBe(true)
+  expect(mobileGroups.find(group => group.label === 'More')?.items).toContain(destination)
+  const router = createAppRouter(createPinia(), createMemoryHistory())
+  expect(router.resolve(destination!.path).name).toBe('data-management')
+  expect(router.resolve('/settings').name).toBe('settings')
+})
 
 it('keeps the original upload and sends a fresh CSRF token with an explicitly selected duplicate', async () => {
   const root = document.createElement('div')

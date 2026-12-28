@@ -4,7 +4,7 @@
 Keywords: CSV, Google Sheets, import, export, column mapping, duplicates, preview, validation
 Dependencies: CORE.VALIDATION, FEATURE.TRANSACTIONS.LOGIC
 
-Status: implemented in M06-T02 (#55). Settings → Data management offers the template, all transactions, file preview and confirmation. Transactions exports all matching pages. Reports exports the selected dates and currency, monthly activity, net category expenses and overlapping full-month budgets. The APIs reuse TransactionService.history and ReportService.report. A CSV export is a report. Use JSON for full-fidelity recovery.
+Status: implemented in M06-T02 (#55). The Data management destination offers the template, all transactions, file preview and confirmation. Open it from the sidebar or mobile More menu. Transactions exports all matching pages. Reports exports the selected dates and currency, monthly activity, net category expenses and overlapping full-month budgets. The APIs reuse TransactionService.history and ReportService.report. A CSV export is a report. Use JSON for full-fidelity recovery.
 
 ## CSV v1
 
@@ -60,7 +60,7 @@ The checkout contains the matching projection in BackupService.SCHEMA and the de
 
 ## Restore
 
-1. Save a current backup first. Select a trusted v1 file in Settings. The default limits are 8 MiB and 30,000 total records (DATA_BACKUP_BYTES and DATA_BACKUP_ROWS). The download applies the same limits.
+1. Save a current backup first. Select a trusted v1 file in Data management. The default limits are 8 MiB and 30,000 total records (DATA_BACKUP_BYTES and DATA_BACKUP_ROWS). The download applies the same limits.
 2. POST the original application/json bytes to `/api/v1/data/restore/preview`. The server validates the version, closed field lists, relationships and balances in a rollback-only trial. Inspect the collection counts. The preview consumes database sequence values. No preview records survive.
 3. Confirm the target workspace. POST the exact same bytes to `/api/v1/data/restore` with `confirmed=true` and the returned owner/file token. Recheck eligibility under owner and preference locks. Replace untouched starter categories and apply saved financial, display and reminder settings. Preserve the current login and onboarding state. Assign fresh IDs and operation keys. Recreate dependent links in the same transaction.
 4. Verify ledger effects, opening dates, signed posted balances, refund capacity, debt cash and principal, asset settlements and holdings, goal totals and recurring cursor/history. Restored rule dates, occurrence links and uniqueness retain the processing cursor. Reminder scanning recomputes its check time. Automatic rules can resume on the next scheduled run. Any validation, write or replay failure rolls back the transaction. Open the restored dashboard to refresh settings.
