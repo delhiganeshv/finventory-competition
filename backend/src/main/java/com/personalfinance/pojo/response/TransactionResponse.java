@@ -18,7 +18,8 @@ public record TransactionResponse(long id, TransactionKind type, TransactionStat
                                   String destinationSignedAmount, String destinationCurrency, String rate,
                                   Long categoryId, String categoryName, LocalDate date,
                                   LocalDate expectedDate, boolean overdue, long version, String notes, Instant createdAt, Instant updatedAt,
-                                  Long originalExpenseId, String refundedAmount, String refundableAmount, boolean canRefund, List<TagResponse> tags) {
+                                  Long originalExpenseId, String refundedAmount, String refundableAmount, boolean canRefund, List<TagResponse> tags,
+                                  Long ruleId, LocalDate scheduledDate, String postingIssue) {
     public static TransactionResponse from(AccountEffect effect, AccountEffect destination, LocalDate today,
                                            BigDecimal refunded, List<TagResponse> tags) {
         var event = effect.getTransaction();
@@ -31,15 +32,17 @@ public record TransactionResponse(long id, TransactionKind type, TransactionStat
                 account.getId(), account.getName(),
                 destination == null ? null : destination.getAccount().getId(),
                 destination == null ? null : destination.getAccount().getName(),
-                destination == null ? null : decimal(destination.getSignedAmount()),
+                destination == null || destination.getSignedAmount().signum() == 0 ? null : decimal(destination.getSignedAmount()),
                 destination == null ? null : destination.getCurrency(), decimal(event.getAppliedRate()),
                 category == null ? null : category.getId(),
                 category == null ? null : category.getName(), event.getTransactionDate(),
-                event.getExpectedDate(), event.getStatus() == TransactionStatus.UPCOMING && event.getExpectedDate().isBefore(today),
+                event.getExpectedDate(), event.getStatus() == TransactionStatus.UPCOMING && event.getExpectedDate() != null
+                        && event.getExpectedDate().isBefore(today),
                 event.getVersion(), event.getNotes(),
                 event.getCreatedAt(), event.getUpdatedAt(), event.getOriginalExpenseId(),
                 expense ? decimal(refunded) : null, expense ? decimal(event.getAmount().subtract(refunded)) : null,
-                expense && event.getAmount().compareTo(refunded) > 0 && !account.isArchived() && !category.isArchived(), tags);
+                expense && event.getAmount().compareTo(refunded) > 0 && !account.isArchived() && !category.isArchived(), tags,
+                event.getRuleId(), event.getScheduledDate(), event.getPostingIssue());
     }
 
     @Schema(name = "TransactionHistory")

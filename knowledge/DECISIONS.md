@@ -312,3 +312,15 @@ Approved in the owner's M05-T02 request (issue #51).
 - M05-D03 records borrowed liabilities and lent receivables with signed account postings. Interest is manual. Principal changes the outstanding balance, while interest is ordinary expense or income. A single settlement may include both. Use versioned voids for corrections. See FEATURE.DEBTS.LOGIC.
 - M05-D04 consolidates signed posted accounts, open holdings at market and outstanding principal in the reporting currency. Show incomplete valuations when a required price or direct rate is absent. Preserve movement-date reporting for period totals. See CORE.FINANCE and FEATURE.DASHBOARD.OVERVIEW.
 <!-- END_SECTION: DECISION.M05 -->
+
+<!-- SECTION: DECISION.M06 -->
+# M06 - Recurring transactions and financial reminders
+
+Keywords: M06-T01, M06-D01, M06-D02, schedule, posting, reminder, notification, catch-up
+Dependencies: DECISION.M03, DECISION.M05, CORE.DATES
+
+Approved in the owner's M06-T01 request (issue #53).
+
+- M06-D01 separates recurring income, expenses and transfers from their generated M03 events. Use owner-local scheduled days, a durable cursor, anchored calendar intervals, bounded chronological recovery, a unique occurrence key and atomic generation. Default to pending review. Automatic posting is explicit and must observe available funds, ownership, currency and existing financial checks. Preserve a recoverable entry on posting failure. Schedule edits and completion preserve generated history.
+- M06-D02 provides in-app payment, debt, savings deadline and monthly budget reminders. Reuse the approved financial calculations. Keep date and utilization options per owner, deduplicate occurrences and preserve read and dismissal state. Reminder actions are informational. Delivery and verification details are in FEATURE.AUTOMATION.RECURRENCE.
+<!-- END_SECTION: DECISION.M06 -->

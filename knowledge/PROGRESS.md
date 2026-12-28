@@ -61,9 +61,11 @@ M04-T02 (issue #47, TASK-028) merged in PR #48 at 5cccace. Posted income of INR 
 
 M05-T01 (issue #49, TASK-029) implements DECISION.M05 on feature/m05-t01-currency-investments. Flyway V11 adds dated rates, preserved conversion details and manual investment tracking. Verification passed 96 Maven tests, 61 Vitest tests, the frontend production build, 63 knowledge sections and 11 context tests. Reporting and ledger checks use synthetic PostgreSQL fixtures. Merged via PR #50 at 07fc65a. Issue #49 closed.
 
-M05-T02 (issue #51, TASK-030) implements M05-D03 and M05-D04 on feature/m05-t02-debt-integration. Flyway V12, Debts, interest-aware reporting and consolidated valuation complete M05 implementation. PostgreSQL fixtures reconcile cash, debt principal, card balances, investment values, budgets and flows. See FEATURE.DEBTS.LOGIC and FEATURE.DASHBOARD.OVERVIEW. Local verification passed 103 Maven tests, 62 Vitest tests, the production Vue build, 63 knowledge sections and 11 context tests. PR review and owner-approved merge pending.
+M05-T02 (issue #51, TASK-030) implements M05-D03 and M05-D04 on feature/m05-t02-debt-integration. Flyway V12, Debts, interest-aware reporting and consolidated valuation complete M05 implementation. PostgreSQL fixtures reconcile cash, debt principal, card balances, investment values, budgets and flows. See FEATURE.DEBTS.LOGIC and FEATURE.DASHBOARD.OVERVIEW. Local verification passed 103 Maven tests, 62 Vitest tests, the production Vue build, 63 knowledge sections and 11 context tests. Merged in PR #52 at 7aade64. Issue #51 closed.
 
-Future decisions include recurrence policies, restore conflicts and the judging timeline. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
+M06-T01 (issue #53, TASK-031) implements M06-D01 and M06-D02 on feature/m06-t01-recurring-transactions-reminders. Flyway V13, scheduled payments, review and automatic posting, history and in-app reminders are implemented. See FEATURE.AUTOMATION.RECURRENCE. Local verification passed 111 Maven tests, 63 Vitest tests, the Vue production build, 64 knowledge sections and 11 context tests. Chrome checks covered the scheduler, lifecycle and notifications on synthetic accounts. PR review and explicit owner approval for merge are pending.
+
+Future decisions include restore conflicts and the judging timeline. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->
@@ -112,6 +114,10 @@ M03-T07 aggregates signed positions and posted reporting activity. M03-T08 expos
 ## M05 implementation sequence
 
 M05-T01 covers manual currency conversion, cross-currency account transfers and manual investments. M05-T02 implements debts and final reconciliation. See DECISION.M05.
+
+## M06 implementation sequence
+
+M06-T01 delivers recurring transactions, upcoming payments and in-app reminders under DECISION.M06. M06-T02 reserves CSV import/export, versioned JSON backup and restore, and production Docker packaging. M07 covers cloud and release activities.
 <!-- END_SECTION: PROGRESS.ORDER -->
 
 <!-- SECTION: PROGRESS.DEMO -->

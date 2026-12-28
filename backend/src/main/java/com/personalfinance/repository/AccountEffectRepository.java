@@ -99,7 +99,7 @@ public interface AccountEffectRepository extends Repository<AccountEffect, Long>
     // Read only IDs so account and category state is first loaded by the write guards.
     @Query("""
             select e.account.id as sourceId, d.account.id as destinationId from AccountEffect e
-            left join AccountEffect d on d.transaction = e.transaction and d.signedAmount > 0 and d.id <> e.id
+            left join AccountEffect d on d.transaction = e.transaction and d.id <> e.id
             where e.userId = :userId and e.transaction.id = :id
               and (e.transaction.kind not in ('TRANSFER', 'CREDIT_CARD_REPAYMENT') or e.signedAmount < 0)
             """)
@@ -118,7 +118,7 @@ public interface AccountEffectRepository extends Repository<AccountEffect, Long>
                     and r.originalExpenseId = t.id and r.status = 'POSTED') as refunded
             from AccountEffect e join fetch e.transaction t
             join fetch e.account left join fetch t.category
-            left join AccountEffect d on d.transaction = t and d.signedAmount > 0 and d.id <> e.id
+            left join AccountEffect d on d.transaction = t and d.id <> e.id
             left join fetch d.account
             where e.userId = :userId
               and (t.kind not in ('TRANSFER', 'CREDIT_CARD_REPAYMENT') or e.signedAmount < 0)

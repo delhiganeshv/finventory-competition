@@ -138,6 +138,46 @@ public class TransactionService {
                 request.rate(), request.destinationAmount());
     }
 
+    String validateRule(long userId, CreateTransactionRequest request) {
+        var draft = draft(request, TransactionStatus.PENDING);
+        return validate(userId, draft, today(userId)).source().getCurrency();
+    }
+
+    // The caller owns the schedule lock and commits the cursor with both ledger effects.
+    void generate(long userId, long ruleId, CreateTransactionRequest request, boolean automatic) {
+        var today = today(userId);
+        var draft = draft(request, TransactionStatus.PENDING);
+        var selection = validate(userId, draft, today);
+        var source = selection.source();
+        var date = draft.expectedDate();
+        var event = new TransactionEvent(userId, draft.kind(), TransactionStatus.PENDING, draft.amount(),
+                source.getCurrency(), null, selection.category(), UUID.randomUUID(),
+                RequestFingerprint.digest(ruleId + "|" + date), draft.title(), null);
+        revise(event, draft, selection);
+        String issue = null;
+        var destination = selection.destination();
+        if (destination != null && !source.getCurrency().equals(destination.getCurrency())) {
+            try {
+                applyCurrency(event, draft, selection, today);
+            } catch (BusinessConflictException | InvalidFieldException unavailable) {
+                issue = "Check the dated exchange rate and received amount before posting.";
+            }
+        }
+        if (automatic && issue == null) {
+            var available = effects.balance(userId, source.getId());
+            if (source.getCreditLimit() != null) available = available.add(source.getCreditLimit());
+            if (draft.kind() != TransactionKind.INCOME && available.compareTo(draft.amount()) < 0) {
+                issue = "Insufficient funds for automatic posting. Review the payment.";
+            } else {
+                event.transition(TransactionStatus.POSTED, date);
+                fx.snapshot(event);
+            }
+        }
+        event.schedule(ruleId, date, issue);
+        events.save(event);
+        saveEffects(event, selection, today);
+    }
+
     private static List<Long> tagIds(CreateTransactionRequest request) {
         if (request.tagIds() == null) return null;
         var ids = new TreeSet<>(request.tagIds());
@@ -234,7 +274,7 @@ public class TransactionService {
             if (previous.getDestinationId() != null) ids.add(previous.getDestinationId());
         }
         var locked = new HashMap<Long, Account>();
-        for (long id : ids) locked.put(id, accounts.lockActive(id));
+        for (long id : ids) locked.put(id, accounts.lockActive(userId, id));
         var account = locked.get(draft.sourceId());
         var destination = locked.get(draft.destinationId());
         if (destination != null) {
@@ -242,7 +282,7 @@ public class TransactionService {
             validateOpening(userId, draft.destinationId(), draft);
         }
         var category = destination != null ? null
-                : categories.lockActive(draft.categoryId(), CategoryType.valueOf(draft.kind().name()));
+                : categories.lockActive(userId, draft.categoryId(), CategoryType.valueOf(draft.kind().name()));
         validatePrecision(draft.amount(), account.getCurrency());
         validateOpening(userId, draft.sourceId(), draft);
         if (draft.date() != null && draft.date().isAfter(today)) throw new InvalidFieldException("date");
@@ -250,15 +290,21 @@ public class TransactionService {
     }
 
     private TransactionResponse saveEffects(TransactionEvent event, Selection selection, LocalDate today) {
-        var amount = event.getAmount();
+        var amount = event.getAmount().stripTrailingZeros();
         var signed = switch (event.getKind()) {
             case INCOME, REFUND -> amount;
             default -> amount.negate();
         };
         var effect = effects.save(new AccountEffect(event, selection.source(), signed));
-        var credit = selection.destination() == null ? null
-                : effects.save(new AccountEffect(event, selection.destination(), event.getDestinationAmount() == null
-                        ? amount : event.getDestinationAmount()));
+        AccountEffect credit = null;
+        if (selection.destination() != null) {
+            var received = event.getDestinationAmount();
+            if (received != null) received = received.stripTrailingZeros();
+            if (received == null) {
+                received = selection.destination().getCurrency().equals(event.getCurrency()) ? amount : BigDecimal.ZERO;
+            }
+            credit = effects.save(new AccountEffect(event, selection.destination(), received));
+        }
         return TransactionResponse.from(effect, credit, today, BigDecimal.ZERO, eventTags(event));
     }
 
@@ -343,6 +389,12 @@ public class TransactionService {
                     categoryId, actual, null, event.getTitle(), event.getNotes(), null, null);
             var selection = validate(userId, draft, today(userId));
             if (!selection.source().getCurrency().equals(event.getCurrency())) throw new BusinessConflictException();
+            if (movement && event.getDestinationAmount() == null
+                    && !selection.destination().getCurrency().equals(event.getCurrency())) {
+                applyCurrency(event, draft, selection, actual);
+                if (effects.removeEditableEffects(userId, id) != 2) throw new BusinessConflictException();
+                saveEffects(event, selection, today(userId));
+            }
         } else if (request.date() != null) {
             throw new InvalidFieldException("date");
         }
@@ -362,7 +414,7 @@ public class TransactionService {
         return detail(userId, id);
     }
 
-    private LocalDate today(long userId) {
+    LocalDate today(long userId) {
         var settings = preferences.findById(userId).orElseThrow(ResourceNotFoundException::new);
         return LocalDate.now(ZoneId.of(settings.getTimezone()));
     }
@@ -376,7 +428,7 @@ public class TransactionService {
         } else {
             var target = destination.getCurrency();
             var date = draft.date() != null ? draft.date() : draft.expectedDate();
-            var rate = fx.execution(source, target, date == null ? today : date, draft.rate());
+            var rate = fx.execution(event.getUserId(), source, target, date == null ? today : date, draft.rate());
             var received = CurrencyService.settle(draft.amount().multiply(rate), target);
             if (draft.received() != null) {
                 var supplied = new BigDecimal(draft.received());
@@ -385,7 +437,7 @@ public class TransactionService {
             }
             event.conversion(target, received, rate);
         }
-        if (draft.date() != null) fx.snapshot(event);
+        if (event.getStatus() == TransactionStatus.POSTED) fx.snapshot(event);
     }
 
     private static void validatePair(TransactionKind kind, Account source, Account destination) {

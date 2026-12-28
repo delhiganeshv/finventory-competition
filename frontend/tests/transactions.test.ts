@@ -1,4 +1,5 @@
 import { createApp, nextTick, type Component } from 'vue'
+import * as client from '../src/api/client'
 import { ApiError } from '../src/api/client'
 import { createPinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -38,11 +39,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function mount(component: Component, saved = vi.fn()) {
+async function mount(component: Component, saved = vi.fn(), recurring = false) {
   const pinia = createPinia()
   usePreferencesStore(pinia).current = { reportingCurrency: 'USD', timezone: 'Pacific/Kiritimati',
     appearance: 'SYSTEM', accent: '#005151', language: 'en', locale: 'en-IN', onboardingCompleted: true }
-  app = createApp(component, { onSaved: saved })
+  app = createApp(component, { onSaved: saved, recurring })
   app.use(pinia)
   app.component('RouterLink', { template: '<a><slot /></a>' })
   app.mount(root)
@@ -549,4 +550,28 @@ it('renames and confirms deletion of a shared tag without submitting the form', 
   await vi.waitFor(() => expect(root.querySelector('input[type=checkbox]')).toBeNull())
   expect(remove.mock.calls[0]![0]).toBe(3)
   expect(post).not.toHaveBeenCalled()
+})
+
+it('creates review-first rules in owner time and submits a stable schedule operation', async () => {
+  const send = vi.spyOn(client, 'apiRequest').mockRejectedValue(new Error('connection interrupted'))
+  await mount(TransactionDialog, vi.fn(), true)
+  expect(root.querySelector('select[name=status]')).toBeNull()
+  expect(root.textContent).not.toContain('Card repayment')
+  expect(root.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false)
+  draft()
+  input('select:has(option[value=YEARLY])', 'YEARLY')
+  await nextTick()
+  submit()
+  await nextTick()
+  await nextTick()
+  expect(root.querySelector('[role=alert]')?.textContent).toBeTruthy()
+  submit()
+  await nextTick()
+  expect(send).toHaveBeenCalledTimes(2)
+  const [path, init] = send.mock.calls[0]!
+  expect(path).toBe('/recurring')
+  expect(init?.json).toEqual({ transaction: { title: 'Lunch', amount: '1.20', accountId: 1, categoryId: 7,
+    type: 'EXPENSE', expectedDate: '2026-01-02', notes: null }, frequency: 'YEARLY', automatic: false, endDate: null })
+  expect(init?.headers).toEqual(send.mock.calls[1]![1]?.headers)
+  expect(init?.headers).toHaveProperty('Idempotency-Key')
 })

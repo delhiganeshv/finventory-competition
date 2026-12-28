@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { useReminderFocus } from '../planning/useReminderFocus'
+import { computed, ref, watch } from 'vue'
 import { apiRequest } from '../../api/client'
 import UiToast from '../../components/ui/UiToast.vue'
 import UiEmptyState from '../../components/ui/UiEmptyState.vue'
@@ -11,12 +12,15 @@ import { businessToday, usePlanData } from '../planning/planning'
 import PlanDialog from '../planning/PlanDialog.vue'
 import { directions, states, loadDebts, type Debt, type Posting } from './debts'
 
+const reminder = useReminderFocus()
 const { data, loading, failed, refresh } = usePlanData(loadDebts)
 const today = ref(businessToday())
 const base = usePreferencesStore().current!.reportingCurrency
 const codes = [...new Set([base, ...Intl.supportedValuesOf('currency')])]
 const filter = ref('')
 const status = ref('')
+watch(data, reminder.reveal)
+watch(reminder.focus, () => { filter.value = ''; status.value = '' })
 const message = ref('')
 const visible = computed(() => data.value?.debts.items.filter(d => (!filter.value || d.type === filter.value)
   && (!status.value || d.status === status.value)))
@@ -122,7 +126,7 @@ refresh()
           </select>
         </div>
         <p v-if="!visible?.length" role="status">No debts match these filters.</p>
-        <article v-for="debt in visible" :key="debt.id" class="card p-3 mb-3">
+        <article v-for="debt in visible" :key="debt.id" :id="'plan-' + debt.id" tabindex="-1" class="card p-3 mb-3">
           <div class="line">
             <div>
               <small>{{ directions[debt.type] }} · <strong :class="{ 'text-danger': debt.status === 'OVERDUE' }">{{ states[debt.status] }}</strong></small>
@@ -208,6 +212,7 @@ refresh()
 </template>
 
 <style scoped>
+[id^="plan-"]:focus { outline: 3px solid var(--app-primary); outline-offset: -3px; }
 .debts { overflow-wrap: anywhere; }
 .tiles { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
 .line { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }

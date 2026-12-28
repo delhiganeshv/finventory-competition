@@ -66,4 +66,6 @@ M03-T02 requires expectedDate for UPCOMING and permits it for PENDING. When pres
 
 
 M03-T07 resolves calendar months and years in the owner's timezone. Include the first and last dates in each preset and custom range. CURRENT_YEAR spans January through December. Use transaction dates for posted events, including refunds. Expected dates only order outstanding work.
+
+M06-T01 uses an immutable scheduled day per recurring occurrence. Preserve M03-D04 for the transaction lifecycle. The payment schedule separately flags an elapsed generated due date so owners can review overdue payments without promoting a pending entry to UPCOMING. See FEATURE.AUTOMATION.RECURRENCE.
 <!-- END_SECTION: CORE.DATES -->

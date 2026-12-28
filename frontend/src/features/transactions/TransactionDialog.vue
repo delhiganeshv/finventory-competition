@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { ApiError } from '../../api/client'
+import { frequencies, type Rule } from './recurring'
+import { apiRequest, ApiError } from '../../api/client'
 import { usePreferencesStore } from '../../stores/preferences'
 import UiDialog from '../../components/ui/UiDialog.vue'
 import UiErrorState from '../../components/ui/UiErrorState.vue'
@@ -10,21 +11,29 @@ import { accounts, type Account } from '../accounts/accounts'
 import { categories, type Category } from '../categories/categories'
 import { invalidAmount, postingTypes, statuses, transactions, type InitialStatus, type Entry, type Posting } from './transactions'
 
-const { existing, duplicate } = defineProps<{ existing?: Entry; duplicate?: Entry }>()
-const emit = defineEmits<{ close: []; tagsChanged: []; saved: [entry: Entry] }>()
+const { existing, duplicate, recurring, rule } = defineProps<{
+  existing?: Entry; duplicate?: Entry; recurring?: boolean; rule?: Rule
+}>()
+const frequency = ref(rule?.frequency ?? 'MONTHLY')
+const automatic = ref(rule?.automatic ?? false)
+const endDate = ref(rule?.endDate ?? '')
+const types = computed(() => recurring
+  ? { INCOME: postingTypes.INCOME, EXPENSE: postingTypes.EXPENSE, TRANSFER: postingTypes.TRANSFER }
+  : postingTypes)
+const emit = defineEmits<{ close: []; scheduled: []; tagsChanged: []; saved: [entry: Entry] }>()
 const settings = usePreferencesStore().current!
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: settings.timezone }).format(new Date())
-const source = existing ?? duplicate
-const tagIds = ref(source?.tags?.map(tag => tag.id) ?? [])
+const source = existing ?? duplicate ?? rule
+const tagIds = ref((existing ?? duplicate)?.tags?.map(tag => tag.id) ?? [])
 const managing = ref(false)
 const type = ref<Posting['type']>(source && source.type in postingTypes
   ? source.type as Posting['type'] : 'EXPENSE')
 const locked = !!existing?.refundedAmount && existing.refundedAmount !== '0'
-const status = ref<InitialStatus>(existing?.status === 'UPCOMING' || existing?.status === 'PENDING' ? existing.status : 'POSTED')
+const status = ref<InitialStatus>(recurring ? 'UPCOMING' : existing?.status === 'UPCOMING' || existing?.status === 'PENDING' ? existing.status : 'POSTED')
 const title = ref(source?.title ?? '')
-const date = ref(existing ? existing.date ?? existing.expectedDate ?? '' : today)
+const date = ref(rule?.startDate ?? (existing ? existing.date ?? existing.expectedDate ?? '' : today))
 const amount = ref(source?.amount ?? '')
-const notes = ref(source?.notes ?? '')
+const notes = ref((existing ?? duplicate)?.notes ?? '')
 const accountId = ref(source?.accountId)
 const categoryId = ref(source?.categoryId ?? undefined)
 const destinationId = ref(source?.destinationAccountId ?? undefined)
@@ -38,7 +47,7 @@ const destinations = computed(() => available.value.filter(a => a.id !== account
   && (type.value === 'TRANSFER' || a.currency === account.value?.currency) && (a.type === 'CREDIT_CARD') === (type.value === 'CREDIT_CARD_REPAYMENT')))
 const destination = computed(() => destinations.value.find(item => item.id === destinationId.value))
 const cross = computed(() => type.value === 'TRANSFER' && !!destination.value && destination.value.currency !== account.value?.currency)
-const rate = ref(source?.rate ?? '')
+const rate = ref((existing ?? duplicate)?.rate ?? '')
 const received = ref(existing?.rate ? existing.destinationSignedAmount ?? '' : '')
 watch(amount, () => { received.value = '' })
 watch([accountId, destinationId], () => { rate.value = ''; received.value = '' })
@@ -118,7 +127,11 @@ const operations = new Map<string, string>()
 async function submit() {
   if (managing.value || saving.value || loading.value || failed.value) return
   error.value = ''
-  if (!title.value.trim()) error.value = 'Enter a title.'
+  if (recurring && !date.value) error.value = 'Choose a start date.'
+  else if (recurring && endDate.value && endDate.value < date.value) error.value = 'Choose an end date on or after the start date.'
+  else if (recurring && rule?.lastDate && (date.value !== rule.startDate || frequency.value !== rule.frequency)
+    && date.value <= rule.lastDate) error.value = 'Change the start date to a day after the last generated payment.'
+  else if (!title.value.trim()) error.value = 'Enter a title.'
   else if (!locked && !account.value) error.value = 'Choose an account.'
   else if (!amount.value || amountError.value || dateError.value) error.value = 'Check the amount and transaction date.'
   if (error.value || !accountId.value) return
@@ -126,8 +139,8 @@ async function submit() {
   const fields = {
     accountId: accountId.value, title: title.value.trim(), amount: amount.value,
     notes: notes.value.trim() || null,
-    ...(locked ? {} : { tagIds: [...tagIds.value].sort((a, b) => a - b) }),
-    ...(existing ? { version: existing.version } : { status: status.value }),
+    ...(locked || recurring ? {} : { tagIds: [...tagIds.value].sort((a, b) => a - b) }),
+    ...(recurring ? {} : existing ? { version: existing.version } : { status: status.value }),
     ...(status.value === 'POSTED' ? { date: date.value } : { expectedDate: date.value || undefined }),
   }
   let request: Posting
@@ -137,7 +150,7 @@ async function submit() {
       return
     }
     request = { ...fields, type: type.value, destinationAccountId: destination.value.id,
-      ...(cross.value ? { rate: rate.value || undefined, destinationAmount: received.value || undefined } : {}) }
+      ...(cross.value && !recurring ? { rate: rate.value || undefined, destinationAmount: received.value || undefined } : {}) }
   } else {
     if (!categoryId.value) {
       error.value = 'Choose a category.'
@@ -149,6 +162,19 @@ async function submit() {
   const payload = JSON.stringify({ ...request, amount: canonical })
   saving.value = true
   try {
+    if (recurring) {
+      const json = { transaction: request, frequency: frequency.value, endDate: endDate.value || null,
+        automatic: automatic.value, version: rule?.version }
+      const identity = JSON.stringify(json)
+      const key = operations.get(identity) ?? crypto.randomUUID()
+      operations.set(identity, key)
+      await apiRequest(rule ? `/recurring/${rule.id}` : '/recurring', {
+        method: rule ? 'PUT' : 'POST', signal,
+        json, headers: rule ? undefined : { 'Idempotency-Key': key },
+      })
+      if (!signal.aborted) emit('scheduled')
+      return
+    }
     const key = operations.get(payload) ?? crypto.randomUUID()
     operations.set(payload, key)
     const entry = existing ? await transactions.edit(existing.id, request, signal)
@@ -160,7 +186,10 @@ async function submit() {
     if (signal.aborted) return
     saving.value = false
     const status = failure instanceof ApiError ? failure.problem.status : undefined
-    if (cross.value && status === 409) error.value = 'Check the account versions and supply a rate or save one for this date.'
+    if (recurring) {
+      error.value = status === 400 ? 'Check the amount, currency and dates. A new start must follow the last generated date.'
+        : 'Check active selections and refresh the schedule before retrying. A due payment may already have been generated.'
+    } else if (cross.value && status === 409) error.value = 'Check the account versions and supply a rate or save one for this date.'
     else if (cross.value && status === 400) error.value = 'Check both amounts and the rate. The received amount must match the rounded conversion.'
     else if (status === 400) error.value = 'Check the title, amount, currency precision and date.'
     else if (status === 404 && tagIds.value.length) {
@@ -175,7 +204,7 @@ async function submit() {
 </script>
 
 <template>
-  <UiDialog v-model="open" :title="existing ? 'Edit transaction' : duplicate ? 'Duplicate transaction' : 'Add transaction'">
+  <UiDialog v-model="open" :title="recurring ? (rule ? 'Edit recurring rule' : 'New recurring rule') : existing ? 'Edit transaction' : duplicate ? 'Duplicate transaction' : 'Add transaction'">
     <UiLoadingState v-if="loading" message="Loading accounts and categories…" />
     <UiErrorState v-else-if="failed" title="Could not load accounts and categories" retryable @retry="load" />
     <div v-else-if="!locked && !available.length">
@@ -185,8 +214,8 @@ async function submit() {
     <form v-else class="d-grid gap-3" @submit.prevent="submit">
       <fieldset :disabled="saving" class="fields d-grid" :class="{ moving }">
         <p v-if="existing" class="full mb-0 fw-semibold">{{ postingTypes[type] }} · {{ statuses[status] }}</p>
-        <div v-else class="type-options full" role="group" aria-label="Transaction type">
-          <button v-for="(label, key) in postingTypes" :key="key" type="button" class="btn" :aria-pressed="key === type"
+        <div v-else class="type-options full" :class="{ recurring }" role="group" aria-label="Transaction type">
+          <button v-for="(label, key) in types" :key="key" type="button" class="btn" :aria-pressed="key === type"
             :class="type === key ? 'btn-primary' : 'btn-outline-primary'" @click="type = key">{{ label }}</button>
         </div>
         <label>{{ moving ? 'From account' : 'Account' }}
@@ -207,7 +236,8 @@ async function submit() {
           <p v-else>Choose another source or add {{ type === 'TRANSFER' ? 'a second asset account' : 'a credit card in ' + account?.currency }}.</p>
           <RouterLink class="btn btn-outline-primary" to="/accounts">Manage accounts</RouterLink>
         </div>
-        <template v-if="cross">
+        <small v-if="cross && recurring" class="full">Each transfer uses the latest saved direct rate on or before its scheduled date. A missing rate leaves the transfer pending.</small>
+        <template v-else-if="cross">
           <label>Rate · {{ destination?.currency }} per {{ account?.currency }}
             <input v-model.trim="rate" inputmode="decimal" class="form-control" maxlength="31" placeholder="Use dated rate" />
             <small>Leave blank to use the latest saved rate on or before the transaction date.</small>
@@ -240,23 +270,40 @@ async function submit() {
           <p>No active {{ postingTypes[type].toLowerCase() }} categories.</p>
           <RouterLink class="btn btn-outline-primary" to="/categories">Manage categories</RouterLink>
         </div>
-        <label v-if="!existing">Status
+        <template v-if="recurring">
+          <label>Repeat
+            <select v-model="frequency" class="form-select">
+              <option v-for="(label, value) in frequencies" :key="value" :value="value">{{ label }}</option>
+            </select>
+          </label>
+          <label>End date (optional)
+            <input v-model="endDate" class="form-control" type="date" :min="date" />
+          </label>
+          <small v-if="rule?.lastDate" class="full">Last generated on {{ rule.lastDate }}. Edits apply to ungenerated dates only.</small>
+        </template>
+        <label v-else-if="!existing">Status
           <select v-model="status" class="form-select" name="status">
             <option value="POSTED">Posted</option>
             <option value="PENDING">Pending</option>
             <option value="UPCOMING">Upcoming</option>
           </select>
         </label>
-        <label>{{ status === 'POSTED' ? 'Transaction date' : status === 'PENDING' ? 'Expected date (optional)' : 'Expected date' }}
+        <label>{{ recurring ? 'Start date' : status === 'POSTED' ? 'Transaction date' : status === 'PENDING' ? 'Expected date (optional)' : 'Expected date' }}
           <input v-model="date" :disabled="locked" type="date" class="form-control" :required="status !== 'PENDING'" :min="earliest" :max="status === 'POSTED' ? today : undefined"
             :aria-invalid="dateError" aria-describedby="date-range" />
           <small v-if="dateError" id="date-range" class="text-danger" role="alert">Choose a date from {{ earliest }}{{ status === 'POSTED' ? ' to ' + today : ' onward' }}.</small>
         </label>
-        <small v-if="status !== 'POSTED'" class="full text-body-secondary">Included in projected balances until posted or cancelled.</small>
-        <label class="full">Notes (optional)
+        <div v-if="recurring" class="full">
+          <label class="d-flex align-items-center gap-2">
+            <input v-model="automatic" class="form-check-input mt-0" type="checkbox" /> Post automatically
+          </label>
+          <small>Past dates generate catch-up entries. {{ automatic ? 'Eligible payments post on their due dates, including past dates.' : 'Review pending payments before posting.' }}</small>
+        </div>
+        <small v-else-if="status !== 'POSTED'" class="full text-body-secondary">Included in projected balances until posted or cancelled.</small>
+        <label v-if="!recurring" class="full">Notes (optional)
           <textarea v-model="notes" rows="2" class="form-control" maxlength="1000" aria-describedby="privacy"></textarea>
         </label>
-        <TransactionTags v-if="!locked" v-model="tagIds" class="full" :selected="source?.tags ?? []"
+        <TransactionTags v-if="!locked && !recurring" v-model="tagIds" class="full" :selected="(existing ?? duplicate)?.tags ?? []"
           @busy="managing = $event" @changed="emit('tagsChanged')" />
         <small id="privacy" class="full text-body-secondary">Leave out card and account numbers, passwords and personal IDs.</small>
       </fieldset>
@@ -264,7 +311,7 @@ async function submit() {
       <div class="d-flex gap-2 justify-content-end">
         <button type="button" class="btn btn-outline-primary" :disabled="saving || managing" @click="close()">Cancel</button>
         <button class="btn btn-primary" :disabled="saving || managing || (!locked && (!account || (moving ? !destination : !compatible.length)))">
-          {{ saving ? 'Saving…' : existing ? 'Save changes' : 'Save transaction' }}
+          {{ saving ? 'Saving…' : recurring ? 'Save rule' : existing ? 'Save changes' : 'Save transaction' }}
         </button>
       </div>
     </form>
@@ -274,6 +321,8 @@ async function submit() {
 <style scoped>
 fieldset, label, input { min-width: 0; }
 .fields { gap: 1rem; }
+.type-options.recurring { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.type-options.recurring button { padding-inline: .25rem; }
 .type-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .375rem; }
 label { display: grid; gap: .375rem; align-content: start; }
 input[type=date] { appearance: none; }

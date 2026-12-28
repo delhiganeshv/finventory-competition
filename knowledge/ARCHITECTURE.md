@@ -104,6 +104,8 @@ M04-T01 Flyway V10 adds budgets, savings_goals and goal_entries. PostgreSQL UNIQ
 M05-T01 introduces Flyway V11 with owner-scoped dated exchange rates, assets, investment prices, optional event conversion snapshots and linked trade fields. Each asset trade uses the ledger's existing UUID, optimistic version and signed account effect. Portfolio reads use a repeatable-read snapshot. See DECISION.M05.
 
 M05-T02 adds Flyway V12. Debts store owner, immutable direction, currency, original principal and start date, plus versioned display metadata and due date. Linked transactions retain principal, interest, rounded cash interest and the execution rate. An owner-scoped foreign key and unique origination index preserve identity. The generated category type enforces the appropriate income or expense category. Use the posted history under a row lock for settlement limits.
+
+M06-T01 adds Flyway V13. recurring_rules stores the local anchor, next and last dates, owner, operation identity, version and posting preference. Owner-qualified foreign keys guard both accounts, currency and category. transaction_events retains the immutable schedule and rule pair. A unique occurrence constraint and row-locked cursor prevent duplicate effects. Preferences hold reminder settings and the last scan timestamp. notifications has an owner-scoped period/occurrence key and a partial inbox index. See FEATURE.AUTOMATION.RECURRENCE.
 <!-- END_SECTION: ARCH.DATABASE -->
 
 <!-- SECTION: ARCH.API -->
@@ -182,6 +184,8 @@ Repeat accountId (either side), categoryId or tagId with positive IDs, type with
 M05-T01 adds the investment overview, market observations and explicit trade execution in FEATURE.INVESTMENTS.OVERVIEW. See FEATURE.CURRENCY.LOGIC for exchange-rates, conversion coverage and transfer fields. Small owner-scoped quote collections and the portfolio snapshot include all observations or position histories. The consolidated transaction list remains paged. Decimal strings are required for rates, prices, fees and quantities.
 
 M05-T02 exposes /api/v1/debts for opening, listing, metadata changes and explicit settlements. See FEATURE.DEBTS.LOGIC for contracts. Dashboard and Reports extend converted with nullable position, return and interest totals and missing valuation reasons.
+
+M06-T01 uses /api/v1/recurring. GET returns today, rule forecasts and outstanding dated entries. POST requires a UUID Idempotency-Key and a nested transaction draft using expectedDate for the anchor. Supply frequency, optional endDate and explicit automatic posting preference. PUT /{id} and POST /{id}/state require the current version. GET /{id}/history pages generated events. GET /api/v1/notifications returns items, settings and unread count. Use POST /refresh, /{id}/read and /read-all, DELETE /{id} for dismissal and PUT /settings for leadDays and budgetPercent. Writes require CSRF. The worker derives owner identity from locked rows, never an HTTP request.
 <!-- END_SECTION: ARCH.API -->
 
 <!-- SECTION: ARCH.FRONTEND -->
@@ -307,4 +311,6 @@ M04-T02 extends TransactionManagementTest with authenticated report reads across
 M04-T01 extends PostgreSQL transaction integration checks with monthly usage, cross-month refunds, owner isolation, immutable history, concurrent withdrawals and ledger reconciliation. The development OpenAPI test checks planning schemas. Vue planning tests cover month changes, over-limit amounts, confirmation, precision, retry identity and read-only history.
 
 M05-T02 tests owner isolation, replay, rollback, FX, partial and concurrent final payments, category usage, valuation gaps and reversals on PostgreSQL. Check the consolidated position after each cash, liability and price change. The Vue test covers filtering, interest classification and preserving retry keys.
+
+M06-T01 tests V13 upgrade, leap and short-month anchors, a 51-date backlog across two invocations, concurrent workers, active ownership, archived-account recovery, post/cancel reconciliation, missing transfer FX and reminder identity. Compare posted and projected positions separately. Use independent owners to verify rule history and notice access. The Vue test checks the review-first editor and stable retry identity.
 <!-- END_SECTION: ARCH.TESTING -->

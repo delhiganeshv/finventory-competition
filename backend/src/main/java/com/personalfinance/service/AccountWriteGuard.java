@@ -27,7 +27,12 @@ public class AccountWriteGuard {
     /** First account read in a posting transaction. Hold the lock through validation and effect insertion. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Account lockActive(long id) {
-        var account = accounts.lockOwned(owner.id(), id).orElseThrow(ResourceNotFoundException::new);
+        return lockActive(owner.id(), id);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Account lockActive(long userId, long id) {
+        var account = accounts.lockOwned(userId, id).orElseThrow(ResourceNotFoundException::new);
         if (account.isArchived()) throw new BusinessConflictException();
         return account;
     }

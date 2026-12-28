@@ -33,6 +33,9 @@ export type Posting = (
 }
 
 export interface Entry {
+  ruleId?: number | null
+  scheduledDate?: string | null
+  postingIssue?: string | null
   tags: Tag[]
   id: number
   type: Posting['type'] | 'BORROW' | 'LEND' | 'REPAY' | 'COLLECT' | 'BUY' | 'SELL' | 'OPENING_BALANCE' | 'REFUND'

@@ -91,20 +91,28 @@ public class CurrencyService {
     }
 
     BigDecimal lookup(String source, String target, LocalDate date) {
+        return lookup(owner.id(), source, target, date);
+    }
+
+    BigDecimal lookup(long userId, String source, String target, LocalDate date) {
         if (source.equals(target)) return ONE;
-        return market.latest(owner.id(), source, target, date).orElse(null);
+        return market.latest(userId, source, target, date).orElse(null);
     }
 
     BigDecimal execution(String source, String target, LocalDate date, String supplied) {
+        return execution(owner.id(), source, target, date, supplied);
+    }
+
+    BigDecimal execution(long userId, String source, String target, LocalDate date, String supplied) {
         if (source.equals(target) && supplied != null) throw new InvalidFieldException("rate");
-        var rate = supplied == null ? lookup(source, target, date) : positive(supplied, "rate");
+        var rate = supplied == null ? lookup(userId, source, target, date) : positive(supplied, "rate");
         if (rate == null) throw new BusinessConflictException();
         return rate;
     }
 
     void snapshot(TransactionEvent event) {
         var target = preferences.findById(event.getUserId()).orElseThrow(ResourceNotFoundException::new).getReportingCurrency();
-        event.reportIn(target, lookup(event.getCurrency(), target, event.getTransactionDate()));
+        event.reportIn(target, lookup(event.getUserId(), event.getCurrency(), target, event.getTransactionDate()));
     }
 
     /** One snapshot of all direct observations for a reporting currency. */

@@ -16,7 +16,8 @@ function incoming(item: Activity) {
   <section class="card p-3">
     <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
       <h2 class="h6 mb-0">{{ outstanding ? 'Pending & upcoming' : 'Recent transactions' }}</h2>
-      <RouterLink v-if="!outstanding" :to="{ name: 'transactions' }" class="small">View all</RouterLink>
+      <RouterLink v-if="outstanding" :to="{ name: 'transactions', query: { upcoming: 1 } }" class="small">Payment schedule</RouterLink>
+      <RouterLink v-else :to="{ name: 'transactions' }" class="small">View all</RouterLink>
     </div>
     <p v-if="!entries.length" class="text-body-secondary my-3">
       {{ outstanding ? 'No pending or upcoming transactions.' : 'No posted activity yet.' }}
