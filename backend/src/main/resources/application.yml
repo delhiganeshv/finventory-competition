@@ -16,7 +16,7 @@ spring:
     locations: classpath:db/migration
   web:
     resources:
-      # The frontend is separate; springdoc registers its own dev-profile resources.
+      # Only register explicit SPA resources in prod and springdoc resources in dev.
       add-mappings: false
 
 springdoc:

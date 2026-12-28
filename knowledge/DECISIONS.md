@@ -48,6 +48,7 @@ Keywords: decision, Google identity, deployment, sessions, hosting, monolith
 - Enforce authenticated owner-level data isolation.
 - Local development may use an explicitly isolated development-only test identity.
 - Production must disable development authentication and fail closed when required credentials are missing.
+- M07-T01 allows the production web shell to start without Google credentials. The server denies protected access and exposes no login provider in that case. Partial credentials fail startup. The owner temporarily hid Google in Vue and accelerated packaging ahead of the remaining M06-T02 scope.
 - Use local PostgreSQL through Docker Compose during development.
 - Primary production hosting: Oracle Cloud Always Free with Neon PostgreSQL.
 - Fallback hosting: Render with Neon.

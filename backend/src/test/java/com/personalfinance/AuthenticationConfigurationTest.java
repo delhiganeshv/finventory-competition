@@ -16,8 +16,18 @@ class AuthenticationConfigurationTest {
             .withUserConfiguration(GoogleAuthenticationConfig.class, LocalAuthenticationConfig.class);
 
     @Test
-    void productionFailsClosedWithoutCredentials() {
+    void productionStartsWithoutAnyLoginProviderWhenCredentialsAreAbsent() {
         context.withPropertyValues("spring.profiles.active=prod", "GOOGLE_CLIENT_ID=", "GOOGLE_CLIENT_SECRET=")
+                .run(result -> {
+                    assertThat(result).hasNotFailed();
+                    assertThat(result).doesNotHaveBean(ClientRegistrationRepository.class);
+                    assertThat(result).doesNotHaveBean(InMemoryUserDetailsManager.class);
+                });
+    }
+
+    @Test
+    void productionRejectsPartialCredentials() {
+        context.withPropertyValues("spring.profiles.active=prod", "GOOGLE_CLIENT_ID=" + UUID.randomUUID(), "GOOGLE_CLIENT_SECRET=")
                 .run(result -> {
                     assertThat(result).hasFailed();
                     assertThat(result.getStartupFailure()).hasRootCauseMessage("Google OAuth2 client credentials are required.");

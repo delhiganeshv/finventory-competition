@@ -8,7 +8,8 @@ import UiLoadingState from '../../components/ui/UiLoadingState.vue'
 import UiErrorState from '../../components/ui/UiErrorState.vue'
 
 const auth = useAuthStore()
-const method = ref<'local' | 'google' | null>(null)
+type Method = 'local' | 'google' | 'unavailable'
+const method = ref<Method | null>(null)
 const methodError = ref(false)
 const username = ref('demo-one')
 const password = ref('')
@@ -19,8 +20,8 @@ const controller = new AbortController()
 async function loadMethod() {
   methodError.value = false
   try {
-    const result = await apiRequest<{ method: 'local' | 'google' }>('/auth/method', { signal: controller.signal, cache: 'no-store' })
-    if (result.method !== 'local' && result.method !== 'google') throw new Error('Unknown sign-in method.')
+    const result = await apiRequest<{ method: Method }>('/auth/method', { signal: controller.signal, cache: 'no-store' })
+    if (!['local', 'google', 'unavailable'].includes(result.method)) throw new Error('Unknown sign-in method.')
     method.value = result.method
   } catch {
     if (!controller.signal.aborted) methodError.value = true
@@ -55,8 +56,7 @@ onUnmounted(() => controller.abort())
     <UiErrorState v-if="methodError" title="Sign-in is unavailable" description="Unable to contact the server."
       retryable @retry="loadMethod" />
     <UiLoadingState v-else-if="!method" message="Loading sign-in options…" />
-    <a v-else-if="method === 'google'" class="btn btn-primary w-100 d-flex align-items-center justify-content-center gap-2"
-      href="/oauth2/authorization/google"><UiIcon :icon="LogIn" /> Continue with Google</a>
+    <p v-else-if="method !== 'local'" role="status">Sign-in is temporarily unavailable.</p>
     <form v-else @submit.prevent="signIn" class="d-grid gap-3">
       <div>
         <h2 class="h6 mb-1">Development sign-in</h2>

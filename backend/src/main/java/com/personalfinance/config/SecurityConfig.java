@@ -2,6 +2,7 @@ package com.personalfinance.config;
 
 import com.personalfinance.security.IdentityLoginSuccessHandler;
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -12,6 +13,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -24,6 +26,7 @@ import java.util.Set;
 public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment,
+                                            ObjectProvider<ClientRegistrationRepository> registrations,
                                             @Value("${server.address:}") String address,
                                             IdentityLoginSuccessHandler successHandler,
                                             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors)
@@ -36,14 +39,21 @@ public class SecurityConfig {
             throw new IllegalStateException("Development authentication requires the loopback server address.");
         }
 
+        boolean google = registrations.getIfAvailable() != null;
         http.authorizeHttpRequests(auth -> {
                     auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf", "/api/v1/auth/method").permitAll();
+                    if (environment.acceptsProfiles(Profiles.of("prod"))) {
+                        auth.requestMatchers(HttpMethod.GET, SpaConfig.PAGES).permitAll()
+                                .requestMatchers(HttpMethod.HEAD, SpaConfig.PAGES).permitAll()
+                                .requestMatchers(HttpMethod.GET, "/assets/**", "/licenses/**").permitAll()
+                                .requestMatchers(HttpMethod.HEAD, "/assets/**", "/licenses/**").permitAll();
+                    }
                     if (dev) {
                         auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/dev-login").permitAll()
                                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs",
                                         "/v3/api-docs.yaml", "/v3/api-docs/**").permitAll();
-                    } else {
+                    } else if (google) {
                         auth.requestMatchers(HttpMethod.GET, "/oauth2/authorization/google",
                                 "/login/oauth2/code/google").permitAll();
                     }
@@ -67,7 +77,7 @@ public class SecurityConfig {
                     .successHandler(successHandler)
                     .failureHandler((request, response, failure) ->
                             errors.resolveException(request, response, null, failure)));
-        } else {
+        } else if (google) {
             http.oauth2Login(oauth -> oauth
                     .loginPage("/oauth2/authorization/google")
                     .authorizedClientRepository(new HttpSessionOAuth2AuthorizedClientRepository())
