@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DataManagement from './DataManagement.vue'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Check, Monitor, Moon, Sun } from '@lucide/vue'
@@ -134,6 +135,7 @@ async function signOut() {
       </button>
     </div>
   </form>
+  <DataManagement v-if="!onboarding" />
 </template>
 
 <style scoped>

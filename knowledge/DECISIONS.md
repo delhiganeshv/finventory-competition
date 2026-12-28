@@ -55,7 +55,7 @@ Keywords: decision, Google identity, deployment, sessions, hosting, monolith
 - Package the Vue production build and Spring Boot application into one Docker application container.
 - Maintain ARM64 compatibility and hosting-independent configuration.
 - Postpone cloud account creation and provisioning until the MVP is ready.
-- Actual Google authentication and deployment verification remain pending.
+- The owner confirmed the Render deployment with Neon. Actual Google authentication remains deferred.
 
 Related knowledge: ARCH.OVERVIEW, ARCH.LOCAL_DEVELOPMENT, FEATURE.AUTHENTICATION.OVERVIEW.
 <!-- END_SECTION: DECISION.AUTHENTICATION -->
@@ -123,7 +123,7 @@ Related knowledge: DESIGN.THEME, DESIGN.NAVIGATION, DESIGN.REVIEW.
 
 Keywords: decision, sync, backup, restore, Drive, Sheets, offline
 
-**Status:** Accepted by the owner in Stage 3. Implementation remains planned.
+**Status:** Accepted by the owner in Stage 3. M06-T02 delivers manual portability under M06-D03 and M06-D04.
 
 - Online-first synchronization through the shared backend.
 - CSV import with mapping, validation, duplicate preview and confirmation.
@@ -317,11 +317,17 @@ Approved in the owner's M05-T02 request (issue #51).
 <!-- SECTION: DECISION.M06 -->
 # M06 - Recurring transactions and financial reminders
 
-Keywords: M06-T01, M06-D01, M06-D02, schedule, posting, reminder, notification, catch-up
+Keywords: M06-T01, M06-T02, M06-D01, M06-D02, M06-D03, M06-D04, M06-D05, schedule, posting, reminder, notification, catch-up
 Dependencies: DECISION.M03, DECISION.M05, CORE.DATES
 
 Approved in the owner's M06-T01 request (issue #53).
 
 - M06-D01 separates recurring income, expenses and transfers from their generated M03 events. Use owner-local scheduled days, a durable cursor, anchored calendar intervals, bounded chronological recovery, a unique occurrence key and atomic generation. Default to pending review. Automatic posting is explicit and must observe available funds, ownership, currency and existing financial checks. Preserve a recoverable entry on posting failure. Schedule edits and completion preserve generated history.
 - M06-D02 provides in-app payment, debt, savings deadline and monthly budget reminders. Reuse the approved financial calculations. Keep date and utilization options per owner, deduplicate occurrences and preserve read and dismissal state. Reminder actions are informational. Delivery and verification details are in FEATURE.AUTOMATION.RECURRENCE.
+
+Approved for M06-T02 (#55). The owner explicitly retained D7 and accelerated M07-T01.
+
+- M06-D03 uses a UTF-8 header template, duplicate review and atomic selected income and expense posting. Reuse filtered history and report snapshots for CSV downloads. See FEATURE.DATA_MANAGEMENT.IMPORT_EXPORT.
+- M06-D04 restores a versioned financial snapshot into an empty workspace after preview and explicit confirmation. Bind ownership to the current authenticated identity. Only pristine starter categories and saved preferences can be replaced. Remap all relationships and verify historical effects before commit. See FEATURE.DATA_MANAGEMENT.BACKUP_SYNC.
+- M06-D05 reuses the M07-T01 single Vue and Java 21 image from PR #57. The owner reports an existing Render deployment with Neon PostgreSQL in Singapore. Continue the direct TLS connection, Flyway migrations, private judge login, manual release workflow and existing health and SPA routes. Production Google verification remains deferred.
 <!-- END_SECTION: DECISION.M06 -->

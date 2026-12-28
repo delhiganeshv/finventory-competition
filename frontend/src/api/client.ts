@@ -26,7 +26,8 @@ export class NetworkError extends Error {
 
 type ApiOptions = Omit<RequestInit, 'credentials' | 'body'> & {
   json?: unknown
-  body?: URLSearchParams
+  body?: URLSearchParams | Blob
+  download?: boolean
   sessionExpiry?: boolean
 }
 
@@ -47,11 +48,11 @@ export function fetchCsrfToken(signal?: AbortSignal) {
 }
 
 export async function apiRequest<T = void>(path: `/${string}`, options: ApiOptions = {}): Promise<T> {
-  const { json, body, sessionExpiry = true, ...init } = options
+  const { json, body, download, sessionExpiry = true, ...init } = options
   const version = sessionVersion
   const method = (init.method ?? 'GET').toUpperCase()
   const headers = new Headers(init.headers)
-  headers.set('Accept', 'application/json, application/problem+json')
+  headers.set('Accept', download ? '*/*' : 'application/json, application/problem+json')
   if (json !== undefined) headers.set('Content-Type', 'application/json')
 
   // Fetch a token in the current session for every unsafe request. Never replay mutations.
@@ -69,6 +70,7 @@ export async function apiRequest<T = void>(path: `/${string}`, options: ApiOptio
       body: json === undefined ? body : JSON.stringify(json),
     })
     if (response.status === 401 && sessionExpiry && version === sessionVersion) sessionExpired?.()
+    if (response.ok && download) return await response.blob() as T
     contents = await response.text()
   } catch (error) {
     if (init.signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) throw error
