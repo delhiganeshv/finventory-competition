@@ -65,11 +65,10 @@ M05-T02 (issue #51, TASK-030) implements M05-D03 and M05-D04 on feature/m05-t02-
 
 M06-T01 (issue #53, TASK-031) implements M06-D01 and M06-D02 on feature/m06-t01-recurring-transactions-reminders. Flyway V13, scheduled payments, review and automatic posting, history and in-app reminders are implemented. See FEATURE.AUTOMATION.RECURRENCE. Local verification passed 111 Maven tests, 63 Vitest tests, the Vue production build, 64 knowledge sections and 11 context tests. Chrome checks covered the scheduler, lifecycle and notifications on synthetic accounts. PR #54 merged into main at 84c794a and closed #53.
 
-M07-T01 (issue #56) advances production Docker packaging from #55. The Java 21 image bundles Vue, supports ARM64 and uses direct Neon PostgreSQL with verified TLS. See DEPLOYMENT.md and FEATURE.AUTHENTICATION.OVERVIEW. Java 21 verification passed 112 tests. Vitest passed 66 tests. Local AMD64 and emulated ARM64 checks covered PostgreSQL 17 TLS, Flyway V1 through V13, health, SPA refreshes and protected endpoints. Production Google sign-in is hidden temporarily. Public access covers the web shell, assets and authentication status/CSRF. Financial APIs still require an authenticated owner. Cloud deployment, Neon verification and actual Google sign-in remain pending.
+M07-T01 (#56) moved production packaging ahead of M06-T02 and merged through PR #57. The owner reports deployment to Render with Neon PostgreSQL. Singapore is the approved region for both. See DEPLOYMENT.md for direct TLS, manual release, judge access and the Google sign-in deferral.
 
-M07-T01 amendment (#56, PR #57). OCI Ampere provisioning failed because of host capacity according to the owner. Activated the approved Render Web Service fallback on Free in Singapore, retaining Neon PostgreSQL 17, Flyway and single-image delivery. The owner confirmed a Singapore Neon project exists. Hosted connectivity still requires verification. Google is deferred. Private competition sign-in uses one isolated synthetic judge owner. Local verification passed 113 Java tests, 67 frontend tests and both image builds. At 512 MiB and 0.1 CPU, the AMD64 image reached healthy status, served judge HTTPS requests and reconciled an exact synthetic balance. Measured peak was about 363 MiB. The operator still needs to set Render secrets, verify the direct Neon connection and perform the public HTTPS and judge checks. Owner review and merge remain pending.
+M06-T02 (#55, TASK-035) implements CSV preview, atomic confirmation, filtered exports and versioned financial backup with empty-workspace restore on feature/m06-t02-data-management-packaging. See DECISION.M06, FEATURE.DATA_MANAGEMENT.IMPORT_EXPORT and FEATURE.DATA_MANAGEMENT.BACKUP_SYNC. Local verification covers Flyway V14, synthetic owner isolation, rollback, financial round trips, responsive Settings and the M07-T01 production image. The hosted service predates this branch. Local checks passed 116 backend tests, 69 frontend tests, the type-checked Vue build, Maven verify, the production Docker build, 64 knowledge sections and 11 context tests. Owner review remains pending.
 
-Remaining M06-T02 (#55) CSV import and export, report export and versioned JSON backup and restore are deferred and incomplete. Restore conflicts and the judging timeline remain open.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->
@@ -121,7 +120,7 @@ M05-T01 covers manual currency conversion, cross-currency account transfers and 
 
 ## M06 implementation sequence
 
-M06-T01 delivered recurrence and reminders. The owner accelerated M07-T01 before M06-T02. Only deployment packaging moved forward. CSV import and export, report export and versioned JSON backup and restore remain deferred under M06-T02. Owner-managed cloud setup and hosted verification follow local release preparation.
+M06-T01 delivered recurrence and reminders. M07-T01 supplied the Docker release before M06-T02. M06-T02 completes the M06 implementation on the review branch. Release follows the established manual Render workflow after review. Final competition verification and submission remain with M07.
 <!-- END_SECTION: PROGRESS.ORDER -->
 
 <!-- SECTION: PROGRESS.DEMO -->

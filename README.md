@@ -156,6 +156,14 @@ From `backend/`, check the active JDK and compile without starting PostgreSQL.
 
 If downloads fail, check connectivity, proxy and mirror settings in `~/.m2/settings.xml`. If compilation succeeds but imports stay red, match the IDE's JDK, Maven settings and repository to the shell, then reload the POM. Let Maven manage all JARs. Keep machine-specific paths and IDE settings local.
 
+## Move financial data
+
+1. Open **Settings → Data management**. Use the CSV template for posted income and expenses. Review validation errors and select any duplicates you intend to include.
+2. Export transactions from **Transactions** or choose a date range and currency in **Reports**.
+3. Download a private JSON backup. To restore, sign in to an empty workspace, preview a trusted file and confirm the counts and settings. Existing financial data blocks restoration.
+
+See the [CSV example and JSON field reference](knowledge/features/data-management.md). Use synthetic records in the shared judge account.
+
 ## Tests and verification
 
 Run each row from the directory shown. Backend integration tests use Docker to start a disposable PostgreSQL instance independently of Compose.
@@ -181,4 +189,4 @@ From the root, use `python scripts/context.py list` to find section IDs and `pyt
 
 ## Roadmap
 
-M01 through M05 are complete. M06 starts with [recurring payments and reminders](knowledge/features/automation.md). See the [implementation roadmap](knowledge/PROGRESS.md#approved-seven-day-implementation-roadmap) and [demo checks](knowledge/PROGRESS.md#competition-demo-verification).
+M01 through M05 are complete. M06 covers [recurring payments and reminders](knowledge/features/automation.md) and [data management](knowledge/features/data-management.md). See the [implementation roadmap](knowledge/PROGRESS.md#approved-seven-day-implementation-roadmap) and [demo checks](knowledge/PROGRESS.md#competition-demo-verification).

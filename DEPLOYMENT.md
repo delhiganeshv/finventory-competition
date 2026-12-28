@@ -2,7 +2,7 @@
 
 ## Render Web Service · Free · Singapore
 
-The owner encountered OCI Ampere host capacity restrictions. Use **one** Render service with the existing Neon PostgreSQL 17 database. OCI remains an alternative. Stop the previous application before switching hosts to avoid overlapping schedulers. Keep the last working commit and a Neon recovery point before deploying. Flyway validates migration checksums and applies pending migrations through V13 before Hibernate validation. Never baseline, clean or reset the existing database to resolve a startup error.
+The owner encountered OCI Ampere host capacity restrictions. Use **one** Render service with the existing Neon PostgreSQL 17 database. OCI remains an alternative. Stop the previous application before switching hosts to avoid overlapping schedulers. Keep the last working commit and a Neon recovery point before deploying. Flyway validates migration checksums and applies pending migrations through V14 before Hibernate validation. Never baseline, clean or reset the existing database to resolve a startup error.
 
 ### Prepare private judge access
 
@@ -38,7 +38,7 @@ If the service already exists in Singapore, use **Environment → Edit** to ente
 
 Render supplies `PORT` (normally 10000). Spring listens on `0.0.0.0` at that port and falls back to 8080 on OCI. The image selects prod. Leave `SPRING_PROFILES_ACTIVE`, `SPRING_DATASOURCE_URL`, developer passwords, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` unset. Use the original Neon host for certificate verification. The application enforces `sslmode=verify-full` and shares the direct connection between Flyway and a Hikari pool of up to three with zero minimum idle connections.
 
-4. Select **Apply** or **Create Web Service**. For updates use **Manual Deploy → Deploy a specific commit**. Verify Java 21, the prod profile, Flyway V13 and startup in **Logs**. Verify **Live** and RAM under **Metrics**. The health URL checks HTTP liveness. Verify authenticated database access separately. On Free, an idle service can sleep after 15 minutes. Open it before judging and allow time for a cold start. Recurring tasks pause during sleep. Sessions are in memory and a restart requires sign-in. PostgreSQL holds durable records. No local files are required across restarts.
+4. Select **Apply** or **Create Web Service**. For updates use **Manual Deploy → Deploy a specific commit**. Verify Java 21, the prod profile, Flyway V14 and startup in **Logs**. Verify **Live** and RAM under **Metrics**. The health URL checks HTTP liveness. Verify authenticated database access separately. On Free, an idle service can sleep after 15 minutes. Open it before judging and allow time for a cold start. Recurring tasks pause during sleep. Sessions are in memory and a restart requires sign-in. PostgreSQL holds durable records. No local files are required across restarts.
 5. Verify using the actual host. Expect judge mode, a Vue shell, 401 for an anonymous API request and a Secure, HttpOnly, SameSite=Lax cookie.
 
 ```bash
@@ -49,7 +49,7 @@ test "$(curl -sS -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/v1/users/me
 curl -fsS -D - -o /dev/null "https://$DOMAIN/api/v1/auth/csrf" | grep -i '^set-cookie:' | cut -d';' -f2-
 ```
 
-Open /sign-in in a private window. Check rejection of an incorrect password, then use the private password, complete onboarding and refresh /reports. Verify a synthetic entry survives logout and sign-in. Confirm logout returns protected pages to sign-in. Confirm V13 in Neon with the SQL below. Keep credentials, tokens and unredacted logs out of screenshots.
+Open /sign-in in a private window. Check rejection of an incorrect password, then use the private password, complete onboarding and refresh /reports. Verify a synthetic entry survives logout and sign-in. Confirm logout returns protected pages to sign-in. Confirm V14 in Neon with the SQL below. Keep credentials, tokens and unredacted logs out of screenshots.
 
 ```sql
 SELECT version, success FROM flyway_schema_history ORDER BY installed_rank;
@@ -119,7 +119,7 @@ docker logs --tail 60 finventory
 curl -fsS --retry 36 --retry-delay 5 --retry-connrefused http://127.0.0.1:8080/api/v1/auth/method
 ```
 
-Expect `{"method":"judge"}` with judge access enabled or `{"method":"unavailable"}` with all providers omitted. Confirm Flyway reaches V13 and Java starts. The Docker health check polls this same public API for liveness. Restart policy covers process exits and host reboots. Investigate an unhealthy running process using the logs.
+Expect `{"method":"judge"}` with judge access enabled or `{"method":"unavailable"}` with all providers omitted. Confirm Flyway reaches V14 and Java starts. The Docker health check polls this same public API for liveness. Restart policy covers process exits and host reboots. Investigate an unhealthy running process using the logs.
 
 ## HTTPS and verification
 
@@ -166,3 +166,10 @@ docker logs --tail 60 finventory
 ```
 
 An image rollback leaves Flyway history intact. If schemas are incompatible, stop writes and validate a recovery branch with the previous image before switching endpoints. Reconcile subsequent writes before reopening access. On first installation, stop the failed container and inspect logs before retrying.
+
+
+## M06-T02 release check
+
+The owner reports an existing Render service and Neon database. Keep the Singapore service and the direct Neon connection. The manual deployment procedure above applies to the reviewed feature commit. Flyway V14 adds CSV import receipts and the starter-category view. The app uses the existing protected settings, reports and transaction routes.
+
+For local verification use a disposable PostgreSQL 17 database and the production image. The Render rehearsal above describes the port and memory settings. After health succeeds, refresh /settings and /reports. Check that an unauthenticated /api/v1/data/backup.json returns 401. Sign in with a synthetic identity, create a cash account, import two expenses and verify the exact report sum. Download history and JSON. Preview the backup in a fresh synthetic workspace, confirm once, reconcile balances and verify that another restore is blocked. Local loopback checks can use an isolated Docker network with a temporary SPRING_DATASOURCE_URL pointing to the disposable database. Keep Render on its verified Neon TLS configuration.
