@@ -69,6 +69,7 @@ M07-T01 (#56) moved production packaging ahead of M06-T02 and merged through PR 
 
 M06-T02 (#55, TASK-035) implements CSV preview, atomic confirmation, filtered exports and versioned financial backup with empty-workspace restore on feature/m06-t02-data-management-packaging. See DECISION.M06, FEATURE.DATA_MANAGEMENT.IMPORT_EXPORT and FEATURE.DATA_MANAGEMENT.BACKUP_SYNC. Local verification covers Flyway V14, synthetic owner isolation, rollback, financial round trips, responsive Settings and the M07-T01 production image. The hosted service predates this branch. Local checks passed 116 backend tests, 69 frontend tests, the type-checked Vue build, Maven verify, the production Docker build, 64 knowledge sections and 11 context tests. Owner review remains pending.
 
+A public read-only Try Finventory view now presents fictional data in the browser. It is enabled by the VITE_PUBLIC_DEMO Docker build argument and can be disabled by setting it to false and rebuilding. Private judge sign-in remains available.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->

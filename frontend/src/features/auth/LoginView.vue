@@ -3,11 +3,25 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { LogIn } from '@lucide/vue'
 import { ApiError, apiRequest } from '../../api/client'
 import { useAuthStore } from '../../stores/auth'
+import TryFinventory from '../demo/TryFinventory.vue'
 import UiIcon from '../../components/ui/UiIcon.vue'
 import UiLoadingState from '../../components/ui/UiLoadingState.vue'
 import UiErrorState from '../../components/ui/UiErrorState.vue'
 
 const auth = useAuthStore()
+const demoEnabled = import.meta.env.VITE_PUBLIC_DEMO !== 'false'
+const demoOpen = ref(demoEnabled && window.location.hash === '#try')
+function showDemo() {
+  demoOpen.value = true
+  window.location.hash = 'try'
+}
+function closeDemo() {
+  demoOpen.value = false
+  window.history.replaceState(null, '', window.location.pathname + window.location.search)
+}
+function syncDemo() {
+  demoOpen.value = demoEnabled && window.location.hash === '#try'
+}
 type Method = 'local' | 'judge' | 'google' | 'unavailable'
 const method = ref<Method | null>(null)
 const methodError = ref(false)
@@ -47,12 +61,19 @@ async function signIn() {
   }
 }
 
-onMounted(loadMethod)
-onUnmounted(() => controller.abort())
+onMounted(() => {
+  window.addEventListener('hashchange', syncDemo)
+  loadMethod()
+})
+onUnmounted(() => {
+  controller.abort()
+  window.removeEventListener('hashchange', syncDemo)
+})
 </script>
 
 <template>
-  <section class="card login-card">
+  <TryFinventory v-if="demoOpen" @close="closeDemo" />
+  <section v-else class="card login-card">
     <div class="text-primary small fw-medium mb-2">Personal Finance Workspace</div>
     <h1>Calm clarity for every rupee you manage.</h1>
     <p class="text-body-secondary mb-4">Track bank accounts, UPI wallets, credit cards, budgets, goals and investments in one private ledger.</p>
@@ -86,6 +107,7 @@ onUnmounted(() => controller.abort())
         <UiIcon :icon="LogIn" /> {{ submitting ? 'Signing in…' : 'Sign in' }}
       </button>
     </form>
+    <button v-if="demoEnabled" class="btn btn-outline-primary mt-3" @click="showDemo">Try Finventory</button>
     <p class="small text-body-secondary mt-3 mb-0">Your session is managed securely by Finventory.</p>
   </section>
 </template>
