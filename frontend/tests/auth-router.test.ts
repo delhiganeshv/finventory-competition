@@ -1,5 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { createPinia } from 'pinia'
+import { createApp } from 'vue'
+import LoginView from '../src/features/auth/LoginView.vue'
 import { createMemoryHistory } from 'vue-router'
 import { apiRequest } from '../src/api/client'
 import { createAppRouter } from '../src/router'
@@ -17,6 +19,26 @@ beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventLi
 afterEach(() => vi.unstubAllGlobals())
 
 describe('session and navigation', () => {
+  it.each([
+    ['local', 'Development sign-in'],
+    ['judge', 'Judge sign-in'],
+    ['google', 'Sign-in is temporarily unavailable.'],
+    ['unavailable', 'Sign-in is temporarily unavailable.'],
+  ])('shows only the active sign-in form (%s)', async (method, message) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ method })))
+    const root = document.createElement('div')
+    const app = createApp(LoginView).use(createPinia())
+    app.mount(root)
+    try {
+      await vi.waitFor(() => expect(root.textContent).toContain(message))
+      expect(root.querySelector('form') !== null).toBe(method === 'local' || method === 'judge')
+      expect(root.querySelector('select') !== null).toBe(method === 'local')
+      expect(root.querySelector('a[href*="google"]')).toBeNull()
+    } finally {
+      app.unmount()
+    }
+  })
+
   it('recovers a lost completion response from the server without replaying the write', async () => {
     const initial = { ...completed, onboardingCompleted: false }
     const fetch = vi.fn().mockResolvedValueOnce(json(initial)).mockResolvedValueOnce(json(token))

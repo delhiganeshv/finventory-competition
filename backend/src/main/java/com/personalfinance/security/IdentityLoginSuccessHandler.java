@@ -36,7 +36,13 @@ public class IdentityLoginSuccessHandler implements AuthenticationSuccessHandler
                         Boolean.TRUE.equals(oidc.getEmailVerified()) ? oidc.getEmail() : null);
             } else if (authentication.getPrincipal() instanceof UserDetails local) {
                 String username = local.getUsername();
-                identities.provision("local", username, username.equals("demo-one") ? "Demo One" : "Demo Two", null);
+                String provider = AuthenticatedUser.passwordProvider(local);
+                String displayName = switch (username) {
+                    case "demo-one" -> "Demo One";
+                    case "demo-two" -> "Demo Two";
+                    default -> "Competition Judge";
+                };
+                identities.provision(provider, username, displayName, null);
                 response.setStatus(HttpServletResponse.SC_NO_CONTENT);
                 return;
             } else {

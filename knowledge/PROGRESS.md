@@ -63,9 +63,13 @@ M05-T01 (issue #49, TASK-029) implements DECISION.M05 on feature/m05-t01-currenc
 
 M05-T02 (issue #51, TASK-030) implements M05-D03 and M05-D04 on feature/m05-t02-debt-integration. Flyway V12, Debts, interest-aware reporting and consolidated valuation complete M05 implementation. PostgreSQL fixtures reconcile cash, debt principal, card balances, investment values, budgets and flows. See FEATURE.DEBTS.LOGIC and FEATURE.DASHBOARD.OVERVIEW. Local verification passed 103 Maven tests, 62 Vitest tests, the production Vue build, 63 knowledge sections and 11 context tests. Merged in PR #52 at 7aade64. Issue #51 closed.
 
-M06-T01 (issue #53, TASK-031) implements M06-D01 and M06-D02 on feature/m06-t01-recurring-transactions-reminders. Flyway V13, scheduled payments, review and automatic posting, history and in-app reminders are implemented. See FEATURE.AUTOMATION.RECURRENCE. Local verification passed 111 Maven tests, 63 Vitest tests, the Vue production build, 64 knowledge sections and 11 context tests. Chrome checks covered the scheduler, lifecycle and notifications on synthetic accounts. PR review and explicit owner approval for merge are pending.
+M06-T01 (issue #53, TASK-031) implements M06-D01 and M06-D02 on feature/m06-t01-recurring-transactions-reminders. Flyway V13, scheduled payments, review and automatic posting, history and in-app reminders are implemented. See FEATURE.AUTOMATION.RECURRENCE. Local verification passed 111 Maven tests, 63 Vitest tests, the Vue production build, 64 knowledge sections and 11 context tests. Chrome checks covered the scheduler, lifecycle and notifications on synthetic accounts. PR #54 merged into main at 84c794a and closed #53.
 
-Future decisions include restore conflicts and the judging timeline. Google credentials and cloud provisioning are scheduled for M07. Provider, deployment and PWA installation verification are pending.
+M07-T01 (issue #56) advances production Docker packaging from #55. The Java 21 image bundles Vue, supports ARM64 and uses direct Neon PostgreSQL with verified TLS. See DEPLOYMENT.md and FEATURE.AUTHENTICATION.OVERVIEW. Java 21 verification passed 112 tests. Vitest passed 66 tests. Local AMD64 and emulated ARM64 checks covered PostgreSQL 17 TLS, Flyway V1 through V13, health, SPA refreshes and protected endpoints. Production Google sign-in is hidden temporarily. Public access covers the web shell, assets and authentication status/CSRF. Financial APIs still require an authenticated owner. Cloud deployment, Neon verification and actual Google sign-in remain pending.
+
+M07-T01 amendment (#56, PR #57). OCI Ampere provisioning failed because of host capacity according to the owner. Activated the approved Render Web Service fallback on Free in Singapore, retaining Neon PostgreSQL 17, Flyway and single-image delivery. The owner confirmed a Singapore Neon project exists. Hosted connectivity still requires verification. Google is deferred. Private competition sign-in uses one isolated synthetic judge owner. Local verification passed 113 Java tests, 67 frontend tests and both image builds. At 512 MiB and 0.1 CPU, the AMD64 image reached healthy status, served judge HTTPS requests and reconciled an exact synthetic balance. Measured peak was about 363 MiB. The operator still needs to set Render secrets, verify the direct Neon connection and perform the public HTTPS and judge checks. Owner review and merge remain pending.
+
+Remaining M06-T02 (#55) CSV import and export, report export and versioned JSON backup and restore are deferred and incomplete. Restore conflicts and the judging timeline remain open.
 <!-- END_SECTION: PROGRESS.CURRENT -->
 
 <!-- SECTION: PROGRESS.ORDER -->
@@ -117,7 +121,7 @@ M05-T01 covers manual currency conversion, cross-currency account transfers and 
 
 ## M06 implementation sequence
 
-M06-T01 delivers recurring transactions, upcoming payments and in-app reminders under DECISION.M06. M06-T02 reserves CSV import/export, versioned JSON backup and restore, and production Docker packaging. M07 covers cloud and release activities.
+M06-T01 delivered recurrence and reminders. The owner accelerated M07-T01 before M06-T02. Only deployment packaging moved forward. CSV import and export, report export and versioned JSON backup and restore remain deferred under M06-T02. Owner-managed cloud setup and hosted verification follow local release preparation.
 <!-- END_SECTION: PROGRESS.ORDER -->
 
 <!-- SECTION: PROGRESS.DEMO -->
@@ -125,5 +129,5 @@ M06-T01 delivers recurring transactions, upcoming payments and in-app reminders 
 
 Keywords: demo, acceptance, verification, sample data
 
-Use reproducible synthetic financial data covering income, ordinary spending, pending payments, transfers, credit card purchases/repayments, a budget warning and savings contributions. If P1 ships, include an investment trade, partial debt repayment and manual FX. Check dashboard and report totals against underlying records and use a second user to verify isolation. Demonstrate responsive web flows at desktop and mobile sizes, production Google sign-in and successful deployment. Include PWA installation only if delivered. Do not use personal financial data or sensitive identifiers in demonstrations or evidence (DECISION.PRIVACY).
+Use reproducible synthetic financial data covering income, ordinary spending, pending payments, transfers, credit card purchases/repayments, a budget warning and savings contributions. If P1 ships, include an investment trade, partial debt repayment and manual FX. Check dashboard and report totals against underlying records and use a second user to verify isolation. Demonstrate responsive web flows at desktop and mobile sizes, private production judge sign-in and successful deployment under the M07 amendment. Include PWA installation only if delivered. Do not use personal financial data or sensitive identifiers in demonstrations or evidence (DECISION.PRIVACY).
 <!-- END_SECTION: PROGRESS.DEMO -->

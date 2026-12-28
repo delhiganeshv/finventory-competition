@@ -59,8 +59,16 @@ export const useAuthStore = defineStore('auth', () => {
     return restoring
   }
 
-  async function login(username: string, password: string) {
-    await apiRequest('/auth/dev-login', {
+  function login(username: string, password: string) {
+    return passwordLogin('/auth/dev-login', username, password)
+  }
+
+  function judgeLogin(password: string) {
+    return passwordLogin('/auth/judge-login', 'judge', password)
+  }
+
+  async function passwordLogin(path: '/auth/dev-login' | '/auth/judge-login', username: string, password: string) {
+    await apiRequest(path, {
       method: 'POST', body: new URLSearchParams({ username, password }), sessionExpiry: false,
     })
     sessionChanged()
@@ -73,5 +81,5 @@ export const useAuthStore = defineStore('auth', () => {
     await fetchCsrfToken().catch(() => undefined)
   }
 
-  return { user, status, expired, restore, login, logout }
+  return { user, status, expired, restore, login, judgeLogin, logout }
 })

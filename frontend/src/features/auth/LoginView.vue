@@ -8,7 +8,8 @@ import UiLoadingState from '../../components/ui/UiLoadingState.vue'
 import UiErrorState from '../../components/ui/UiErrorState.vue'
 
 const auth = useAuthStore()
-const method = ref<'local' | 'google' | null>(null)
+type Method = 'local' | 'judge' | 'google' | 'unavailable'
+const method = ref<Method | null>(null)
 const methodError = ref(false)
 const username = ref('demo-one')
 const password = ref('')
@@ -19,8 +20,8 @@ const controller = new AbortController()
 async function loadMethod() {
   methodError.value = false
   try {
-    const result = await apiRequest<{ method: 'local' | 'google' }>('/auth/method', { signal: controller.signal, cache: 'no-store' })
-    if (result.method !== 'local' && result.method !== 'google') throw new Error('Unknown sign-in method.')
+    const result = await apiRequest<{ method: Method }>('/auth/method', { signal: controller.signal, cache: 'no-store' })
+    if (!['local', 'judge', 'google', 'unavailable'].includes(result.method)) throw new Error('Unknown sign-in method.')
     method.value = result.method
   } catch {
     if (!controller.signal.aborted) methodError.value = true
@@ -31,10 +32,14 @@ async function signIn() {
   submitting.value = true
   loginError.value = ''
   try {
-    await auth.login(username.value, password.value)
+    if (method.value === 'judge') {
+      await auth.judgeLogin(password.value)
+    } else if (method.value === 'local') {
+      await auth.login(username.value, password.value)
+    }
   } catch (error) {
     loginError.value = error instanceof ApiError && error.problem.status === 401
-      ? 'The selected identity or password was incorrect.'
+      ? 'The sign-in details were incorrect.'
       : 'Unable to sign in. Please try again.'
   } finally {
     password.value = ''
@@ -55,14 +60,17 @@ onUnmounted(() => controller.abort())
     <UiErrorState v-if="methodError" title="Sign-in is unavailable" description="Unable to contact the server."
       retryable @retry="loadMethod" />
     <UiLoadingState v-else-if="!method" message="Loading sign-in options…" />
-    <a v-else-if="method === 'google'" class="btn btn-primary w-100 d-flex align-items-center justify-content-center gap-2"
-      href="/oauth2/authorization/google"><UiIcon :icon="LogIn" /> Continue with Google</a>
+    <p v-else-if="method !== 'local' && method !== 'judge'" role="status">Sign-in is temporarily unavailable.</p>
     <form v-else @submit.prevent="signIn" class="d-grid gap-3">
-      <div>
+      <div v-if="method === 'judge'">
+        <h2 class="h6 mb-1">Judge sign-in</h2>
+        <p class="small text-body-secondary mb-0">Use the private competition password. Enter synthetic financial data only.</p>
+      </div>
+      <div v-else>
         <h2 class="h6 mb-1">Development sign-in</h2>
         <p class="small text-body-secondary mb-0">Use one of the two configured local demo identities.</p>
       </div>
-      <div>
+      <div v-if="method === 'local'">
         <label for="identity" class="form-label">Demo identity</label>
         <select id="identity" v-model="username" class="form-select" autocomplete="username" :disabled="submitting">
           <option value="demo-one">Demo One</option>
