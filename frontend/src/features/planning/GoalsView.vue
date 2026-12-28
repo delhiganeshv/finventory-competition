@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useReminderFocus } from '../planning/useReminderFocus'
 import { ref, watch } from 'vue'
 import { apiRequest } from '../../api/client'
 import { formatBusinessDate } from '../../utils/formatters'
@@ -11,6 +12,8 @@ import GoalDialog from './GoalDialog.vue'
 import GoalHistory from './GoalHistory.vue'
 import { usePlanData, type Goal, type GoalEntry, type Page } from './planning'
 
+const reminder = useReminderFocus()
+const findingGoal = ref(!!reminder.focus.value)
 const archived = ref(false)
 const page = ref(0)
 const message = ref('')
@@ -19,9 +22,29 @@ const dialog = ref<{ mode: 'create' | 'edit' | 'archive' | GoalEntry['kind']; go
 const { data, loading, failed, refresh } = usePlanData(signal =>
   apiRequest<Page<Goal>>(`/goals?archived=${archived.value}&page=${page.value}`, { signal, cache: 'no-store' }))
 
+watch(reminder.focus, id => {
+  findingGoal.value = !!id
+  if (page.value || archived.value) {
+    archived.value = false
+    page.value = 0
+  } else if (data.value && id) locateGoal(data.value)
+})
 watch(archived, () => { page.value = 0; message.value = '' })
 watch([page, archived], refresh, { immediate: true })
+function locateGoal(result: Page<Goal>) {
+  if (result.items.some(goal => goal.id === reminder.focus.value)) {
+    findingGoal.value = false
+    reminder.reveal()
+  } else if ((page.value + 1) * result.size < result.totalElements) {
+    page.value++
+  } else {
+    findingGoal.value = false
+    message.value = 'This goal is no longer in the active list.'
+  }
+}
+
 watch(data, result => {
+  if (result && findingGoal.value) locateGoal(result)
   if (result && !result.items.length && page.value) page.value--
 })
 
@@ -51,7 +74,7 @@ function reload(saved = false) {
       <UiEmptyState v-if="!data.items.length" :title="archived ? 'No archived goals' : 'No savings goals yet'"
         :description="archived ? undefined : 'Add a goal to start tracking contributions and withdrawals.'" />
       <div class="plans">
-        <PlanCard v-for="goal in data.items" :key="goal.id" :plan="goal">
+        <PlanCard v-for="goal in data.items" :key="goal.id" :id="'plan-' + goal.id" tabindex="-1" :plan="goal">
           <div v-if="goal.description || goal.targetDate" class="text-body-secondary">
             <p v-if="goal.description" class="description mb-1">{{ goal.description }}</p>
             <span v-if="goal.targetDate">By {{ formatBusinessDate(goal.targetDate) }}</span>
@@ -83,6 +106,7 @@ function reload(saved = false) {
 </template>
 
 <style scoped>
+[id^="plan-"]:focus { outline: 3px solid var(--app-primary); outline-offset: -3px; }
 .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
 .description { white-space: pre-wrap; }
 </style>

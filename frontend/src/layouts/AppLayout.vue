@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { LogOut } from '@lucide/vue'
 import { useAuthStore } from '../stores/auth'
 import { destinations, mobileGroups } from '../router/navigation'
+import NotificationCenter from '../components/shared/NotificationCenter.vue'
 import AppBrand from '../components/shared/AppBrand.vue'
 import ThemeControl from '../components/shared/ThemeControl.vue'
 import UiDialog from '../components/ui/UiDialog.vue'
@@ -62,6 +63,7 @@ watch(() => route.path, () => {
       <AppBrand class="mobile-brand" />
       <div class="context-title h5 mb-0">{{ route.meta.title }}</div>
       <div class="header-actions d-flex align-items-center gap-2 ms-auto">
+        <NotificationCenter />
         <ThemeControl v-if="route.name !== 'settings'" />
         <button type="button" class="btn btn-outline-primary logout-button" :disabled="signingOut" aria-label="Sign out"
           title="Sign out" @click="signOut"><UiIcon :icon="LogOut" /><span class="logout-label">{{ signingOut ? 'Signing out…' : 'Sign out' }}</span></button>
@@ -108,6 +110,9 @@ watch(() => route.path, () => {
 }
 .skip-link { position: absolute; top: 0; left: 0; padding: .75rem; background: var(--app-surface-container-lowest); z-index: 5; }
 .sidebar, .planned-label { display: none; }
+@media (max-width: 379px) {
+  .mobile-brand :deep(.brand-name) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .context-header {
   grid-area: header; display: flex; align-items: center; gap: .5rem;
   min-width: 0; min-height: 64px;

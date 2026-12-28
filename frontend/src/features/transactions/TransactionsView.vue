@@ -11,6 +11,8 @@ import UiDialog from '../../components/ui/UiDialog.vue'
 import { usePreferencesStore } from '../../stores/preferences'
 import { formatBusinessDate, formatCurrency, formatTimestamp } from '../../utils/formatters'
 import { accounts } from '../accounts/accounts'
+import { useRoute, useRouter } from 'vue-router'
+import SchedulePanel from './SchedulePanel.vue'
 import TransactionFilters from './TransactionFilters.vue'
 import TransactionDialog from './TransactionDialog.vue'
 import { postingTypes, invalidAmount, actions, statuses, labels, transactions, type Action, type Entry, type History } from './transactions'
@@ -28,6 +30,14 @@ const editing = ref<Entry>()
 const duplicate = ref<Entry>()
 const query = ref('')
 const tagRevision = ref(0)
+const route = useRoute()
+const router = useRouter()
+const activeRule = computed(() => route?.query?.rule)
+const upcoming = computed(() => route?.query?.upcoming === '1')
+const scheduled = ref(!!activeRule.value || upcoming.value)
+watch(upcoming, active => { if (active) scheduled.value = true })
+const scheduleRevision = ref(0)
+watch(activeRule, id => { if (id) scheduled.value = true })
 
 function filter(value: string) {
   query.value = value
@@ -101,11 +111,15 @@ async function show(id: number) {
     if (!signal.aborted) detailFailed.value = true
   }
 }
-watch(detailOpen, visible => { if (!visible) detailRequest?.abort() })
+watch(detailOpen, visible => {
+  if (visible) return
+  detailRequest?.abort()
+  if (route?.query?.entry && !scheduled.value) router.replace({ query: {} })
+})
 
 const props = defineProps<{ entryId?: number }>()
 watch(() => props.entryId, id => {
-  if (id && Number.isSafeInteger(id) && id > 0) show(id)
+  if (id && Number.isSafeInteger(id) && id > 0) { scheduled.value = false; show(id) }
 }, { immediate: true })
 
 function confirmAction(next: Action | 'refund') {
@@ -168,6 +182,7 @@ function edit(entry: Entry) {
 }
 
 async function saved(entry: Entry) {
+  scheduleRevision.value++
   detailOpen.value = false
   duplicate.value = undefined
   const previous = editing.value
@@ -211,6 +226,14 @@ async function saved(entry: Entry) {
         <UiIcon :icon="Plus" /><span class="d-none d-sm-inline">Add transaction</span>
       </button>
     </div>
+    <div class="d-flex gap-2 mb-3 flex-wrap">
+      <button class="btn" :class="scheduled ? 'btn-outline-primary' : 'btn-primary'" :aria-current="!scheduled ? 'page' : undefined"
+        @click="scheduled = false; if (upcoming) $router.replace({ query: {} }); load()">History</button>
+      <button class="btn" :class="scheduled ? 'btn-primary' : 'btn-outline-primary'" :aria-current="scheduled ? 'page' : undefined"
+        @click="scheduled = true">Upcoming &amp; recurring</button>
+    </div>
+    <SchedulePanel v-if="scheduled" :revision="scheduleRevision" @show="show" />
+    <div v-show="!scheduled">
     <TransactionFilters :revision="tagRevision" @change="filter" />
     <UiToast v-if="message" class="mb-3 mw-100" :message="message" @dismiss="message = ''" />
     <UiLoadingState v-if="loading" message="Loading transactions…" />
@@ -228,6 +251,8 @@ async function saved(entry: Entry) {
               <span class="symbol"><UiIcon :icon="icons[entry.type]" /></span>
               <span class="text-break">
                 <strong>{{ entry.title ?? labels[entry.type] }}</strong>
+                <small v-if="entry.ruleId" class="d-block text-primary">Recurring · #{{ entry.ruleId }}</small>
+                <small v-if="entry.postingIssue" class="d-block text-danger">{{ entry.postingIssue }}</small>
                 <small v-if="entry.tags?.length" class="d-block text-primary">{{ entry.tags.map(tag => '#' + tag.name).join(' ') }}</small>
                 <small v-if="entry.title" class="d-block text-body-secondary">{{ labels[entry.type] }}</small>
                 <small class="d-block" :class="entry.overdue ? 'text-danger fw-semibold' : 'text-body-secondary'">
@@ -256,6 +281,7 @@ async function saved(entry: Entry) {
         <button class="btn btn-outline-primary" :disabled="page + 1 >= pageCount" @click="page++">Next</button>
       </nav>
     </div>
+    </div>
     <TransactionDialog v-if="adding" :existing="editing" :duplicate="duplicate" @tags-changed="tagsChanged"
       @close="adding = false; editing = undefined; duplicate = undefined" @saved="saved" />
     <UiDialog :model-value="detailOpen" @update:model-value="!acting && (detailOpen = $event)" title="Transaction details">
@@ -265,6 +291,10 @@ async function saved(entry: Entry) {
         <p class="mb-1">{{ labels[detail.type] }} · {{ statuses[detail.status] }}{{ detail.overdue ? ' · Overdue' : '' }}</p>
         <p v-if="outstanding" class="text-body-secondary">Included in projected balances only.</p>
         <p v-if="detail.status === 'CANCELLED' || detail.status === 'VOIDED'">Excluded from actual and projected balances.</p>
+        <p v-if="detail.postingIssue" class="alert alert-warning">{{ detail.postingIssue }}</p>
+        <button v-if="detail.ruleId" class="btn btn-link px-0" @click="detailOpen = false; scheduled = true; $router.replace({ query: { rule: detail.ruleId } })">
+          Rule #{{ detail.ruleId }} · {{ formatBusinessDate(detail.scheduledDate!) }}
+        </button>
         <h3 v-if="detail.title" class="h5">{{ detail.title }}</h3>
         <UiCurrencyAmount class="value h2 d-block mb-4" :currency="detail.currency"
           :amount="detail.destinationAccountId ? detail.amount : detail.signedAmount" :signed="!detail.destinationAccountId" />

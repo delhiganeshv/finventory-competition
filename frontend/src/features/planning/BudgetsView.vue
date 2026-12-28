@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useReminderFocus } from '../planning/useReminderFocus'
 import { ref, watch } from 'vue'
 import { apiRequest } from '../../api/client'
 import { usePreferencesStore } from '../../stores/preferences'
@@ -11,8 +12,9 @@ import { businessToday, usePlanData, type Budget, type Page } from './planning'
 import PlanCard from './PlanCard.vue'
 import PlanDialog from './PlanDialog.vue'
 
+const reminder = useReminderFocus()
 const settings = usePreferencesStore().current!
-const month = ref(businessToday().slice(0, 7))
+const month = ref(reminder.month.value ?? businessToday().slice(0, 7))
 async function monthlyLimits(value: string, signal: AbortSignal) {
   const limits: Budget[] = []
   for (let page = 0; ; page++) {
@@ -35,6 +37,8 @@ const amount = ref('')
 const categoryId = ref<number | null>(null)
 const selectedMonth = ref('')
 const message = ref('')
+watch(data, reminder.reveal)
+watch(reminder.month, value => { if (value) month.value = value })
 watch(month, () => {
   if (month.value) refresh()
 }, { immediate: true })
@@ -84,7 +88,7 @@ function reload(saved = false) {
       <template v-else>
         <p class="text-body-secondary">Posted expenses less refunds in each budget’s currency. Category limits track the selected category only.</p>
         <div class="plans">
-          <PlanCard v-for="budget in data.limits" :key="budget.id" :plan="budget">
+          <PlanCard v-for="budget in data.limits" :key="budget.id" :id="'plan-' + budget.id" tabindex="-1" :plan="budget">
             <template #actions>
               <button class="btn btn-outline-primary" @click="show('edit', budget)">Edit</button>
               <button class="btn btn-link text-danger" @click="show('delete', budget)">Delete</button>
@@ -117,5 +121,6 @@ function reload(saved = false) {
 </template>
 
 <style scoped>
+[id^="plan-"]:focus { outline: 3px solid var(--app-primary); outline-offset: -3px; }
 .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; }
 </style>
