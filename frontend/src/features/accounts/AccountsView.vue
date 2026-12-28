@@ -40,7 +40,6 @@ async function refresh() {
   const id = String(route.params.id ?? '')
   dialog.value = undefined
   selected.value = undefined
-  overview.value = undefined
   failed.value = false
   loading.value = true
   try {
@@ -85,12 +84,10 @@ watch(() => route.fullPath, refresh, { immediate: true })
       </button>
     </div>
     <UiToast v-if="message" :message="message" class="mb-3 mw-100" @dismiss="message = ''" />
-    <UiLoadingState v-if="loading" message="Loading accounts…" />
-    <UiErrorState v-else-if="failed" title="Could not load accounts" retryable @retry="refresh" />
     <RouterLink v-if="failed && route.params.id" to="/accounts">Return to accounts</RouterLink>
-    <div v-if="overview" class="workspace">
+    <div class="workspace" :class="{ 'has-selection': selected && !loading && !failed }">
       <section class="overview" aria-label="Accounts overview">
-        <div v-if="overview.totals.length" class="card p-3 mb-3">
+        <div v-if="overview?.totals.length" class="card p-3 mb-3">
           <h2 class="small text-body-secondary mb-1">Net position including archived accounts</h2>
           <div class="d-flex flex-wrap gap-2 column-gap-4">
             <UiCurrencyAmount v-for="total in overview.totals" :key="total.currency" class="h1 mb-0"
@@ -102,9 +99,11 @@ watch(() => route.fullPath, refresh, { immediate: true })
             class="btn d-flex align-items-center" :class="archived === state ? 'btn-primary' : 'btn-outline-primary'"
             :aria-current="archived === state ? 'true' : undefined">{{ state ? 'Archived' : 'Active' }}</RouterLink>
         </nav>
-        <UiEmptyState v-if="!groups.length" :title="archived ? 'No archived accounts' : 'No active accounts'"
+        <UiLoadingState v-if="loading" message="Loading accounts…" />
+        <UiErrorState v-else-if="failed" title="Could not load accounts" retryable @retry="refresh" />
+        <UiEmptyState v-else-if="!groups.length" class="accounts-empty" :title="archived ? 'No archived accounts' : 'No active accounts'"
           :description="archived ? undefined : 'Create an account to start tracking your balances.'" />
-        <div class="groups">
+        <div v-else class="groups">
           <section v-for="group in groups" :key="group.label" :class="{ wide: group.items.length > 1 }">
             <h2 class="h6 mb-2">{{ group.label }}</h2>
             <div class="tiles">
@@ -128,14 +127,14 @@ watch(() => route.fullPath, refresh, { immediate: true })
             </div>
           </section>
         </div>
-        <nav v-if="overview.totalElements > overview.size" aria-label="Account pages" class="d-flex align-items-center justify-content-between">
+        <nav v-if="!loading && !failed && overview && overview.totalElements > overview.size" aria-label="Account pages" class="d-flex align-items-center justify-content-between">
           <RouterLink v-if="page" :to="link(undefined, archived, page - 1)" class="btn btn-outline-primary">Previous</RouterLink>
           <span>Page {{ page + 1 }}</span>
           <RouterLink v-if="(page + 1) * overview.size < overview.totalElements"
             :to="link(undefined, archived, page + 1)" class="btn btn-outline-primary">Next</RouterLink>
         </nav>
       </section>
-      <AccountDetails v-if="selected" class="details" :key="selected.id" :account="selected"
+      <AccountDetails v-if="selected && !loading && !failed" class="details" :key="selected.id" :account="selected"
         @action="dialog = $event" @back="router.push(link())" />
     </div>
     <AccountDialog v-if="dialog" :mode="dialog" :account="dialog === 'create' ? undefined : selected"
@@ -145,6 +144,7 @@ watch(() => route.fullPath, refresh, { immediate: true })
 
 <style scoped lang="scss">
 .workspace { display: grid; gap: var(--app-space-xl); align-items: start; }
+.accounts-empty { width: 100%; }
 .workspace > *, .groups > * { min-width: 0; }
 .groups { display: grid; gap: 1rem; margin-bottom: 1rem; }
 .account {
@@ -176,7 +176,7 @@ watch(() => route.fullPath, refresh, { immediate: true })
   .detail .overview, .accounts:not(.detail) .details { display: none; }
 }
 @media (min-width: 1200px) {
-  .workspace { grid-template-columns: minmax(0, 1.4fr) minmax(23rem, 1fr); }
+  .workspace.has-selection { grid-template-columns: minmax(0, 1.4fr) minmax(23rem, 1fr); }
   .account[aria-current=true] { border-color: var(--app-accent); box-shadow: inset 0 0 0 1px var(--app-accent); }
 }
 </style>
