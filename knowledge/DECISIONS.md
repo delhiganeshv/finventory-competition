@@ -50,7 +50,7 @@ Keywords: decision, Google identity, deployment, sessions, hosting, monolith
 - Production must disable development authentication and fail closed when required credentials are missing.
 - M07-T01 amendment (issue #56). The owner requested secure judge access during Google deferral. Under prod alone, a valid private bcrypt hash enables a single competition identity in its own owner namespace. With all providers absent the shell is public and protected access fails closed. Invalid hashes, mixed providers or partial Google credentials reject startup. The Google backend is retained and the Google option stays hidden.
 - Use local PostgreSQL through Docker Compose during development.
-- The owner reported OCI Ampere host capacity prevented provisioning. Activate the approved Render fallback for the competition. Use one Docker web service on Free in Oregon and the existing Neon PostgreSQL 17 direct endpoint. Retain OCI instructions and portable ARM64 builds.
+- The owner reported OCI Ampere host capacity prevented provisioning. Activate the approved Render fallback for the competition. The owner selected Singapore for both services after the initial Oregon plan. Use one Docker web service on Free in Singapore and the existing Neon PostgreSQL 17 direct endpoint. Retain OCI instructions and portable ARM64 builds.
 - Render supplies the HTTP port, HTTPS termination and forwarded headers. The ephemeral instance uses in-memory sessions and PostgreSQL persistence. The owner retains cloud configuration and deployment. See DEPLOYMENT.md.
 - Package the Vue production build and Spring Boot application into one Docker application container.
 - Maintain ARM64 compatibility and hosting-independent configuration.

@@ -3,7 +3,7 @@ services:
     name: finventory
     runtime: docker
     plan: free
-    region: oregon
+    region: singapore
     dockerfilePath: ./Dockerfile
     dockerContext: .
     autoDeployTrigger: "off"

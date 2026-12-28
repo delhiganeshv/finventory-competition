@@ -1,6 +1,6 @@
 # Finventory competition deployment
 
-## Render Web Service · Free · Oregon
+## Render Web Service · Free · Singapore
 
 The owner encountered OCI Ampere host capacity restrictions. Use **one** Render service with the existing Neon PostgreSQL 17 database. OCI remains an alternative. Stop the previous application before switching hosts to avoid overlapping schedulers. Keep the last working commit and a Neon recovery point before deploying. Flyway validates migration checksums and applies pending migrations through V13 before Hibernate validation. Never baseline, clean or reset the existing database to resolve a startup error.
 
@@ -14,10 +14,18 @@ Generate a unique password in a password manager (32 random alphanumeric charact
 docker run --rm -it httpd:2.4-alpine htpasswd -nB -C 10 judge
 ```
 
+### Connect the existing Neon project
+
+Open the Singapore project in Neon and choose **Connect**. Select your intended branch, read-write compute, database and migration role. Turn **Connection pooling** off. Use the direct connection details for both Flyway and the app. Check the endpoint ends in `.ap-southeast-1.aws.neon.tech`. Copy the exact hostname from the Singapore project. If the hostname looks different, verify the project region in Neon settings before continuing.
+
+For a URL shaped like `postgresql://ROLE:PASSWORD@ep-example-123.ap-southeast-1.aws.neon.tech/DBNAME?sslmode=require`, enter `ep-example-123.ap-southeast-1.aws.neon.tech` as the host and `DBNAME` as the database. Use the raw role and password from the Neon panel. URI-encoded characters in the URL can differ from the password. The app adds the port and TLS settings. Enter the four database values and the separate judge hash below in Render's environment form. Keep the full connection string and credentials out of Git, screenshots and chat.
+
 ### Configure and deploy
 
-1. In Render Dashboard choose **New → Blueprint**, connect the competition GitHub repository, select the reviewed release branch (main after approval), and use the root [render.yaml](render.yaml). Review the single web service and enter the five private values below. The Blueprint has no database resource. If using **New → Web Service** instead, select the same repository and branch with the following settings.
-2. Set **Name** to `finventory` (or a unique available name), **Region** to Oregon, **Instance Type** to Free, **Runtime** to Docker, **Root Directory** blank, **Dockerfile Path** to `./Dockerfile`, **Docker Build Context** to `.`, **Health Check Path** to `/api/v1/auth/method` and **Auto-Deploy** to Off. Leave Docker Command and pre-deploy command blank. Attach no disk. Render handles TLS, forwards the public scheme and manages the service lifecycle. Use the assigned onrender.com address.
+If the service already exists in Singapore, use **Environment → Edit** to enter the five values, save and deploy the reviewed commit. Confirm the branch, health path and instance settings below. Render fixes a service's region at creation. For an existing service in another region create a Singapore replacement and avoid running both schedulers against the same database.
+
+1. In Render Dashboard choose **New → Blueprint**, connect the competition GitHub repository, select `feature/m07-t01-production-release` while PR #57 is open or `main` after the approved merge, and use the root [render.yaml](render.yaml). Review the single web service and enter the five private values below. The Blueprint has no database resource. If using **New → Web Service** instead, select the same repository and branch with the following settings.
+2. Set **Name** to `finventory` (or a unique available name), **Region** to Singapore, **Instance Type** to Free, **Runtime** to Docker, **Root Directory** blank, **Dockerfile Path** to `./Dockerfile`, **Docker Build Context** to `.`, **Health Check Path** to `/api/v1/auth/method` and **Auto-Deploy** to Off. Leave Docker Command and pre-deploy command blank. Attach no disk. Render handles TLS, forwards the public scheme and manages the service lifecycle. Use the assigned onrender.com address.
 3. Set each variable individually using the existing Neon connection details. For Blueprint updates, edit existing service secrets directly. Enter values without shell quotes or interpolation. The hash must remain a literal string including its dollar signs. See the [placeholder template](.env.prod.example).
 
 | Environment variable | Required value |

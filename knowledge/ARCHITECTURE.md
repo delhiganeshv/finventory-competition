@@ -4,7 +4,7 @@
 Keywords: architecture, monolith, API, database, integration
 Dependencies: CORE.STACK
 
-The approved structure is a simple layered Spring Boot monolith and PostgreSQL database plus one feature-based Vue frontend. The server owns validation and authoritative financial calculations. Client applications use the shared REST API. Production uses same-origin web deployment, serving the Vue production build and Spring Boot application in one Docker application container. Use Render Free Oregon and existing Neon PostgreSQL 17 for the competition after OCI Ampere capacity failure. Keep the image architecture selectable for AMD64 and ARM64. Cloud provisioning and actual deployment/OAuth verification occur in M07. Deferred Android and Electron clients will use the same HTTPS API with explicitly permitted origins and focused platform utilities.
+The approved structure is a simple layered Spring Boot monolith and PostgreSQL database plus one feature-based Vue frontend. The server owns validation and authoritative financial calculations. Client applications use the shared REST API. Production uses same-origin web deployment, serving the Vue production build and Spring Boot application in one Docker application container. Use Render Free Singapore and existing Neon PostgreSQL 17 for the competition after OCI Ampere capacity failure. Keep the image architecture selectable for AMD64 and ARM64. Cloud provisioning and actual deployment/OAuth verification occur in M07. Deferred Android and Electron clients will use the same HTTPS API with explicitly permitted origins and focused platform utilities.
 
 The project is a monorepo with independently buildable backend and frontend. Its root structure is:
 
