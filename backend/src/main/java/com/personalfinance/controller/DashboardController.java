@@ -60,7 +60,7 @@ public class DashboardController {
         return reports.report(period == null ? DashboardService.Period.CURRENT_MONTH : period, from, to, currency);
     }
 
-    private static void validate(MultiValueMap<String, String> params) {
+    static void validate(MultiValueMap<String, String> params) {
         var allowed = Set.of("period", "from", "to", "currency");
         params.forEach((key, values) -> {
             if (!allowed.contains(key) || values.size() != 1 || values.getFirst().isBlank()) {

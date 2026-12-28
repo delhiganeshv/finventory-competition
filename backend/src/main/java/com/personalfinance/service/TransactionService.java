@@ -138,6 +138,11 @@ public class TransactionService {
                 request.rate(), request.destinationAmount());
     }
 
+    String validateImport(long userId, CreateTransactionRequest request) {
+        var draft = draft(request, TransactionStatus.POSTED);
+        return validate(userId, draft, today(userId)).source().getCurrency();
+    }
+
     String validateRule(long userId, CreateTransactionRequest request) {
         var draft = draft(request, TransactionStatus.PENDING);
         return validate(userId, draft, today(userId)).source().getCurrency();

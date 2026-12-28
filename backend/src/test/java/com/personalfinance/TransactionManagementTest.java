@@ -81,6 +81,126 @@ class TransactionManagementTest {
         income = category("INCOME", owner);
     }
 
+    private void verifyBackup() throws Exception {
+        var bytes = mvc.perform(get(DATA + "backup.json").with(user(subject))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        var target = UUID.randomUUID().toString();
+        identities.provision("local", target, "Restore", null);
+        var result = mvc.perform(post(DATA + "restore/preview").with(user(target)).with(csrf())
+                .contentType("application/json").content(bytes)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var token = json.readTree(result).get("token").asString();
+        mvc.perform(post(DATA + "restore?confirmed=true&token=" + token).with(user(target)).with(csrf())
+                .contentType("application/json").content(bytes)).andExpect(status().isOk());
+        var restored = mvc.perform(get(DATA + "backup.json").with(user(target))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        var data = json.readTree(bytes).get("data");
+        var copy = json.readTree(restored).get("data");
+        for (var name : data.propertyNames()) {
+            assertThat(copy.get(name).size()).as(name).isEqualTo(data.get(name).size());
+        }
+    }
+
+    private static final String DATA = "/api/v1/data/";
+
+    @Test
+    void rollsBackFirstCsvPostingAndReceiptWhenSecondWriteFails() throws Exception {
+        var template = mvc.perform(get(DATA + "template.csv").with(user(subject))).andReturn().getResponse().getContentAsString();
+        var category = jdbc.queryForObject("select name from categories where id=?", String.class, income);
+        var csv = template + "2025-01-02,INCOME,Travel," + category + ",3,USD,One,\r\n"
+                + "2025-01-03,INCOME,Travel," + category + ",9.77,USD,Two,\r\n";
+        var result = mvc.perform(post(DATA + "preview").with(user(subject)).with(csrf())
+                .contentType("text/csv").content(csv)).andExpect(status().isOk()).andReturn().getResponse();
+        var token = json.readTree(result.getContentAsByteArray()).get("token").asString();
+        var url = DATA + "import?token=" + token + "&selected=2,3";
+        mvc.perform(post(url).with(user(other)).with(csrf()).contentType("text/csv").content(csv))
+                .andExpect(status().isConflict());
+        jdbc.execute("alter table account_effects add constraint fail_csv check (signed_amount <> 9.77) not valid");
+        try {
+            mvc.perform(post(url).with(user(subject)).with(csrf()).contentType("text/csv").content(csv))
+                    .andExpect(status().is5xxServerError());
+            assertThat(jdbc.queryForObject("select count(*) from transaction_events where user_id=?", Long.class, owner))
+                    .isOne();
+            assertThat(jdbc.queryForObject("select count(*) from csv_imports where user_id=?", Long.class, owner)).isZero();
+        } finally {
+            jdbc.execute("alter table account_effects drop constraint fail_csv");
+        }
+        mvc.perform(post(url).with(user(subject)).with(csrf()).contentType("text/csv").content(csv))
+                .andExpect(status().isOk()).andExpect(content().string("2"));
+        mvc.perform(post(DATA + "preview").with(user(subject)).with(csrf())
+                .contentType("text/csv").content(new byte[524289])).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void validatesAndConfirmsSelectedCsvOnlyOnce() throws Exception {
+        var header = mvc.perform(get(DATA + "template.csv").with(user(subject)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var categoryName = jdbc.queryForObject("select name from categories where id=?", String.class, expense);
+        var row = "2025-01-02,EXPENSE,Travel," + categoryName + ",1.25,USD,\"=SUM(1,2)\",\"first\nsecond\"\r\n";
+        var file = header + row + row + row.replace("1.25,", "1.256,") + row.replace("Travel", "Missing")
+                + row.replace("USD", "EUR") + row.replace(categoryName, "Unknown");
+        var preview = mvc.perform(post(DATA + "preview").with(user(subject)).with(csrf()).contentType("text/csv").content(file))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].duplicate").value(false))
+                .andExpect(jsonPath("$.rows[1].duplicate").value(true))
+                .andExpect(jsonPath("$.rows[2].error").isString()).andExpect(jsonPath("$.rows[3].error").isString())
+                .andExpect(jsonPath("$.rows[4].error").isString()).andExpect(jsonPath("$.rows[5].error").isString())
+                .andReturn().getResponse().getContentAsString();
+        var token = json.readTree(preview).get("token").asString();
+        var url = DATA + "import?token=" + token + "&selected=2,3";
+        mvc.perform(post(url).with(user(subject)).with(csrf()).contentType("text/csv").content(file))
+                .andExpect(status().isConflict());
+        mvc.perform(post(url + "&duplicates=3").with(user(subject)).with(csrf()).contentType("text/csv").content(file))
+                .andExpect(status().isOk()).andExpect(content().string("2"));
+        mvc.perform(post(url + "&duplicates=3").with(user(subject)).with(csrf()).contentType("text/csv").content(file))
+                .andExpect(status().isConflict());
+        var history = mvc.perform(get(DATA + "transactions.csv?type=EXPENSE").with(user(subject)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(history).contains("\"'=SUM(1,2)\"", "first\nsecond").doesNotContain("OPENING_BALANCE");
+        mvc.perform(get(DATA + "transactions.csv").with(user(other))).andExpect(content().string(
+                org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("SUM"))));
+        mvc.perform(get(DATA + "reports.csv?period=CUSTOM&from=2025-01-01&to=2025-01-31&currency=USD")
+                .with(user(subject))).andExpect(status().isOk()).andExpect(content().string(
+                org.hamcrest.Matchers.containsString("2.5")));
+        for (var malformed : List.of("bad,headers", header + "\"unfinished")) {
+            mvc.perform(post(DATA + "preview").with(user(subject)).with(csrf()).contentType("text/csv")
+                    .content(malformed)).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void restoresOnlyAnEmptyOwnerAndRollsBackInconsistentEffects() throws Exception {
+        var file = mvc.perform(get(DATA + "backup.json").with(user(subject))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(file).doesNotContain(subject, "provider_subject", "user_id", "password", "fingerprint", "email");
+        var inspect = DATA + "restore/preview";
+        mvc.perform(post(inspect).with(user(subject)).with(csrf()).contentType("application/json").content(file))
+                .andExpect(status().isConflict());
+        var result = mvc.perform(post(inspect).with(user(other)).with(csrf()).contentType("application/json").content(file))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var token = json.readTree(result).get("token").asString();
+        var restore = DATA + "restore?confirmed=true&token=" + token;
+        mvc.perform(post(restore).with(user(other)).with(csrf()).contentType("application/json").content(file + " "))
+                .andExpect(status().isBadRequest());
+        var invalidLink = (tools.jackson.databind.node.ObjectNode) json.readTree(file);
+        var effect = (tools.jackson.databind.node.ObjectNode) invalidLink.get("data").get("account_effects").get(0);
+        effect.put("account_id", "999999999999");
+        mvc.perform(post(inspect).with(user(other)).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsBytes(invalidLink))).andExpect(status().isBadRequest());
+        for (var broken : List.of("{}", file.replace("\"version\":1", "\"version\":2"),
+                file.replace("-21.5000", "-31.5000"), file.replace("\"format\":", "\"user_id\":1,\"format\":"))) {
+            assertThat(broken).isNotEqualTo(file);
+            mvc.perform(post(inspect).with(user(other)).with(csrf()).contentType("application/json").content(broken))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/v1/accounts").with(user(other))).andExpect(jsonPath("$.items").isEmpty());
+        mvc.perform(post(restore).with(user(other)).with(csrf()).contentType("application/json").content(file))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/accounts").with(user(other))).andExpect(jsonPath("$.items[0].name").value("Travel"))
+                .andExpect(jsonPath("$.items[0].id").value(org.hamcrest.Matchers.not((int) account)));
+        mvc.perform(post(restore).with(user(other)).with(csrf()).contentType("application/json").content(file))
+                .andExpect(status().isConflict());
+    }
+
     @Test
     void reconcilesPostedPositionsAndOrdinaryFlowIndependently() throws Exception {
         long bank = openInr("Bank", "BANK", "10000.00");
@@ -194,6 +314,7 @@ class TransactionManagementTest {
         january().andExpect(jsonPath("$.netExpenses").value("13.52"));
         report("2025-01-01", "2025-01-31").andExpect(jsonPath("$.netExpenses").value("13.52"))
                 .andExpect(jsonPath("$.categories[0].percentage").value("92.53"));
+        verifyBackup();
     }
 
     @Test
@@ -246,6 +367,7 @@ class TransactionManagementTest {
                 .andExpect(jsonPath("$.netCashFlow").value("0")).andExpect(jsonPath("$.categories").isEmpty());
         january().andExpect(jsonPath("$.netExpenses").value("0")).andExpect(jsonPath("$.income").value("0"));
         assertThat(jdbc.queryForObject("select count(*) from transaction_events where user_id=?", Long.class, owner)).isOne();
+        verifyBackup();
     }
 
     private static final String REPORTS = "/api/v1/reports";
@@ -301,6 +423,7 @@ class TransactionManagementTest {
                 .param("from", "2025-01-01").param("to", "2025-02-28")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.netExpenses").value("0")).andExpect(jsonPath("$.budgets").isEmpty())
                 .andExpect(jsonPath("$.categories").isEmpty()).andExpect(jsonPath("$.currencies.length()").value(1));
+        verifyBackup();
     }
 
     @Test
@@ -533,6 +656,7 @@ class TransactionManagementTest {
         mvc.perform(get(RULES).with(user(other))).andExpect(jsonPath("$.payments.length()").value(0));
         mvc.perform(post(RULES).with(user(other)).with(csrf()).header("Idempotency-Key", UUID.randomUUID()).contentType("application/json").content(payload))
                 .andExpect(status().isNotFound());
+        verifyBackup();
     }
 
     @Test
@@ -654,6 +778,7 @@ class TransactionManagementTest {
         mvc.perform(post(INBOX + "/read-all").with(user(subject)).with(csrf())).andExpect(status().isNoContent());
         refreshInbox().andExpect(jsonPath("$.unread").value(0)).andExpect(jsonPath("$.items.length()").value(3));
         position(bank, "92", "102");
+        verifyBackup();
     }
 
     private long openInr(String name, String type, String opening) throws Exception {
@@ -1107,6 +1232,7 @@ class TransactionManagementTest {
         assertThat(effectIds(original)).isEqualTo(rows);
         position(bank, "10000", "10000");
         netExpense("0");
+        verifyBackup();
     }
 
     @Test
@@ -1290,6 +1416,7 @@ class TransactionManagementTest {
             balance(card, step.cardBalance());
             checkTotals("4000");
         }
+        verifyBackup();
     }
 
     @Test
@@ -1542,6 +1669,7 @@ class TransactionManagementTest {
         action(event, "void", 1).andExpect(status().isOk());
         edit(event, 2, tagged(draft, travel)).andExpect(status().isConflict());
         position(account, "-21.5", "-21.5");
+        verifyBackup();
     }
 
     @Test
@@ -1652,6 +1780,7 @@ class TransactionManagementTest {
         action(event, "void", 1).andExpect(status().isOk());
         balance(usd, "100");
         balance(inr, "0");
+        verifyBackup();
     }
 
     private ResultActions trade(long asset, long bank, String side, String units, String price, UUID operation) throws Exception {
@@ -1709,6 +1838,7 @@ class TransactionManagementTest {
         mvc.perform(get("/api/v1/reports?period=CUSTOM&from=2025-01-01&to=2025-01-31").with(user(subject)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.netCashFlow").value("0"))
                 .andExpect(jsonPath("$.converted.expenses").value("0"));
+        verifyBackup();
     }
 
     @Test
@@ -1876,6 +2006,7 @@ class TransactionManagementTest {
         budgets("2025-01").andExpect(jsonPath("$.items[0].utilized").value("0"));
         createPlan(path, payment(bank, "0", "2", expense), UUID.randomUUID()).andExpect(status().isCreated());
         january().andExpect(jsonPath("$.converted.netWorth").value("-722")).andExpect(jsonPath("$.liabilities").value("300"));
+        verifyBackup();
     }
 
     @Test
@@ -1916,6 +2047,7 @@ class TransactionManagementTest {
         january().andExpect(jsonPath("$.converted.borrowed").value("510"))
                 .andExpect(jsonPath("$.converted.interestPaid").value("40"))
                 .andExpect(jsonPath("$.converted.netWorth").value("102.5"));
+        verifyBackup();
     }
 
     @Test
@@ -1948,6 +2080,7 @@ class TransactionManagementTest {
         var otherBank = openInr("Transfer", "BANK", "0");
         postEntry(UUID.randomUUID(), movement("TRANSFER", bank, otherBank, "200")).andExpect(status().isCreated());
         january().andExpect(jsonPath("$.converted.netWorth").value("-670"));
+        verifyBackup();
     }
 
     @Test
